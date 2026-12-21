@@ -1,0 +1,86 @@
+//! SteamGridDB (optional, user's own API key): extra cover (grid) and
+//! background (hero) options next to the free sources in `art.rs`.
+//! API docs: https://www.steamgriddb.com/api/v2
+
+use crate::art::Kind;
+use crate::models::{ArtOption, Game};
+use serde_json::Value;
+
+const BASE: &str = "https://www.steamgriddb.com/api/v2";
+/// Portrait grids suitable for game cases.
+const GRID_DIMENSIONS: &str = "600x900,342x482,660x930";
+
+fn get(key: &str, path: &str) -> Result<Value, String> {
+    let client = reqwest::blocking::Client::builder()
+        .user_agent("ZERORAF/0.2")
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let resp = client
+        .get(format!("{BASE}{path}"))
+        .bearer_auth(key)
+        .send()
+        .map_err(|e| e.to_string())?;
+    let status = resp.status();
+    if status.as_u16() == 401 {
+        return Err("مفتاح SteamGridDB غير صالح".into());
+    }
+    let v: Value = resp.json().map_err(|e| e.to_string())?;
+    if !status.is_success() || v["success"] == Value::Bool(false) {
+        return Err(format!("HTTP {status}"));
+    }
+    Ok(v)
+}
+
+fn encode(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+fn list(key: &str, path: &str) -> Result<Vec<ArtOption>, String> {
+    let v = get(key, path)?;
+    Ok(v["data"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|g| {
+                    Some(ArtOption {
+                        url: g["url"].as_str()?.to_string(),
+                        thumb: g["thumb"].as_str().unwrap_or(g["url"].as_str()?).to_string(),
+                        width: g["width"].as_i64().unwrap_or(0),
+                        height: g["height"].as_i64().unwrap_or(0),
+                        source: "SteamGridDB".into(),
+                    })
+                })
+                .take(24)
+                .collect()
+        })
+        .unwrap_or_default())
+}
+
+/// Options for a game: by Steam app id when known, else by name search.
+pub fn search(key: &str, game: &Game, query: Option<&str>, kind: Kind) -> Result<Vec<ArtOption>, String> {
+    if key.trim().is_empty() {
+        return Err("أضف مفتاح SteamGridDB في الإعدادات".into());
+    }
+    let (what, filter) = match kind {
+        Kind::Cover => ("grids", format!("?dimensions={GRID_DIMENSIONS}&types=static")),
+        Kind::Background => ("heroes", "?types=static".to_string()),
+    };
+    let custom_query = query.map(str::trim).filter(|q| !q.is_empty() && *q != game.title);
+    if game.source == "steam" && custom_query.is_none() {
+        if let Ok(v) = list(key, &format!("/{what}/steam/{}{filter}", game.source_id)) {
+            if !v.is_empty() {
+                return Ok(v);
+            }
+        }
+    }
+    let term = custom_query.unwrap_or(&game.title);
+    let found = get(key, &format!("/search/autocomplete/{}", encode(term)))?;
+    let Some(id) = found["data"].get(0).and_then(|g| g["id"].as_i64()) else { return Ok(vec![]) };
+    list(key, &format!("/{what}/game/{id}{filter}"))
+}

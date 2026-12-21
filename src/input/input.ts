@@ -1,0 +1,232 @@
+// Unified input layer: Web Gamepad API (XInput / DualSense, "standard" mapping)
+// plus keyboard, both turned into logical Actions.
+//
+// Screens register handlers on a stack; only the top-most handler receives
+// actions, so an open dialog automatically captures the controller.
+
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import type { Action } from "../types";
+import { play, type Sfx } from "../lib/sound";
+import { rumble, setRumblePath, type Buzz } from "../lib/rumble";
+
+export type PadStyle = "xbox" | "playstation" | "keyboard";
+/** Return `false` to let the action fall through to the handler below. */
+type Handler = (a: Action) => unknown;
+
+// ---------------------------------------------------------------------------
+// Handler stack
+
+interface Entry { id: number; handler: { current: Handler } }
+const stack: Entry[] = [];
+let nextId = 1;
+
+const SOUND: Partial<Record<Action, Sfx>> = {
+  up: "move", down: "move", left: "move", right: "move",
+  a: "select", b: "back", lb: "jump", rb: "jump", lt: "jump", rt: "jump",
+  start: "open", x: "open", y: "open", select: "open", r3: "open",
+};
+
+const BUZZ: Partial<Record<Action, Buzz>> = {
+  up: "tick", down: "tick", left: "tick", right: "tick", lb: "tick", rb: "tick", a: "select",
+};
+
+function dispatch(action: Action, fromPad = false) {
+  const sfx = SOUND[action];
+  if (sfx) play(sfx);
+  const buzz = BUZZ[action];
+  if (fromPad && buzz) rumble(buzz);
+  // Top of stack first; a handler may return false to let it fall through.
+  for (let i = stack.length - 1; i >= 0; i--) {
+    if (stack[i].handler.current(action) !== false) return;
+  }
+}
+
+/**
+ * Receive actions while `active` is true. The most recently activated
+ * handler wins, which matches how overlays open on top of each other.
+ */
+export function useActions(handler: Handler, active = true) {
+  const ref = useRef(handler);
+  ref.current = handler;
+  useEffect(() => {
+    if (!active) return;
+    const entry: Entry = { id: nextId++, handler: ref };
+    stack.push(entry);
+    return () => {
+      const i = stack.indexOf(entry);
+      if (i >= 0) stack.splice(i, 1);
+    };
+  }, [active]);
+}
+
+/** Fire an action programmatically (e.g. from mouse clicks on hint buttons). */
+export function fireAction(a: Action) { dispatch(a); }
+
+// ---------------------------------------------------------------------------
+// Controller style (drives which glyphs the hint bar shows)
+
+let style: PadStyle = "keyboard";
+const styleListeners = new Set<() => void>();
+function setStyle(s: PadStyle) {
+  if (s === style) return;
+  style = s;
+  styleListeners.forEach((l) => l());
+}
+export function usePadStyle(): PadStyle {
+  return useSyncExternalStore(
+    (l) => { styleListeners.add(l); return () => styleListeners.delete(l); },
+    () => style,
+  );
+}
+
+/** Sony vendor id 054c, or the names DualSense / DualShock / "Wireless Controller". */
+function detectStyle(id: string): PadStyle {
+  const s = id.toLowerCase();
+  if (s.includes("054c") || s.includes("dualsense") || s.includes("dualshock") || s.includes("wireless controller") || s.includes("playstation")) {
+    return "playstation";
+  }
+  return "xbox";
+}
+
+// ---------------------------------------------------------------------------
+// Gamepad polling with key-repeat for held directions
+
+// Standard mapping button indices -> actions.
+const BUTTONS: [number, Action][] = [
+  [0, "a"], [1, "b"], [2, "x"], [3, "y"], [4, "lb"], [5, "rb"], [6, "lt"], [7, "rt"],
+  [8, "select"], [9, "start"], [11, "r3"], [12, "up"], [13, "down"], [14, "left"], [15, "right"], [16, "guide"],
+];
+const REPEATABLE = new Set<Action>(["up", "down", "left", "right", "lb", "rb"]);
+const REPEAT_DELAY = 380;
+const STICK = 0.55;
+
+const held = new Map<Action, { since: number; last: number }>();
+let polling = false;
+
+function pressedActions(pad: Gamepad): Set<Action> {
+  const out = new Set<Action>();
+  for (const [i, a] of BUTTONS) if (pad.buttons[i]?.pressed) out.add(a);
+  const [x = 0, y = 0] = pad.axes;
+  if (x < -STICK) out.add("left");
+  if (x > STICK) out.add("right");
+  if (y < -STICK) out.add("up");
+  if (y > STICK) out.add("down");
+  return out;
+}
+
+// PS5 / PS4 pad state read natively over HID by the backend ("ps-pad" events).
+// Used only when the Gamepad API doesn't already see a PlayStation pad, so
+// presses are never counted twice.
+let nativePad = new Set<Action>();
+export function setNativePad(pressed: string[]) {
+  nativePad = new Set(pressed as Action[]);
+  if (nativePad.size) setStyle("playstation");
+}
+
+/** Right stick (-1..1 each axis, dead zone applied), for free rotation. */
+export function getRightStick(): { x: number; y: number } {
+  let x = 0, y = 0;
+  for (const pad of navigator.getGamepads?.() ?? []) {
+    if (!pad || !pad.connected) continue;
+    const ax = pad.axes[2] ?? 0, ay = pad.axes[3] ?? 0;
+    if (Math.abs(ax) > Math.abs(x)) x = ax;
+    if (Math.abs(ay) > Math.abs(y)) y = ay;
+  }
+  const dz = (v: number) => (Math.abs(v) < 0.18 ? 0 : v);
+  return { x: dz(x), y: dz(y) };
+}
+
+function poll(t: number) {
+  const pads = navigator.getGamepads?.() ?? [];
+  const now = new Set<Action>();
+  let sonySeen = false;
+  let fromApi = false;
+  for (const pad of pads) {
+    if (!pad || !pad.connected) continue;
+    if (detectStyle(pad.id) === "playstation") sonySeen = true;
+    const acts = pressedActions(pad);
+    if (acts.size) { setStyle(detectStyle(pad.id)); fromApi = true; }
+    acts.forEach((a) => now.add(a));
+  }
+  if (!sonySeen && document.hasFocus()) nativePad.forEach((a) => now.add(a));
+  if (fromApi) setRumblePath(false);
+  else if (nativePad.size && !sonySeen) setRumblePath(true);
+  // Releases
+  for (const a of [...held.keys()]) if (!now.has(a)) held.delete(a);
+  // Presses and repeats
+  for (const a of now) {
+    const h = held.get(a);
+    if (!h) {
+      held.set(a, { since: t, last: t });
+      dispatch(a, true);
+    } else if (REPEATABLE.has(a)) {
+      const heldFor = t - h.since;
+      // Repeat accelerates the longer a direction is held (fast scrolling through 1000+ games).
+      const interval = heldFor > 2000 ? 45 : heldFor > 1000 ? 70 : 110;
+      if (heldFor > REPEAT_DELAY && t - h.last > interval) {
+        h.last = t;
+        dispatch(a, true);
+      }
+    }
+  }
+  requestAnimationFrame(poll);
+}
+
+// ---------------------------------------------------------------------------
+// Keyboard mapping
+
+function isTextField(el: Element | null): boolean {
+  if (!el) return false;
+  const tag = el.tagName;
+  if (tag === "TEXTAREA") return true;
+  if (tag === "INPUT") {
+    const t = (el as HTMLInputElement).type;
+    return !["checkbox", "radio", "range", "button", "color"].includes(t);
+  }
+  return (el as HTMLElement).isContentEditable;
+}
+
+function keyToAction(e: KeyboardEvent): Action | null {
+  const typing = isTextField(document.activeElement);
+  switch (e.key) {
+    case "ArrowUp": return "up";
+    case "ArrowDown": return "down";
+    case "ArrowLeft": return typing ? null : "left";
+    case "ArrowRight": return typing ? null : "right";
+    case "Enter": return "a";
+    case "Escape": return "b";
+    case "Backspace": return typing ? null : "b";
+    case "PageUp": return "lb";
+    case "PageDown": return "rb";
+    case "Home": return "guide";
+  }
+  if (typing || e.ctrlKey || e.altKey || e.metaKey) {
+    if (e.ctrlKey && e.key.toLowerCase() === "f") return "select";
+    return null;
+  }
+  switch (e.key.toLowerCase()) {
+    case " ": return "a";
+    case "e": return "x"; // edit game
+    case "i": return "y"; // info / details
+    case "q": return "lb";
+    case "w": return "rb";
+    case "m": case "tab": return "start";
+    case "/": case "f": return "select";
+    case "r": return "r3"; // rotate / view the box
+  }
+  return null;
+}
+
+export function startInput() {
+  if (polling) return;
+  polling = true;
+  window.addEventListener("keydown", (e) => {
+    const a = keyToAction(e);
+    if (!a) return;
+    e.preventDefault();
+    setStyle("keyboard");
+    dispatch(a);
+  });
+  window.addEventListener("gamepadconnected", (e) => setStyle(detectStyle((e as GamepadEvent).gamepad.id)));
+  requestAnimationFrame(poll);
+}

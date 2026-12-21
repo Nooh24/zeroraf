@@ -1,0 +1,465 @@
+// ZERORAF root: owns the library state, routes controller input to the shelf
+// or to whichever overlay is open, and reacts to backend events.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ArtKind, EmulatorProfile, Game, Profile, Settings, SortMode } from "./types";
+import { StatsScreen } from "./components/StatsScreen";
+import { ProfilePicker } from "./components/ProfilePicker";
+import { configureMusic, playMusic, stopMusic } from "./lib/music";
+import { configureRumble, rumble } from "./lib/rumble";
+import { api, fileUrl, onEvent, ready } from "./api";
+import { setNativePad, useActions } from "./input/input";
+import { Home } from "./components/Home";
+import { Boot } from "./components/Boot";
+import { configureSound, play } from "./lib/sound";
+import { groupInfo } from "./lib/platforms";
+import { Shelf } from "./components/Shelf";
+import { BottomBar, GameInfo, TopBar } from "./components/Chrome";
+import { MainMenu, FilterKind, filterLabel, SORT_LABELS } from "./components/MainMenu";
+import { SearchBar } from "./components/SearchBar";
+import { Details } from "./components/Details";
+import { CaseViewer } from "./components/CaseViewer";
+import { GameSettings } from "./components/GameSettings";
+import { CoverPicker } from "./components/CoverPicker";
+import { AppSettings } from "./components/AppSettings";
+import { AddGame } from "./components/AddGame";
+import { IndieReview } from "./components/IndieReview";
+import { OnScreenKeyboard } from "./components/OnScreenKeyboard";
+import { glowColor } from "./lib/color";
+import { listenDrop, pickFile } from "./lib/files";
+import { gamesCount, jumpIndex, jumpLabel, visibleGames } from "./lib/library";
+
+type Overlay = null | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays";
+type View = "loading" | "intro" | "home" | "boot" | "shelf";
+interface Toast { id: number; msg: string; error?: boolean }
+
+const DEFAULT_SETTINGS: Settings = {
+  scanners: {}, indieFolders: [], accentColor: "#5ab0ff", animationSpeed: 1, showPerf: false,
+  autostart: false, fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
+  autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
+  intro: true, homeScreen: true, updateUrl: "",
+  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true,
+};
+
+// UI state that survives restarts (view choices only; library data lives in SQLite).
+const VIEW_KEY = "gameshelf.view";
+function loadView(): { filter: FilterKind; sort: SortMode; selected: number | null } {
+  try { return { filter: "all", sort: "alpha", selected: null, ...JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}") }; }
+  catch { return { filter: "all", sort: "alpha", selected: null }; }
+}
+
+export default function App() {
+  const initial = useRef(loadView()).current;
+  const [games, setGames] = useState<Game[]>([]);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [emulators, setEmulators] = useState<EmulatorProfile[]>([]);
+  const [filter, setFilter] = useState<FilterKind>(initial.filter);
+  const [sort, setSort] = useState<SortMode>(initial.sort);
+  const [showHidden, setShowHidden] = useState(false);
+  const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<number | null>(initial.selected);
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [scanning, setScanning] = useState(false);
+  const [running, setRunning] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [jumpHint, setJumpHint] = useState("");
+  const [view, setView] = useState<View>("loading");
+  const [bootGroup, setBootGroup] = useState<string | null>(null);
+  const [artKind, setArtKind] = useState<ArtKind>("cover");
+  const [pickerReturn, setPickerReturn] = useState<Overlay>("game");
+  const [update, setUpdate] = useState<{ version: string; notes: string } | null>(null);
+  const [updating, setUpdating] = useState<number | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [askWho, setAskWho] = useState(false);
+  const [spinning, setSpinning] = useState(false);
+
+  const toast = useCallback((msg: string, error = false) => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t.slice(-3), { id, msg, error }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), error ? 6000 : 3200);
+  }, []);
+
+  const reload = useCallback(async () => {
+    const [g, e] = await Promise.all([api.listGames(), api.listEmulators()]);
+    setGames(g);
+    setEmulators(e);
+  }, []);
+
+  const rescan = useCallback(async () => {
+    setScanning(true);
+    try {
+      const r = await api.scanAll();
+      await reload();
+      const parts = Object.entries(r.found).filter(([, n]) => n).map(([k, n]) => `${k}: ${n}`);
+      toast(parts.length ? `اكتمل الفحص — ${parts.join("، ")}` : "اكتمل الفحص");
+      r.errors.slice(0, 2).forEach((e) => toast(e, true));
+    } catch (e) {
+      toast(`فشل الفحص: ${e}`, true);
+    } finally {
+      setScanning(false);
+    }
+  }, [reload, toast]);
+
+  // A whole games folder: every game inside (nested folders included) is added
+  // at once, and the folder is remembered so later rescans pick up new games.
+  const addFolder = useCallback(async (path?: string) => {
+    if (!path) {
+      const r = await pickFile([], true);
+      if (typeof r !== "string") return;
+      path = r;
+    }
+    setScanning(true);
+    toast("جارٍ فحص المجلد…");
+    try {
+      const r = await api.addGamesFolder(path);
+      setSettings(await api.getSettings());
+      await reload();
+      toast(r.added
+        ? `أُضيفت ${gamesCount(r.added)} من المجلد`
+        : r.total ? `كل ألعاب المجلد (${r.total}) موجودة على الرف مسبقاً` : "لم يُعثر على ألعاب في هذا المجلد", !r.total);
+    } catch (e) {
+      toast(`تعذّرت إضافة المجلد: ${e}`, true);
+    } finally {
+      setScanning(false);
+    }
+  }, [reload, toast]);
+
+  // Dropping folders on the shelf adds them the same way (dialogs such as the
+  // cover picker handle their own drops).
+  const overlayRef = useRef(overlay);
+  overlayRef.current = overlay;
+  useEffect(() => listenDrop(({ paths }) => {
+    if (overlayRef.current !== null) return;
+    paths.forEach((p) => addFolder(p));
+  }), [addFolder]);
+
+  // Startup (guarded: React StrictMode runs effects twice in development).
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    (async () => {
+      await ready();
+      const s = await api.getSettings().catch(() => DEFAULT_SETTINGS);
+      setSettings(s);
+      configureSound(s.sounds, s.soundVolume);
+      configureMusic(s.music, s.musicVolume);
+      configureRumble(s.rumble);
+      api.listProfiles().then((p) => {
+        setProfile(p.profiles.find((x) => x.id === p.active) ?? null);
+        if (s.askProfile && p.profiles.length > 1) setAskWho(true);
+      }).catch(() => {});
+      setView(s.intro ? "intro" : s.homeScreen ? "home" : "shelf");
+      await reload();
+      setLoaded(true);
+      if (s.scanOnStart) rescan();
+      // In-app updates: quietly ask whether a newer version is published.
+      api.checkUpdate().then((u) => u && setUpdate(u)).catch(() => {});
+    })();
+  }, [reload, rescan]);
+
+  // Backend events.
+  useEffect(() => {
+    const subs = [
+      onEvent<{ id: number }>("game-started", ({ id }) => setRunning(id)),
+      onEvent<{ id: number; sessionSecs: number }>("game-exited", ({ sessionSecs }) => {
+        setRunning(null);
+        reload();
+        if (sessionSecs > 60) toast(`جلسة لعب: ${Math.round(sessionSecs / 60)} دقيقة`);
+      }),
+      onEvent<{ id: number; message: string }>("launch-error", ({ message }) => { setRunning(null); toast(message, true); }),
+      onEvent("library-changed", () => reload()),
+      onEvent("guide-pressed", () => { setOverlay(null); setRunning(null); }),
+      onEvent<string[]>("ps-pad", (p) => setNativePad(p)),
+      onEvent<number>("update-progress", (p) => setUpdating(p)),
+    ];
+    return () => { subs.forEach((p) => p.then((u) => u())); };
+  }, [reload, toast]);
+
+  // Accent colour as a CSS variable.
+  useEffect(() => {
+    document.documentElement.style.setProperty("--accent", settings.accentColor);
+  }, [settings.accentColor]);
+  useEffect(() => {
+    document.documentElement.style.setProperty("--bg-strength", String(settings.bgStrength));
+  }, [settings.bgStrength]);
+  useEffect(() => configureSound(settings.sounds, settings.soundVolume), [settings.sounds, settings.soundVolume]);
+  useEffect(() => configureMusic(settings.music, settings.musicVolume), [settings.music, settings.musicVolume]);
+  useEffect(() => configureRumble(settings.rumble), [settings.rumble]);
+
+  // "Who's playing?" once the intro is over (only with more than one profile).
+  useEffect(() => {
+    if (askWho && (view === "home" || view === "shelf")) { setAskWho(false); setOverlay("whoplays"); }
+  }, [askWho, view]);
+
+  // Background music follows the screen: calm theme on the platform screen,
+  // the platform family's theme on a shelf, silence while a game runs.
+  useEffect(() => {
+    if (running !== null || view === "intro" || view === "boot" || view === "loading") { stopMusic(); return; }
+    if (view === "home") { playMusic("home"); return; }
+    playMusic(filter.startsWith("group:") ? groupInfo(filter.slice(6)).family : "home");
+  }, [view, running, filter, settings.music]);
+
+  const onProfileSwitched = useCallback(async (p: Profile) => {
+    setProfile(p);
+    await reload();
+    toast(`مرحباً ${p.name}`);
+  }, [reload, toast]);
+
+  // Home screen -> platform: boot animation, then that platform's shelf.
+  const enterGroup = useCallback((key: string | null) => {
+    setFilter(key ? `group:${key}` : "all");
+    setQuery("");
+    if (key) { setBootGroup(key); setView("boot"); }
+    else setView("shelf");
+  }, []);
+  const goHome = useCallback(() => { setOverlay(null); setSearchOpen(false); setView("home"); }, []);
+
+  const installUpdate = async () => {
+    setUpdating(0);
+    try { await api.installUpdate(); }
+    catch (e) { setUpdating(null); toast(`تعذّر التحديث: ${e}`, true); }
+  };
+
+  const list = useMemo(() => visibleGames(games, filter, sort, showHidden, query), [games, filter, sort, showHidden, query]);
+  const index = Math.max(0, list.findIndex((g) => g.id === selectedId));
+  const game = list[index] as Game | undefined;
+
+  useEffect(() => {
+    localStorage.setItem(VIEW_KEY, JSON.stringify({ filter, sort, selected: game?.id ?? null }));
+  }, [filter, sort, game?.id]);
+
+  const select = useCallback((i: number) => {
+    const g = list[Math.max(0, Math.min(list.length - 1, i))];
+    if (g) setSelectedId(g.id);
+  }, [list]);
+
+  const launch = useCallback(async (g: Game | undefined) => {
+    if (!g) return;
+    toast(`جارٍ تشغيل ${g.title}…`);
+    play("launch");
+    rumble("launch");
+    try { await api.launchGame(g.id); }
+    catch (e) { play("error"); toast(`تعذّر التشغيل: ${e}`, true); }
+  }, [toast]);
+
+  const patchGame = useCallback((g: Game) => setGames((all) => all.map((x) => (x.id === g.id ? g : x))), []);
+
+  // "What should I play?": the shelf spins through random games, slowing
+  // down until it lands on one (prefers games not played for a while).
+  const [pendingSpin, setPendingSpin] = useState(false);
+  const spin = useCallback(() => {
+    if (list.length < 2 || spinning) return;
+    const pool = list.filter((g) => g.status !== "completed" && g.status !== "dropped");
+    const candidates = pool.length ? pool : list;
+    const weights = candidates.map((g) => 1 + Math.min(30, (Date.now() / 1000 - g.lastPlayed) / 86400) / 10);
+    let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+    const target = candidates.find((_, k) => (r -= weights[k]) <= 0) ?? candidates[0];
+    setSpinning(true);
+    const steps = 18;
+    let n = 0;
+    const next = () => {
+      n++;
+      if (n >= steps) {
+        setSelectedId(target.id);
+        play("select");
+        rumble("land");
+        toast(`🎲 جرّب: ${target.title}`);
+        setSpinning(false);
+        return;
+      }
+      setSelectedId(list[Math.floor(Math.random() * list.length)].id);
+      play("move");
+      rumble("spin");
+      setTimeout(next, 45 + Math.pow(n / steps, 2.2) * 380);
+    };
+    next();
+  }, [list, spinning, toast]);
+  const randomPick = useCallback(() => {
+    setOverlay(null);
+    if (view !== "shelf") {
+      setFilter("all");
+      setQuery("");
+      setView("shelf");
+      setPendingSpin(true);
+    } else spin();
+  }, [view, spin]);
+  useEffect(() => {
+    if (pendingSpin && view === "shelf" && list.length) { setPendingSpin(false); setTimeout(spin, 350); }
+  }, [pendingSpin, view, list.length, spin]);
+
+  const toggleFavorite = async () => {
+    if (!game) return;
+    patchGame(await api.updateGame({ ...game, favorite: !game.favorite }));
+  };
+
+  // Shelf input (bottom of the handler stack).
+  const jumpTimer = useRef<number>();
+  useActions((a) => {
+    switch (a) {
+      case "left": return select(index - 1);
+      case "right": return select(index + 1);
+      case "up": case "down": return;
+      case "a": return launch(game);
+      case "x": return game && setOverlay("game");
+      case "y": return game && setOverlay("details");
+      case "r3": return game && setOverlay("viewer");
+      case "start": return setOverlay("menu");
+      case "select": return setSearchOpen(true);
+      case "b":
+        if (query) setQuery("");
+        else if (settings.homeScreen) setView("home");
+        return;
+      case "lt": return select(0);
+      case "rt": return select(list.length - 1);
+      case "lb": case "rb": {
+        const i = jumpIndex(list, index, a === "rb" ? 1 : -1);
+        select(i);
+        setJumpHint(jumpLabel(list[i]));
+        clearTimeout(jumpTimer.current);
+        jumpTimer.current = window.setTimeout(() => setJumpHint(""), 700);
+        return;
+      }
+      case "guide": api.showWindow(); return;
+    }
+  }, view === "shelf" && !spinning);
+
+  // Home screen keys (B / Guide there do nothing harmful).
+  const homeVisible = view === "home";
+
+  const glow = game ? glowColor(game.colors, game.title, settings.accentColor) : settings.accentColor;
+  const bg = game?.background ? fileUrl(game.background, game.updatedAt) : null;
+  const platforms = useMemo(() => Array.from(new Set(games.filter((g) => !g.mergedInto).map((g) => g.platform))).sort(), [games]);
+  const subtitle = `${filterLabel(filter)} · ${SORT_LABELS[filter === "recent" ? "recent" : sort]}${scanning ? " · جارٍ الفحص…" : ""}`;
+  const runningGame = running ? games.find((g) => g.id === running) : undefined;
+
+  const bootInfo = bootGroup ? groupInfo(bootGroup) : null;
+
+  return (
+    <div className="app">
+      {view === "loading" && <div className="boot" />}
+      {view === "intro" && (
+        <Boot variant="intro" title="ZERORAF" colors={["#5ab0ff", "#02060d"]}
+          onDone={() => setView(settings.homeScreen ? "home" : "shelf")} />
+      )}
+      {view === "boot" && bootInfo && (
+        <Boot variant={bootInfo.family} title={bootInfo.label} subtitle={bootInfo.name} colors={bootInfo.colors}
+          onDone={() => setView("shelf")} />
+      )}
+
+      {homeVisible && (
+        <Home games={games} lastGroup={filter.startsWith("group:") ? filter.slice(6) : null} onEnter={enterGroup}
+          onMenu={() => setOverlay("menu")} onSettings={() => setOverlay("app")} onLaunch={launch}
+          onProfiles={() => setOverlay("profiles")} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile} />
+      )}
+
+      {update && view !== "intro" && view !== "boot" && (
+        <div className="update-banner">
+          {updating === null ? (
+            <>
+              <span>تحديث جديد متوفر: <b dir="ltr">{update.version}</b></span>
+              <button onClick={installUpdate}>تحديث الآن</button>
+              <button className="ghost" onClick={() => setUpdate(null)}>لاحقاً</button>
+            </>
+          ) : (
+            <span>جارٍ تنزيل التحديث… {Math.round(updating * 100)}%</span>
+          )}
+        </div>
+      )}
+
+      {view === "shelf" && <>
+      <div className="bg-glow" style={{ color: glow }} />
+      {bg && <div className="bg-image" key={bg} style={{ backgroundImage: `url("${bg}")` }} />}
+      <div className="bg-vignette" />
+
+      <TopBar showPerf={settings.showPerf} subtitle={subtitle} />
+
+      {searchOpen && (
+        <SearchBar query={query} results={list.length} onChange={setQuery}
+          onClose={(keep) => { setSearchOpen(false); if (!keep) setQuery(""); }} />
+      )}
+
+      {list.length > 0 ? (
+        <>
+          <Shelf games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand}
+            onSelect={select} onLaunch={(i) => launch(list[i])} />
+          <GameInfo game={game} />
+        </>
+      ) : loaded ? (
+        <div className="empty">
+          <h2>{query ? "لا توجد نتائج" : "الرف فارغ"}</h2>
+          <p>{query ? "جرّب كلمات أخرى." : scanning ? "جارٍ البحث عن الألعاب المثبتة…" : "اضغط القائمة لإضافة لعبة أو إعادة الفحص."}</p>
+        </div>
+      ) : null}
+
+      {jumpHint && <div className="jump-hint">{jumpHint}</div>}
+
+      <BottomBar position={list.length ? index + 1 : 0} total={list.length} extra={query ? `بحث: ${query}` : undefined} />
+      </>}
+
+      {overlay === "menu" && (
+        <MainMenu filter={filter} sort={sort} showHidden={showHidden} platforms={platforms} scanning={scanning}
+          onFilter={(f) => { setFilter(f); if (view === "home") setView("shelf"); }} onSort={setSort}
+          onHome={goHome} onShowHidden={setShowHidden} onClose={() => setOverlay(null)}
+          onRandom={randomPick} onStats={() => setOverlay("stats")} onProfiles={() => setOverlay("profiles")}
+          profileName={profile?.name ?? ""}
+          onRescan={() => { setOverlay(null); rescan(); }}
+          onAddFolder={() => { setOverlay(null); addFolder(); }}
+          onOpen={(s) => {
+            if (s === "search") { setOverlay(null); setSearchOpen(true); }
+            else setOverlay(s === "settings" ? "app" : s);
+          }} />
+      )}
+      {overlay === "details" && game && (
+        <Details game={game} caseStyle={settings.caseStyle} showBand={settings.showBand} mergedFrom={games.filter((g) => g.mergedInto === game.id)} onClose={() => setOverlay(null)}
+          onLaunch={() => { setOverlay(null); launch(game); }} onToggleFavorite={toggleFavorite} onSettings={() => setOverlay("game")}
+          onViewCase={() => setOverlay("viewer")} />
+      )}
+      {overlay === "game" && game && (
+        <GameSettings game={game} allGames={games} emulators={emulators} onClose={() => setOverlay(null)}
+          onSaved={patchGame} onDeleted={(id) => setGames((all) => all.filter((g) => g.id !== id))}
+          caseStyle={settings.caseStyle} showBand={settings.showBand}
+          onChangeArt={(k) => { setArtKind(k); setPickerReturn("game"); setOverlay("cover"); }} onLibraryChanged={reload} toast={toast} />
+      )}
+      {overlay === "cover" && game && (
+        <CoverPicker game={game} kind={artKind} caseStyle={settings.caseStyle} showBand={settings.showBand} onClose={() => setOverlay(pickerReturn)} onChanged={patchGame} toast={toast} />
+      )}
+      {overlay === "stats" && <StatsScreen profileName={profile?.name ?? ""} onClose={() => setOverlay(null)} />}
+      {(overlay === "profiles" || overlay === "whoplays") && (
+        <ProfilePicker welcome={overlay === "whoplays"} onClose={() => setOverlay(null)} onSwitched={onProfileSwitched} toast={toast} />
+      )}
+      {overlay === "viewer" && game && (
+        <CaseViewer game={game} caseStyle={settings.caseStyle} showBand={settings.showBand} onClose={() => setOverlay(null)}
+          onChangeBack={() => { setArtKind("back"); setPickerReturn("viewer"); setOverlay("cover"); }} />
+      )}
+      {overlay === "app" && (
+        <AppSettings settings={settings} onClose={() => setOverlay(null)} onSaved={setSettings}
+          onEmulatorsChanged={reload} onRescan={() => { setOverlay(null); rescan(); }} toast={toast} />
+      )}
+      {overlay === "add" && <AddGame onClose={() => setOverlay(null)} toast={toast} onAdded={(g) => { setGames((all) => [...all, g]); setSelectedId(g.id); }}
+        onAddFolder={() => { setOverlay(null); addFolder(); }} />}
+      {overlay === "indie" && (
+        <IndieReview hasFolders={settings.indieFolders.length > 0} onClose={() => setOverlay(null)} onAdded={reload}
+          onOpenSettings={() => setOverlay("app")} toast={toast} />
+      )}
+
+      {runningGame && (
+        <div className="running">
+          <div className="running-card">
+            <div className="pulse" />
+            <div>قيد التشغيل: <b dir="auto">{runningGame.title}</b></div>
+            <small>سيعود ZERORAF تلقائياً بعد إغلاق اللعبة، أو اضغط زر Guide / Home</small>
+          </div>
+        </div>
+      )}
+
+      <OnScreenKeyboard />
+
+      <div className="toasts">
+        {toasts.map((t) => <div key={t.id} className={`toast ${t.error ? "error" : ""}`}>{t.msg}</div>)}
+      </div>
+    </div>
+  );
+}

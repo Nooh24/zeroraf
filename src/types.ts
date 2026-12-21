@@ -1,0 +1,144 @@
+// Shared data shapes. These mirror the Rust structs in src-tauri/src/models.rs
+// (serde serialises them in camelCase).
+
+export type LaunchType = "exe" | "uri" | "shell" | "emulator" | "command";
+
+export interface Game {
+  id: number;
+  source: string; // steam | epic | gog | xbox | ea | ubisoft | battlenet | amazon | riot | itch | emu:<id> | indie | manual
+  sourceId: string;
+  title: string;
+  platform: string; // display platform key, see lib/platforms.ts
+  launchType: LaunchType;
+  launchTarget: string;
+  args: string;
+  workDir: string;
+  runAsAdmin: boolean;
+  preScript: string;
+  postScript: string;
+  installDir: string;
+  installSize: number; // bytes, 0 = unknown
+  region: string;
+  serial: string;
+  tags: string[];
+  badges: string[];
+  favorite: boolean;
+  hidden: boolean;
+  installed: boolean;
+  coverFull: string | null; // absolute path to 1000px cover
+  coverThumb: string | null; // absolute path to 400px cover
+  coverSource: string; // none | local | folder | user | sgdb
+  background: string | null;
+  coverBack?: string | null; // back of the box, set by the user
+  colors: string[]; // [dominant, secondary] hex colors (cover or icon)
+  emulatorId: number | null;
+  core: string;
+  romPath: string;
+  playtime: number; // seconds
+  lastPlayed: number; // unix seconds, 0 = never
+  addedAt: number;
+  updatedAt: number; // used for cache busting images
+  mergedInto: number | null;
+  status?: PlayStatus; // per profile
+  rating?: number; // 0 = not rated, 1..5
+}
+
+export interface EmulatorProfile {
+  id: number;
+  name: string;
+  preset: string;
+  exePath: string;
+  argsTemplate: string;
+  romDirs: string[];
+  extensions: string[];
+  platform: string;
+  defaultCore: string;
+  enabled: boolean;
+}
+
+export interface Settings {
+  scanners: Record<string, boolean>;
+  indieFolders: string[];
+  accentColor: string;
+  animationSpeed: number; // 0.5 .. 2
+  showPerf: boolean;
+  autostart: boolean;
+  fullscreen: boolean;
+  scanOnStart: boolean;
+  sgdbKey: string;
+  sgdbAuto: boolean;
+  minimizeOnLaunch: boolean;
+  autoArt: boolean; // fetch missing covers / backgrounds online
+  caseStyle: "physical" | "digital"; // real box proportions per platform, or 2:3
+  showBand: boolean; // platform band on top of each case
+  bgStrength: number; // background image visibility 0..1
+  sounds: boolean;
+  soundVolume: number; // 0..1
+  intro: boolean; // start-up animation
+  homeScreen: boolean; // start on the platform screen
+  updateUrl: string; // latest.json address for in-app updates ("" = built-in)
+  music: boolean; // generated music on shelves and the platform screen
+  musicVolume: number;
+  rumble: boolean; // controller vibration
+  discord: boolean; // "Playing" status on Discord
+  discordAppId: string;
+  askProfile: boolean; // ask who is playing at start-up
+}
+
+export interface PerfStats {
+  cpu: number;
+  gpu: number | null;
+  ramUsed: number;
+  ramTotal: number;
+}
+
+export interface IndieCandidate {
+  folder: string;
+  title: string;
+  exes: { path: string; size: number }[];
+  suggested: string;
+  alreadyAdded: boolean;
+  hasMods: boolean;
+}
+
+/** A cover / background choice from Steam, libretro or SteamGridDB. */
+export interface ArtOption {
+  url: string;
+  thumb: string;
+  width: number;
+  height: number;
+  source: string;
+}
+
+export type ArtKind = "cover" | "background" | "back";
+
+export interface ScanReport {
+  found: Record<string, number>;
+  errors: string[];
+  total: number;
+}
+
+export type SortMode = "alpha" | "recent" | "playtime" | "added" | "rating";
+
+/** Logical input actions produced by the gamepad / keyboard layer. */
+export type Action =
+  | "up" | "down" | "left" | "right"
+  | "a" | "b" | "x" | "y"
+  | "lb" | "rb" | "lt" | "rt" | "r3"
+  | "start" | "select" | "guide";
+
+export type PlayStatus = "" | "playing" | "completed" | "backlog" | "dropped";
+
+export interface Profile { id: number; name: string; color: string }
+export interface Profiles { profiles: Profile[]; active: number }
+
+export interface Stats {
+  totalSecs: number;
+  weekSecs: number;
+  monthSecs: number;
+  gamesPlayed: number;
+  sessions: number;
+  days: { start: number; secs: number }[];
+  topGames: { id: number; title: string; platform: string; secs: number }[];
+  topPlatforms: { platform: string; secs: number }[];
+}

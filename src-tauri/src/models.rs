@@ -1,0 +1,332 @@
+//! Data types shared between the database, scanners and the frontend.
+//! Everything crossing the IPC boundary is serialised in camelCase to match
+//! `src/types.ts`.
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+/// A game as stored in SQLite and shown on the shelf.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Game {
+    pub id: i64,
+    pub source: String,
+    pub source_id: String,
+    pub title: String,
+    pub platform: String,
+    pub launch_type: String,
+    pub launch_target: String,
+    pub args: String,
+    pub work_dir: String,
+    pub run_as_admin: bool,
+    pub pre_script: String,
+    pub post_script: String,
+    pub install_dir: String,
+    pub install_size: i64,
+    pub region: String,
+    pub serial: String,
+    pub tags: Vec<String>,
+    pub badges: Vec<String>,
+    pub favorite: bool,
+    pub hidden: bool,
+    pub installed: bool,
+    pub cover_full: Option<String>,
+    pub cover_thumb: Option<String>,
+    pub cover_source: String,
+    pub background: Option<String>,
+    /// Back of the box (covers\_back\<id>.jpg), set by the user.
+    #[serde(default)]
+    pub cover_back: Option<String>,
+    pub colors: Vec<String>,
+    pub emulator_id: Option<i64>,
+    pub core: String,
+    pub rom_path: String,
+    pub playtime: i64,
+    pub last_played: i64,
+    pub added_at: i64,
+    pub updated_at: i64,
+    pub merged_into: Option<i64>,
+    /// '' | playing | completed | backlog | dropped (per profile).
+    #[serde(default)]
+    pub status: String,
+    /// 0 = not rated, 1..5 stars (per profile).
+    #[serde(default)]
+    pub rating: i64,
+}
+
+/// What a scanner reports for one installed game. Upserted into `games`
+/// without touching user-owned fields (title if renamed, favourite, cover...).
+#[derive(Debug, Clone, Default)]
+pub struct ScannedGame {
+    pub source: String,
+    pub source_id: String,
+    pub title: String,
+    pub platform: String,
+    pub launch_type: String,
+    pub launch_target: String,
+    pub args: String,
+    pub work_dir: String,
+    pub install_dir: String,
+    pub install_size: i64,
+    pub region: String,
+    pub serial: String,
+    pub badges: Vec<String>,
+    pub emulator_id: Option<i64>,
+    pub rom_path: String,
+    /// A cover image already on disk (e.g. Steam's library cache).
+    pub local_cover: Option<PathBuf>,
+    /// An exe or image used to derive colours for the generated cover.
+    pub icon_source: Option<PathBuf>,
+}
+
+impl ScannedGame {
+    pub fn new(source: &str, source_id: impl Into<String>, title: impl Into<String>) -> Self {
+        ScannedGame {
+            source: source.to_string(),
+            source_id: source_id.into(),
+            title: title.into(),
+            platform: "pc".into(),
+            launch_type: "exe".into(),
+            ..Default::default()
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct EmulatorProfile {
+    pub id: i64,
+    pub name: String,
+    pub preset: String,
+    pub exe_path: String,
+    pub args_template: String,
+    pub rom_dirs: Vec<String>,
+    pub extensions: Vec<String>,
+    pub platform: String,
+    pub default_core: String,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub scanners: HashMap<String, bool>,
+    pub indie_folders: Vec<String>,
+    pub accent_color: String,
+    pub animation_speed: f64,
+    pub show_perf: bool,
+    pub autostart: bool,
+    pub fullscreen: bool,
+    pub scan_on_start: bool,
+    pub sgdb_key: String,
+    pub sgdb_auto: bool,
+    pub minimize_on_launch: bool,
+    /// Fetch missing covers / backgrounds from Steam, libretro (and SGDB with a key).
+    pub auto_art: bool,
+    /// "physical" (real box proportions per platform) or "digital" (2:3).
+    pub case_style: String,
+    /// Coloured platform band on top of each case.
+    pub show_band: bool,
+    /// Background image visibility, 0..1.
+    pub bg_strength: f64,
+    /// Interface sounds and their volume (0..1).
+    pub sounds: bool,
+    pub sound_volume: f64,
+    /// Start-up animation.
+    pub intro: bool,
+    /// Start on the platform screen instead of the shelf of all games.
+    pub home_screen: bool,
+    /// latest.json of the published releases (empty = use the built-in address).
+    pub update_url: String,
+    /// Soft generated music on the shelves and the platform screen.
+    pub music: bool,
+    pub music_volume: f64,
+    /// Controller vibration on navigation and launch.
+    pub rumble: bool,
+    /// Show "Playing <game>" on Discord; needs the Application ID of a Discord app.
+    pub discord: bool,
+    pub discord_app_id: String,
+    /// Ask who is playing at start-up when there is more than one profile.
+    pub ask_profile: bool,
+}
+
+/// Where ZERORAF looks for updates when the setting is left empty: the
+/// latest.json attached to the newest GitHub release.
+pub const DEFAULT_UPDATE_URL: &str =
+    "https://github.com/Nooh24/zeroraf/releases/latest/download/latest.json";
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            auto_art: true,
+            case_style: "physical".into(),
+            show_band: true,
+            bg_strength: 0.6,
+            sounds: true,
+            sound_volume: 0.6,
+            intro: true,
+            home_screen: true,
+            update_url: String::new(),
+            music: true,
+            music_volume: 0.35,
+            rumble: true,
+            discord: true,
+            discord_app_id: String::new(),
+            ask_profile: true,
+            scanners: HashMap::new(),
+            indie_folders: vec![],
+            accent_color: "#5ab0ff".into(),
+            animation_speed: 1.0,
+            show_perf: false,
+            autostart: false,
+            fullscreen: false,
+            scan_on_start: true,
+            sgdb_key: String::new(),
+            sgdb_auto: false,
+            minimize_on_launch: true,
+        }
+    }
+}
+
+impl Settings {
+    pub fn scanner_enabled(&self, key: &str) -> bool {
+        *self.scanners.get(key).unwrap_or(&true)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManualGameInput {
+    pub title: String,
+    pub platform: String,
+    pub launch_type: String,
+    pub launch_target: String,
+    pub args: String,
+    pub work_dir: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExeInfo {
+    pub path: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IndieCandidate {
+    pub folder: String,
+    pub title: String,
+    pub exes: Vec<ExeInfo>,
+    pub suggested: String,
+    pub already_added: bool,
+    pub has_mods: bool,
+}
+
+/// Result of adding a whole games folder.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderAddResult {
+    /// Games newly added to the library.
+    pub added: usize,
+    /// Games found under the folder (new and already present).
+    pub total: usize,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IndieSelection {
+    pub title: String,
+    pub exe: String,
+    pub folder: String,
+    pub has_mods: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanReport {
+    pub found: HashMap<String, usize>,
+    pub errors: Vec<String>,
+    pub total: usize,
+}
+
+/// One cover / background choice offered by the art picker.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ArtOption {
+    pub url: String,
+    pub thumb: String,
+    pub width: i64,
+    pub height: i64,
+    /// "Steam", "libretro" or "SteamGridDB"
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PerfStats {
+    pub cpu: f32,
+    pub gpu: Option<f32>,
+    pub ram_used: u64,
+    pub ram_total: u64,
+}
+
+pub fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Profile {
+    pub id: i64,
+    pub name: String,
+    pub color: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Profiles {
+    pub profiles: Vec<Profile>,
+    pub active: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DayStat {
+    pub start: i64,
+    pub secs: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameStat {
+    pub id: i64,
+    pub title: String,
+    pub platform: String,
+    pub secs: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformStat {
+    pub platform: String,
+    pub secs: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Stats {
+    pub total_secs: i64,
+    pub week_secs: i64,
+    pub month_secs: i64,
+    pub games_played: i64,
+    pub sessions: i64,
+    /// Last 14 days, oldest first.
+    pub days: Vec<DayStat>,
+    pub top_games: Vec<GameStat>,
+    pub top_platforms: Vec<PlatformStat>,
+}

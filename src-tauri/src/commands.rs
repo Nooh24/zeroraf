@@ -1,0 +1,563 @@
+//! Tauri commands called from the frontend (see src/api.ts).
+//! Slow work (scans, downloads, image processing) runs on blocking threads so
+//! the UI never stalls.
+
+use crate::models::*;
+use crate::scanners::{self, emulators, indie};
+use crate::{covers, db, launcher, paths, AppState};
+use base64::Engine;
+use std::collections::HashSet;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+type R<T> = Result<T, String>;
+
+/// Run a closure with the DB on a blocking thread.
+async fn blocking<T: Send + 'static>(app: &AppHandle, f: impl FnOnce(&AppHandle) -> R<T> + Send + 'static) -> R<T> {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || f(&app)).await.map_err(|e| e.to_string())?
+}
+
+// ---------------------------------------------------------------------------
+// Library
+
+#[tauri::command]
+pub fn list_games(state: State<'_, AppState>) -> R<Vec<Game>> {
+    db::list_games(&state.db.lock().unwrap())
+}
+
+#[tauri::command]
+pub fn update_game(state: State<'_, AppState>, game: Game) -> R<Game> {
+    db::update_game_user(&state.db.lock().unwrap(), &game)
+}
+
+#[tauri::command]
+pub async fn add_manual_game(app: AppHandle, input: ManualGameInput) -> R<Game> {
+    blocking(&app, move |app| {
+        let state = app.state::<AppState>();
+        let id = {
+            let conn = state.db.lock().unwrap();
+            let source = "manual";
+            let id = db::insert_manual(&conn, &input, source)?;
+            let _ = covers::apply_folder_covers(&conn);
+            id
+        };
+        // Icon colours for the generated cover.
+        if input.launch_type == "exe" && input.launch_target.to_ascii_lowercase().ends_with(".exe") {
+            let icons = crate::icons::extract_icons(&[(id, input.launch_target.clone().into())]);
+            if let Some((_, png)) = icons.first() {
+                if let Some(colors) = covers::icon_colors(png) {
+                    let _ = db::set_colors_if_empty(&state.db.lock().unwrap(), id, &colors);
+                }
+            }
+        }
+        let conn = state.db.lock().unwrap();
+        db::get_game(&conn, id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn delete_game(state: State<'_, AppState>, id: i64) -> R<()> {
+    db::delete_game(&state.db.lock().unwrap(), id)
+}
+
+#[tauri::command]
+pub fn launch_game(app: AppHandle, id: i64) -> R<()> {
+    launcher::launch(&app, id)
+}
+
+#[tauri::command]
+pub fn merge_games(state: State<'_, AppState>, source_id: i64, target_id: i64) -> R<()> {
+    db::merge(&state.db.lock().unwrap(), source_id, target_id, false)
+}
+
+#[tauri::command]
+pub fn unmerge_game(state: State<'_, AppState>, id: i64) -> R<()> {
+    db::unmerge(&state.db.lock().unwrap(), id)
+}
+
+// ---------------------------------------------------------------------------
+// Scanning
+
+#[tauri::command]
+pub async fn scan_all(app: AppHandle) -> R<ScanReport> {
+    blocking(&app, |app| {
+        let state = app.state::<AppState>();
+        // Only one scan at a time.
+        let _guard = state.scan_lock.lock().unwrap();
+        let (settings, emus) = {
+            let conn = state.db.lock().unwrap();
+            (db::get_settings(&conn), db::list_emulators(&conn)?)
+        };
+        let report = scanners::scan_all(&state.db, &settings, &emus);
+        // Background follow-ups: install sizes and online art.
+        let _ = settings;
+        spawn_followups(app);
+        Ok(report)
+    })
+    .await
+}
+
+/// After the library changed: fetch missing art, then fill install sizes.
+/// The UI is told to reload as covers arrive.
+fn spawn_followups(app: &AppHandle) {
+    let app2 = app.clone();
+    std::thread::spawn(move || {
+        let state = app2.state::<AppState>();
+        // One art run at a time (scans and folder adds can overlap).
+        let Ok(_g) = state.art_lock.try_lock() else { return };
+        let notify = || {
+            let _ = app2.emit("library-changed", ());
+        };
+        crate::art::auto_fill(&state.db, &notify);
+        scanners::fill_sizes(&state.db);
+        notify();
+    });
+}
+
+/// Look online again for every game that still lacks a cover or background.
+#[tauri::command]
+pub fn refresh_art(app: AppHandle, state: State<'_, AppState>) -> R<()> {
+    db::reset_art_tried(&state.db.lock().unwrap())?;
+    spawn_followups(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn scan_indie_folders(app: AppHandle) -> R<Vec<IndieCandidate>> {
+    blocking(&app, |app| {
+        let state = app.state::<AppState>();
+        let (folders, known) = {
+            let conn = state.db.lock().unwrap();
+            let s = db::get_settings(&conn);
+            let known: HashSet<String> = db::list_games(&conn)?
+                .into_iter()
+                .map(|g| g.launch_target.to_ascii_lowercase())
+                .collect();
+            (s.indie_folders, known)
+        };
+        Ok(indie::candidates(&folders, &known))
+    })
+    .await
+}
+
+/// One step: remember `path` as a games folder and add every game found
+/// under it (nested folders included). Returns how many were new.
+#[tauri::command]
+pub async fn add_games_folder(app: AppHandle, path: String) -> R<FolderAddResult> {
+    blocking(&app, move |app| {
+        if !std::path::Path::new(&path).is_dir() {
+            return Err("هذا ليس مجلداً".into());
+        }
+        let state = app.state::<AppState>();
+        let _guard = state.scan_lock.lock().unwrap();
+        {
+            let conn = state.db.lock().unwrap();
+            let mut s = db::get_settings(&conn);
+            if !s.indie_folders.iter().any(|f| f.eq_ignore_ascii_case(&path)) {
+                s.indie_folders.push(path.clone());
+                db::save_settings(&conn, &s)?;
+            }
+        }
+        let added = scanners::add_folder_games(&state.db, std::slice::from_ref(&path), false)?;
+        let total = {
+            let conn = state.db.lock().unwrap();
+            let _ = covers::apply_folder_covers(&conn);
+            let _ = scanners::dedupe(&conn);
+            let known: HashSet<String> = db::list_games(&conn)?.into_iter().map(|g| g.launch_target.to_ascii_lowercase()).collect();
+            drop(conn);
+            indie::candidates(std::slice::from_ref(&path), &known).len()
+        };
+        scanners::icon_colours(&state.db, &added);
+        spawn_followups(app);
+        Ok(FolderAddResult { added: added.len(), total })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn add_indie_games(app: AppHandle, items: Vec<IndieSelection>) -> R<usize> {
+    blocking(&app, move |app| {
+        let state = app.state::<AppState>();
+        let mut added = vec![];
+        {
+            let conn = state.db.lock().unwrap();
+            for it in &items {
+                let g = indie::to_scanned(it);
+                let (id, _) = db::upsert_scanned(&conn, &g)?;
+                added.push((id, std::path::PathBuf::from(&it.exe)));
+            }
+            let _ = covers::apply_folder_covers(&conn);
+            let _ = scanners::dedupe(&conn);
+        }
+        for (id, png) in crate::icons::extract_icons(&added) {
+            if let Some(colors) = covers::icon_colors(&png) {
+                let _ = db::set_colors_if_empty(&state.db.lock().unwrap(), id, &colors);
+            }
+        }
+        Ok(added.len())
+    })
+    .await
+}
+
+// ---------------------------------------------------------------------------
+// Covers
+
+#[tauri::command]
+pub async fn set_cover_from_path(app: AppHandle, id: i64, path: String) -> R<Game> {
+    blocking(&app, move |app| {
+        let state = app.state::<AppState>();
+        let conn = state.db.lock().unwrap();
+        covers::apply_path(&conn, id, std::path::Path::new(&path), "user", true)?;
+        db::get_game(&conn, id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn set_cover_from_bytes(app: AppHandle, id: i64, data: String) -> R<Game> {
+    blocking(&app, move |app| {
+        let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(|e| e.to_string())?;
+        let state = app.state::<AppState>();
+        let conn = state.db.lock().unwrap();
+        covers::apply(&conn, id, &bytes, "user", &format!("paste|{}", now()), true)?;
+        db::get_game(&conn, id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn set_cover_from_url(app: AppHandle, id: i64, url: String) -> R<Game> {
+    blocking(&app, move |app| {
+        let bytes = covers::download(url.trim())?;
+        let state = app.state::<AppState>();
+        let conn = state.db.lock().unwrap();
+        // Picked by the user, whatever the site: rescans never replace it.
+        covers::apply(&conn, id, &bytes, "user", url.trim(), true)?;
+        db::get_game(&conn, id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn clear_cover(state: State<'_, AppState>, id: i64) -> R<Game> {
+    let conn = state.db.lock().unwrap();
+    covers::clear(&conn, id)?;
+    db::get_game(&conn, id)
+}
+
+/// Background from a local file, or `None` to remove it (it then stays empty:
+/// automatic filling won't bring one back).
+#[tauri::command]
+pub async fn set_background_from_path(app: AppHandle, id: i64, path: Option<String>) -> R<Game> {
+    blocking(&app, move |app| {
+        let state = app.state::<AppState>();
+        let conn = state.db.lock().unwrap();
+        match path {
+            Some(p) => {
+                let bytes = std::fs::read(&p).map_err(|e| format!("{p}: {e}"))?;
+                crate::art::apply_background(&conn, id, &bytes, "user")?;
+            }
+            None => {
+                let _ = std::fs::remove_file(paths::bg_dir().join(format!("{id}.jpg")));
+                db::set_background(&conn, id, None, "cleared")?;
+            }
+        }
+        db::get_game(&conn, id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn set_background_from_url(app: AppHandle, id: i64, url: String) -> R<Game> {
+    blocking(&app, move |app| {
+        let bytes = covers::download(url.trim())?;
+        let state = app.state::<AppState>();
+        let conn = state.db.lock().unwrap();
+        crate::art::apply_background(&conn, id, &bytes, "user")?;
+        db::get_game(&conn, id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn set_background_from_bytes(app: AppHandle, id: i64, data: String) -> R<Game> {
+    blocking(&app, move |app| {
+        let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(|e| e.to_string())?;
+        let state = app.state::<AppState>();
+        let conn = state.db.lock().unwrap();
+        crate::art::apply_background(&conn, id, &bytes, "user")?;
+        db::get_game(&conn, id)
+    })
+    .await
+}
+
+/// Back cover from a local file, or `None` to remove it (the generated back
+/// is shown instead).
+#[tauri::command]
+pub async fn set_back_from_path(app: AppHandle, id: i64, path: Option<String>) -> R<Game> {
+    blocking(&app, move |app| {
+        let state = app.state::<AppState>();
+        let conn = state.db.lock().unwrap();
+        match path {
+            Some(p) => {
+                let bytes = std::fs::read(&p).map_err(|e| format!("{p}: {e}"))?;
+                crate::art::apply_back(&conn, id, &bytes)?;
+            }
+            None => {
+                let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}.jpg")));
+                db::touch(&conn, id)?;
+            }
+        }
+        db::get_game(&conn, id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn set_back_from_url(app: AppHandle, id: i64, url: String) -> R<Game> {
+    blocking(&app, move |app| {
+        let bytes = covers::download(url.trim())?;
+        let state = app.state::<AppState>();
+        let conn = state.db.lock().unwrap();
+        crate::art::apply_back(&conn, id, &bytes)?;
+        db::get_game(&conn, id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn set_back_from_bytes(app: AppHandle, id: i64, data: String) -> R<Game> {
+    blocking(&app, move |app| {
+        let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(|e| e.to_string())?;
+        let state = app.state::<AppState>();
+        let conn = state.db.lock().unwrap();
+        crate::art::apply_back(&conn, id, &bytes)?;
+        db::get_game(&conn, id)
+    })
+    .await
+}
+
+/// Open a web page in the default browser (http/https only).
+#[tauri::command]
+pub fn open_url(url: String) -> R<()> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("رابط غير مسموح".into());
+    }
+    std::process::Command::new("explorer").arg(&url).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Cover or background choices from Steam, libretro and SteamGridDB.
+/// `kind`: "cover" | "background". `query`: a different name to search for.
+#[tauri::command]
+pub async fn art_options(app: AppHandle, id: i64, kind: String, query: Option<String>) -> R<Vec<ArtOption>> {
+    // No free source has back covers; the picker offers a web search instead.
+    if kind == "back" {
+        return Ok(vec![]);
+    }
+    blocking(&app, move |app| {
+        let (key, game) = {
+            let state = app.state::<AppState>();
+            let conn = state.db.lock().unwrap();
+            (db::get_settings(&conn).sgdb_key, db::get_game(&conn, id)?)
+        };
+        Ok(crate::art::options(&game, crate::art::Kind::parse(&kind), &key, query.as_deref()))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn rescan_cover_folder(app: AppHandle) -> R<usize> {
+    blocking(&app, |app| covers::apply_folder_covers(&app.state::<AppState>().db.lock().unwrap())).await
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+
+#[tauri::command]
+pub fn get_settings(state: State<'_, AppState>) -> Settings {
+    db::get_settings(&state.db.lock().unwrap())
+}
+
+#[tauri::command]
+pub fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> R<Settings> {
+    db::save_settings(&state.db.lock().unwrap(), &settings)?;
+    if let Err(e) = crate::set_autostart(settings.autostart) {
+        log::warn!("autostart: {e}");
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.set_fullscreen(settings.fullscreen);
+    }
+    Ok(settings)
+}
+
+// ---------------------------------------------------------------------------
+// Emulators
+
+#[tauri::command]
+pub fn list_emulators(state: State<'_, AppState>) -> R<Vec<EmulatorProfile>> {
+    db::list_emulators(&state.db.lock().unwrap())
+}
+
+#[tauri::command]
+pub fn emulator_presets() -> Vec<EmulatorProfile> {
+    emulators::presets()
+}
+
+#[tauri::command]
+pub fn save_emulator(state: State<'_, AppState>, profile: EmulatorProfile) -> R<EmulatorProfile> {
+    let conn = state.db.lock().unwrap();
+    let id = db::save_emulator(&conn, &profile)?;
+    db::get_emulator(&conn, id)
+}
+
+#[tauri::command]
+pub fn delete_emulator(state: State<'_, AppState>, id: i64) -> R<()> {
+    db::delete_emulator(&state.db.lock().unwrap(), id)
+}
+
+#[tauri::command]
+pub fn retroarch_cores(state: State<'_, AppState>, emulator_id: i64) -> R<Vec<String>> {
+    let emu = db::get_emulator(&state.db.lock().unwrap(), emulator_id)?;
+    Ok(emulators::retroarch_cores(&emu))
+}
+
+// ---------------------------------------------------------------------------
+// System
+
+#[tauri::command]
+pub fn perf_stats(state: State<'_, AppState>) -> R<PerfStats> {
+    let mut perf = state.perf.lock().unwrap();
+    let p = perf.get_or_insert_with(crate::perf::Perf::new);
+    Ok(p.sample())
+}
+
+#[tauri::command]
+pub fn open_data_dir() -> R<()> {
+    std::process::Command::new("explorer.exe")
+        .arg(paths::data_dir())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn set_fullscreen(app: AppHandle, on: bool) -> R<()> {
+    if let Some(w) = app.get_webview_window("main") {
+        w.set_fullscreen(on).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn show_window(app: AppHandle) -> R<()> {
+    crate::show_main_window(&app);
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// In-app updates (tauri-plugin-updater). Releases are signed; the public key
+// is in tauri.conf.json, so only builds signed with our private key install.
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInfo {
+    pub version: String,
+    pub notes: String,
+}
+
+fn updater(app: &AppHandle) -> R<tauri_plugin_updater::Updater> {
+    use tauri_plugin_updater::UpdaterExt;
+    let url = {
+        let state = app.state::<AppState>();
+        let s = db::get_settings(&state.db.lock().unwrap());
+        let u = s.update_url.trim().to_string();
+        if u.is_empty() { crate::models::DEFAULT_UPDATE_URL.to_string() } else { u }
+    };
+    let mut b = app.updater_builder();
+    {
+        let u: tauri::Url = url.parse().map_err(|e| format!("رابط التحديثات غير صالح: {e}"))?;
+        b = b.endpoints(vec![u]).map_err(|e| e.to_string())?;
+    }
+    b.build().map_err(|e| e.to_string())
+}
+
+/// Is a newer version published? `None` when up to date.
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> R<Option<UpdateInfo>> {
+    let up = updater(&app)?;
+    match up.check().await {
+        Ok(Some(u)) => Ok(Some(UpdateInfo { version: u.version.clone(), notes: u.body.clone().unwrap_or_default() })),
+        Ok(None) => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Download, verify and install the update, then restart ZERORAF.
+/// Progress is sent as "update-progress" events (0..1).
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> R<()> {
+    let up = updater(&app)?;
+    let Some(u) = up.check().await.map_err(|e| e.to_string())? else { return Ok(()) };
+    let app2 = app.clone();
+    let mut done: usize = 0;
+    u.download_and_install(
+        move |chunk, total| {
+            done += chunk;
+            if let Some(t) = total {
+                let _ = app2.emit("update-progress", done as f64 / t as f64);
+            }
+        },
+        || {},
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    app.restart();
+}
+
+#[tauri::command]
+pub fn app_version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+// ---------------------------------------------------------------------------
+// Profiles, statistics, controller rumble
+
+#[tauri::command]
+pub fn list_profiles(state: State<'_, AppState>) -> R<Profiles> {
+    let conn = state.db.lock().unwrap();
+    Ok(Profiles { profiles: db::list_profiles(&conn)?, active: db::active_profile(&conn) })
+}
+
+#[tauri::command]
+pub fn save_profile(state: State<'_, AppState>, profile: Profile) -> R<Profile> {
+    db::save_profile(&state.db.lock().unwrap(), &profile)
+}
+
+#[tauri::command]
+pub fn delete_profile(state: State<'_, AppState>, id: i64) -> R<()> {
+    db::delete_profile(&state.db.lock().unwrap(), id)
+}
+
+/// Make `id` the active profile; the UI reloads the library afterwards.
+#[tauri::command]
+pub fn switch_profile(state: State<'_, AppState>, id: i64) -> R<()> {
+    if !state.running.lock().unwrap().is_empty() {
+        return Err("أغلق اللعبة المفتوحة أولاً".into());
+    }
+    let mut conn = state.db.lock().unwrap();
+    db::switch_profile(&mut conn, id)
+}
+
+/// `today_start`: local midnight in unix seconds (the UI knows the time zone).
+#[tauri::command]
+pub fn get_stats(state: State<'_, AppState>, today_start: i64) -> R<Stats> {
+    db::stats(&state.db.lock().unwrap(), today_start)
+}
+
+/// Vibrate a PlayStation pad read over HID (XInput pads vibrate from the UI).
+#[tauri::command]
+pub fn rumble(strong: u8, weak: u8, ms: u64) {
+    crate::dualsense::rumble(strong, weak, ms);
+}

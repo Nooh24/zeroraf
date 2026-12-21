@@ -1,0 +1,65 @@
+ZERORAF — Proprietary Software License
+Copyright (c) 2026 Nooh24 (https://github.com/Nooh24). All rights reserved.
+
+1. Ownership
+   ZERORAF, including its source code, compiled programs, user interface,
+   start-up animations, sounds, graphics and documentation (the "Software"),
+   is owned by Nooh24 and is protected by copyright law and international
+   treaties. The name "ZERORAF" and its logo are trademarks of Nooh24.
+
+2. What you may do
+   a. Download, install and use the official releases of the Software on your
+      own computers for personal, non-commercial use, free of charge.
+   b. View the source code in the official repository
+      (https://github.com/Nooh24/zeroraf) to learn from it and to report
+      problems or suggest changes through that repository.
+
+3. What you may not do without prior written permission from Nooh24
+   a. Copy, modify, translate or create derivative works of the Software, in
+      whole or in part, except for the temporary copies GitHub makes when you
+      view or fork the repository under GitHub's Terms of Service.
+   b. Distribute, publish, re-upload, sell, rent, lend or sublicense the
+      Software or any modified version of it.
+   c. Use the name "ZERORAF", its logo or a confusingly similar name for any
+      other product, or present the Software as your own work.
+   d. Remove or alter this license, the copyright notice or the
+      "About" information inside the Software.
+
+4. Third-party content
+   Game titles, cover art, background images, platform names and trademarks
+   shown by the Software belong to their respective owners. The Software only
+   displays content that the user owns or that public services provide, and
+   is not affiliated with or endorsed by Sony, Microsoft, Nintendo, Sega,
+   Valve or any other platform holder. Open-source components bundled with the
+   Software remain under their own licenses.
+
+5. Contributions
+   By submitting code, artwork or other material to the official repository,
+   you grant Nooh24 a perpetual, worldwide, royalty-free right to use, modify
+   and distribute that material as part of the Software.
+
+6. No warranty
+   The Software is provided "AS IS", without warranty of any kind, express or
+   implied. In no event shall Nooh24 be liable for any claim, damages or other
+   liability arising from the use of the Software.
+
+7. Termination
+   This license ends automatically if you break any of its terms. You must
+   then stop using the Software and delete every copy you have.
+
+-------------------------------------------------------------------------------
+
+ZERORAF — رخصة برنامج مملوك
+حقوق النشر © 2026 Nooh24. جميع الحقوق محفوظة.
+
+- البرنامج وكوده وواجهته ومقاطع التشغيل والأصوات والرسوم ملك لـ Nooh24.
+  واسم "ZERORAF" وشعاره علامتان تجاريتان له.
+- يُسمح بتنزيل الإصدارات الرسمية وتثبيتها واستخدامها مجاناً للاستخدام
+  الشخصي غير التجاري، وبالاطلاع على الكود في المستودع الرسمي.
+- يُمنع بدون إذن كتابي من صاحب البرنامج: نسخ البرنامج أو تعديله أو أخذ أجزاء
+  منه، وإعادة نشره أو توزيعه أو بيعه، واستخدام اسمه أو شعاره لمنتج آخر،
+  ونسبه لغير صاحبه، وحذف هذه الرخصة أو بيانات الحقوق.
+- أسماء الألعاب والأغلفة والمنصات ملك لأصحابها، والبرنامج غير تابع لسوني أو
+  مايكروسوفت أو نينتندو أو أي شركة أخرى.
+- البرنامج مقدَّم "كما هو" بدون أي ضمان.
+- عند الاختلاف بين النصين، يُعتمد النص الإنجليزي.

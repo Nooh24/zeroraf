@@ -1,0 +1,228 @@
+// In-memory backend used when the UI runs in a normal browser (no Tauri).
+// Gives stage-1 demo data and lets every screen be exercised without Rust.
+// Add ?many=1 to the URL to generate 1500 games for performance testing.
+
+import type { EmulatorProfile, Game, Profile, Settings } from "./types";
+
+const listeners = new Map<string, Set<(p: unknown) => void>>();
+export function mockListen(name: string, cb: (p: unknown) => void): () => void {
+  if (!listeners.has(name)) listeners.set(name, new Set());
+  listeners.get(name)!.add(cb);
+  return () => listeners.get(name)!.delete(cb);
+}
+function emit(name: string, payload: unknown) {
+  listeners.get(name)?.forEach((cb) => cb(payload));
+}
+
+// Fictional demo titles (no real products are depicted).
+const TITLES: [string, string, string][] = [
+  ["Neon Drift Horizon", "steam", "pc"], ["Ashes of Valdren", "steam", "pc"],
+  ["Skyward Lanterns", "epic", "pc"], ["The Hollow Crown", "gog", "pc"],
+  ["Iron Tide Tactics", "xbox", "pc"], ["Pixel Garden", "itch", "pc"],
+  ["Crimson Rally 3", "ea", "pc"], ["Moonwell Chronicles", "emu:1", "ps2"],
+  ["Starlit Kart DX", "emu:2", "switch"], ["Echoes Below", "indie", "pc"],
+  ["Frostbound", "ubisoft", "pc"], ["Tiny Knights", "emu:3", "gamecube"],
+  ["Orbital Siege", "battlenet", "pc"], ["Desert Mirage", "amazon", "pc"],
+  ["Arcane Arena", "riot", "pc"], ["Velvet Noir", "steam", "pc"],
+  ["Blocky Builders", "manual", "pc"], ["Sunken Temple", "emu:4", "ps3"],
+  ["Retro Racer", "emu:5", "snes"], ["Ghost Signal", "steam", "pc"],
+  ["Copper Canyon", "gog", "pc"], ["Wild Bloom", "epic", "pc"], ["Zero Gravity Golf", "indie", "pc"],
+];
+
+const PALETTES = [
+  ["#ff4d6d", "#3a0ca3"], ["#06d6a0", "#073b4c"], ["#ffd166", "#ef476f"], ["#4cc9f0", "#3a0ca3"],
+  ["#f77f00", "#003049"], ["#90be6d", "#277da1"], ["#b5179e", "#480ca8"], ["#e9c46a", "#264653"],
+];
+
+/** Simple procedural SVG "cover art" so the demo shows real images. */
+function svgCover(title: string, a: string, b: string, seed: number): string {
+  const circles = Array.from({ length: 6 }, (_, i) => {
+    const x = (seed * 37 + i * 71) % 400, y = (seed * 53 + i * 97) % 600, r = 30 + ((seed + i * 13) % 90);
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="${i % 2 ? a : "#ffffff"}" opacity="0.18"/>`;
+  }).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
+<rect width="400" height="600" fill="url(#g)"/>${circles}
+<text x="200" y="520" font-family="Segoe UI, sans-serif" font-size="34" font-weight="800" fill="#fff" text-anchor="middle">${title.replace(/&/g, "&amp;")}</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+const now = Math.floor(Date.now() / 1000);
+function makeGame(i: number, title: string, source: string, platform: string, withCover: boolean): Game {
+  const [a, b] = PALETTES[i % PALETTES.length];
+  const cover = withCover ? svgCover(title, a, b, i) : null;
+  const isEmu = source.startsWith("emu:");
+  return {
+    id: i + 1, source, sourceId: String(i), title, platform,
+    launchType: isEmu ? "emulator" : source === "steam" ? "uri" : "exe",
+    launchTarget: "", args: "", workDir: "", runAsAdmin: false, preScript: "", postScript: "",
+    installDir: "", installSize: (i * 7919 % 90 + 1) * 1024 ** 3 / 2,
+    region: isEmu ? ["USA", "Europe", "Japan"][i % 3] : "",
+    serial: platform === "ps2" ? `SLUS-2${(i * 131) % 1000}` : "",
+    tags: i % 5 === 0 ? ["4K"] : i % 7 === 0 ? ["Mods"] : [],
+    badges: [], favorite: i % 6 === 0, hidden: false, installed: true,
+    coverFull: cover, coverThumb: cover, coverSource: cover ? "user" : "none", background: null,
+    colors: [a, b], emulatorId: isEmu ? Number(source.slice(4)) : null, core: "", romPath: "",
+    playtime: (i * 3571) % 200000, lastPlayed: i % 3 ? now - i * 86400 : 0,
+    addedAt: now - i * 3600 * 20, updatedAt: now, mergedInto: null,
+    status: (["", "playing", "completed", "backlog", ""] as const)[i % 5], rating: i % 4 === 0 ? 4 : 0,
+  };
+}
+
+const many = typeof location !== "undefined" && location.search.includes("many");
+let games: Game[] = TITLES.map(([t, s, p], i) => makeGame(i, t, s, p, i % 4 !== 3));
+if (many) {
+  const extra: Game[] = [];
+  for (let i = games.length; i < 1500; i++) {
+    const [t, s, p] = TITLES[i % TITLES.length];
+    extra.push(makeGame(i, `${t} ${Math.floor(i / TITLES.length) + 1}`, s, p, i % 4 !== 3));
+  }
+  games = games.concat(extra);
+}
+
+let settings: Settings = {
+  scanners: { steam: true, epic: true, gog: true, xbox: true, ea: true, ubisoft: true, battlenet: true, amazon: true, riot: true, itch: true, emulators: true },
+  indieFolders: [], accentColor: "#5ab0ff", animationSpeed: 1, showPerf: true, autostart: false,
+  fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
+  autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
+  intro: true, homeScreen: true, updateUrl: "",
+  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true,
+};
+let emulators: EmulatorProfile[] = [];
+let profiles: Profile[] = [{ id: 1, name: "اللاعب 1", color: "#5ab0ff" }];
+let activeProfile = 1;
+const stash = new Map<number, Pick<Game, "id" | "playtime" | "lastPlayed" | "favorite" | "status" | "rating">[]>();
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  await sleep(10);
+  const byId = (id: unknown) => games.find((g) => g.id === id)!;
+  switch (cmd) {
+    case "list_games": return games.map((g) => ({ ...g }));
+    case "update_game": {
+      const g = args.game as Game;
+      games = games.map((x) => (x.id === g.id ? { ...g, updatedAt: Math.floor(Date.now() / 1000) } : x));
+      return byId(g.id);
+    }
+    case "add_manual_game": {
+      const input = args.input as { title: string; platform: string };
+      const g = makeGame(games.length + 1000, input.title, "manual", input.platform, false);
+      g.id = Math.max(...games.map((x) => x.id)) + 1;
+      games.push(g);
+      return g;
+    }
+    case "delete_game": games = games.filter((g) => g.id !== args.id); return null;
+    case "launch_game": {
+      const id = args.id as number;
+      emit("game-started", { id });
+      setTimeout(() => {
+        const g = byId(id);
+        if (g) { g.playtime += 600; g.lastPlayed = Math.floor(Date.now() / 1000); }
+        emit("game-exited", { id, sessionSecs: 600 });
+      }, 2500);
+      return null;
+    }
+    case "merge_games": {
+      const s = byId(args.sourceId), t = byId(args.targetId);
+      if (s && t) { s.mergedInto = t.id; t.playtime += s.playtime; }
+      return null;
+    }
+    case "unmerge_game": { const g = byId(args.id); if (g) g.mergedInto = null; return null; }
+    case "scan_all": await sleep(800); return { found: { steam: 3, epic: 2 }, errors: [], total: games.length };
+    case "scan_indie_folders": await sleep(500); return [
+      { folder: "D:\\Games\\Echo Runner", title: "Echo Runner", exes: [{ path: "D:\\Games\\Echo Runner\\EchoRunner.exe", size: 52_000_000 }], suggested: "D:\\Games\\Echo Runner\\EchoRunner.exe", alreadyAdded: false, hasMods: true },
+      { folder: "D:\\Games\\Cave Story Remix", title: "Cave Story Remix", exes: [{ path: "D:\\Games\\Cave Story Remix\\game.exe", size: 8_000_000 }, { path: "D:\\Games\\Cave Story Remix\\config.exe", size: 300_000 }], suggested: "D:\\Games\\Cave Story Remix\\game.exe", alreadyAdded: false, hasMods: false },
+    ];
+    case "add_indie_games": {
+      const items = args.items as { title: string }[];
+      items.forEach((it) => { const g = makeGame(games.length, it.title, "indie", "pc", false); g.id = Math.max(...games.map((x) => x.id)) + 1; games.push(g); });
+      return items.length;
+    }
+    case "add_games_folder": {
+      await sleep(400);
+      const names = ["Hollow Path", "Iron Sky", "Star Drift"];
+      names.forEach((t) => { const g = makeGame(games.length, t, "indie", "pc", false); g.id = Math.max(...games.map((x) => x.id)) + 1; games.push(g); });
+      if (!settings.indieFolders.includes(args.path as string)) settings.indieFolders.push(args.path as string);
+      return { added: names.length, total: names.length };
+    }
+    case "set_cover_from_bytes":
+    case "set_cover_from_path":
+    case "set_cover_from_url": {
+      const g = byId(args.id);
+      const url = cmd === "set_cover_from_url" ? (args.url as string)
+        : cmd === "set_cover_from_bytes" ? `data:image/png;base64,${args.data}` : svgCover(g.title, "#222", "#888", g.id);
+      g.coverFull = g.coverThumb = url; g.coverSource = "user"; g.updatedAt++;
+      return { ...g };
+    }
+    case "clear_cover": { const g = byId(args.id); g.coverFull = g.coverThumb = null; g.coverSource = "none"; return { ...g }; }
+    case "set_background_from_path": { const g = byId(args.id); g.background = (args.path as string) ?? null; g.updatedAt++; return { ...g }; }
+    case "set_background_from_url": { const g = byId(args.id); g.background = args.url as string; g.updatedAt++; return { ...g }; }
+    case "set_background_from_bytes": { const g = byId(args.id); g.background = `data:image/png;base64,${args.data}`; g.updatedAt++; return { ...g }; }
+    case "set_back_from_path": { const g = byId(args.id); g.coverBack = (args.path as string | null) ?? null; g.updatedAt++; return { ...g }; }
+    case "set_back_from_url": { const g = byId(args.id); g.coverBack = args.url as string; g.updatedAt++; return { ...g }; }
+    case "set_back_from_bytes": { const g = byId(args.id); g.coverBack = `data:image/png;base64,${args.data}`; g.updatedAt++; return { ...g }; }
+    case "open_url": window.open(args.url as string, "_blank"); return null;
+    case "list_profiles": return { profiles: profiles.map((p) => ({ ...p })), active: activeProfile };
+    case "save_profile": {
+      const p = args.profile as Profile;
+      if (p.id > 0) profiles = profiles.map((x) => (x.id === p.id ? { ...p } : x));
+      else profiles.push({ ...p, id: Math.max(...profiles.map((x) => x.id)) + 1 });
+      return profiles.find((x) => x.name === p.name);
+    }
+    case "delete_profile": profiles = profiles.filter((x) => x.id !== args.id); return null;
+    case "switch_profile": {
+      const to = args.id as number;
+      stash.set(activeProfile, games.map((g) => ({ id: g.id, playtime: g.playtime, lastPlayed: g.lastPlayed, favorite: g.favorite, status: g.status, rating: g.rating })));
+      const saved = stash.get(to);
+      games = games.map((g) => {
+        const s = saved?.find((x) => x.id === g.id);
+        return { ...g, playtime: s?.playtime ?? 0, lastPlayed: s?.lastPlayed ?? 0, favorite: s?.favorite ?? false, status: s?.status ?? "", rating: s?.rating ?? 0 };
+      });
+      activeProfile = to;
+      return null;
+    }
+    case "get_stats": {
+      const today = args.todayStart as number;
+      const live = games.filter((g) => !g.mergedInto && g.playtime > 0);
+      const byPlat = new Map<string, number>();
+      live.forEach((g) => byPlat.set(g.platform, (byPlat.get(g.platform) ?? 0) + g.playtime));
+      return {
+        totalSecs: live.reduce((s, g) => s + g.playtime, 0), weekSecs: 9 * 3600 + 1200, monthSecs: 41 * 3600,
+        gamesPlayed: live.length, sessions: 57,
+        days: Array.from({ length: 14 }, (_, i) => ({ start: today - (13 - i) * 86400, secs: ((i * 7919) % 5) * 2400 })),
+        topGames: [...live].sort((a, b) => b.playtime - a.playtime).slice(0, 8).map((g) => ({ id: g.id, title: g.title, platform: g.platform, secs: g.playtime })),
+        topPlatforms: [...byPlat].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([platform, secs]) => ({ platform, secs })),
+      };
+    }
+    case "rumble": return null;
+    case "art_options": {
+      const g = byId(args.id);
+      await sleep(400);
+      return PALETTES.slice(0, 6).map(([a, b], i) => {
+        const u = svgCover(g.title, a, b, i * 11 + 3);
+        return { url: u, thumb: u, width: args.kind === "cover" ? 600 : 1920, height: args.kind === "cover" ? 900 : 620, source: ["Steam", "libretro", "SteamGridDB"][i % 3] };
+      });
+    }
+    case "refresh_art": return null;
+    case "app_version": return "0.2.0-dev";
+    case "check_update": return null;
+    case "install_update": return null;
+    case "rescan_cover_folder": return 0;
+    case "get_settings": return { ...settings };
+    case "save_settings": settings = args.settings as Settings; return settings;
+    case "list_emulators": return emulators;
+    case "emulator_presets": return [];
+    case "save_emulator": {
+      const p = args.profile as EmulatorProfile;
+      if (!p.id) p.id = Date.now();
+      emulators = emulators.filter((e) => e.id !== p.id).concat(p);
+      return p;
+    }
+    case "delete_emulator": emulators = emulators.filter((e) => e.id !== args.id); return null;
+    case "retroarch_cores": return ["snes9x", "mesen", "mgba", "genesis_plus_gx", "mupen64plus_next"];
+    case "perf_stats": return { cpu: 8 + Math.random() * 20, gpu: 3 + Math.random() * 10, ramUsed: 9.4 * 1024 ** 3, ramTotal: 32 * 1024 ** 3 };
+    case "open_data_dir": case "set_fullscreen": case "show_window": return null;
+  }
+  throw new Error(`mock: unknown command ${cmd}`);
+}

@@ -1,0 +1,313 @@
+// Global settings: scanners, folders, emulator profiles, SteamGridDB key,
+// appearance, performance overlay, autostart and fullscreen.
+// LB / RB switch tabs.
+
+import { useEffect, useState } from "react";
+import type { EmulatorProfile, Settings } from "../types";
+import { api } from "../api";
+import { Dialog, Field, Toggle } from "./Dialog";
+import { PLATFORMS } from "../lib/platforms";
+import { pickFile } from "../lib/files";
+import { gamesCount } from "../lib/library";
+import { ButtonGlyph } from "./ButtonGlyph";
+
+const TABS = ["عام", "الشكل والصوت", "المنصات", "المجلدات", "المحاكيات", "الأغلفة", "التحديثات"] as const;
+type Tab = (typeof TABS)[number];
+
+const SCANNERS: [string, string][] = [
+  ["steam", "Steam"], ["epic", "Epic Games"], ["gog", "GOG Galaxy"], ["xbox", "Xbox / Microsoft Store"],
+  ["ea", "EA app"], ["ubisoft", "Ubisoft Connect"], ["battlenet", "Battle.net"], ["amazon", "Amazon Games"],
+  ["riot", "Riot"], ["itch", "itch.io"], ["indie", "مجلدات الألعاب التي أضفتها"], ["emulators", "المحاكيات (ROMs)"],
+];
+
+interface Props {
+  settings: Settings;
+  onClose: () => void;
+  onSaved: (s: Settings) => void;
+  onEmulatorsChanged: () => void;
+  onRescan: () => void;
+  toast: (msg: string, error?: boolean) => void;
+}
+
+export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, onRescan, toast }: Props) {
+  const [s, setS] = useState<Settings>(settings);
+  const [tab, setTab] = useState<Tab>("عام");
+  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((x) => ({ ...x, [k]: v }));
+
+  const save = async () => {
+    try {
+      const saved = await api.saveSettings(s);
+      onSaved(saved);
+      toast("تم حفظ الإعدادات");
+      onClose();
+    } catch (e) { toast(`تعذّر الحفظ: ${e}`, true); }
+  };
+
+  const switchTab = (d: number) => setTab((t) => TABS[(TABS.indexOf(t) + d + TABS.length) % TABS.length]);
+
+  return (
+    <Dialog title="الإعدادات العامة" onClose={onClose} wide className="app-settings"
+      onAction={(a) => {
+        if (a === "lb") { switchTab(-1); return true; }
+        if (a === "rb") { switchTab(1); return true; }
+      }}
+      footer={<div className="btn-row">
+        <button data-nav data-nav-row="f" className="btn primary" onClick={save}>حفظ</button>
+        <button data-nav data-nav-row="f" className="btn" onClick={onClose}>إلغاء</button>
+      </div>}>
+      <div className="tabs">
+        <ButtonGlyph b="lb" />
+        {TABS.map((t) => (
+          <button key={t} className={`tab ${t === tab ? "active" : ""}`} onClick={() => setTab(t)} tabIndex={-1}>{t}</button>
+        ))}
+        <ButtonGlyph b="rb" />
+      </div>
+
+      {tab === "عام" && (
+        <section>
+          <Field label="لون الواجهة">
+            <input data-nav data-autofocus type="color" value={s.accentColor} onChange={(e) => set("accentColor", e.target.value)} />
+          </Field>
+          <Field label={`سرعة الحركة (${s.animationSpeed.toFixed(1)}×)`}>
+            <input data-nav type="range" min={0.5} max={2} step={0.1} value={s.animationSpeed} onChange={(e) => set("animationSpeed", Number(e.target.value))} />
+          </Field>
+          <Toggle label="إظهار مؤشرات الأداء (المعالج، كرت الشاشة، الرام)" checked={s.showPerf} onChange={(v) => set("showPerf", v)} />
+          <Toggle label="التشغيل مع بدء ويندوز" checked={s.autostart} onChange={(v) => set("autostart", v)} />
+          <Toggle label="التشغيل بملء الشاشة" checked={s.fullscreen} onChange={(v) => set("fullscreen", v)} />
+          <Toggle label="فحص الألعاب عند تشغيل البرنامج" checked={s.scanOnStart} onChange={(v) => set("scanOnStart", v)} />
+          <Toggle label="شاشة المنصات عند التشغيل (PC، Xbox، PS1…PS5…)" checked={s.homeScreen} onChange={(v) => set("homeScreen", v)} />
+          <Toggle label="انترو التشغيل (صورة وصوت)" checked={s.intro} onChange={(v) => set("intro", v)} />
+          <Toggle label="تصغير ZERORAF أثناء اللعب" checked={s.minimizeOnLaunch} onChange={(v) => set("minimizeOnLaunch", v)} />
+          <Toggle label="اسأل «من يلعب؟» عند التشغيل (إذا كان هناك أكثر من ملف شخصي)" checked={s.askProfile} onChange={(v) => set("askProfile", v)} />
+          <Toggle label="إظهار «يلعب الآن» في Discord" checked={s.discord} onChange={(v) => set("discord", v)} />
+          {s.discord && (
+            <Field label="Discord Application ID" hint="أنشئ تطبيقاً باسم ZERORAF في discord.com/developers ← Applications، وانسخ الـ Application ID هنا. يظهر لأصحابك: يلعب ZERORAF، مع اسم اللعبة والمنصة ووقت اللعب.">
+              <input data-nav dir="ltr" aria-label="Discord Application ID" value={s.discordAppId} inputMode="numeric"
+                onChange={(e) => set("discordAppId", e.target.value.replace(/\D/g, ""))} placeholder="123456789012345678" />
+            </Field>
+          )}
+          <button data-nav className="btn" onClick={() => api.openDataDir()}>فتح مجلد البيانات</button>
+        </section>
+      )}
+
+      {tab === "الشكل والصوت" && (
+        <section>
+          <Field label="شكل العلب">
+            <select data-nav data-autofocus value={s.caseStyle} onChange={(e) => set("caseStyle", e.target.value as Settings["caseStyle"])}>
+              <option value="physical">علب حقيقية (مقاس علبة كل منصة: DVD، Blu-ray، CD…)</option>
+              <option value="digital">أغلفة رقمية (2:3 مثل Steam)</option>
+            </select>
+          </Field>
+          <Toggle label="إظهار شريط اسم المنصة أعلى الغلاف" checked={s.showBand} onChange={(v) => set("showBand", v)} />
+          <Field label={`وضوح صورة الخلفية (${Math.round(s.bgStrength * 100)}%)`}>
+            <input data-nav type="range" min={0} max={1} step={0.05} value={s.bgStrength} onChange={(e) => set("bgStrength", Number(e.target.value))} />
+          </Field>
+          <Toggle label="أصوات التنقل" checked={s.sounds} onChange={(v) => set("sounds", v)} />
+          <Field label={`مستوى الصوت (${Math.round(s.soundVolume * 100)}%)`}>
+            <input data-nav type="range" min={0} max={1} step={0.05} value={s.soundVolume} onChange={(e) => set("soundVolume", Number(e.target.value))} />
+          </Field>
+          <Toggle label="موسيقى خلفية هادئة (لكل منصة لحنها)" checked={s.music} onChange={(v) => set("music", v)} />
+          <Field label={`مستوى الموسيقى (${Math.round(s.musicVolume * 100)}%)`}>
+            <input data-nav type="range" min={0} max={1} step={0.05} value={s.musicVolume} onChange={(e) => set("musicVolume", Number(e.target.value))} />
+          </Field>
+          <Toggle label="اهتزاز يد التحكم" checked={s.rumble} onChange={(v) => set("rumble", v)} />
+        </section>
+      )}
+
+      {tab === "التحديثات" && <UpdateTab url={s.updateUrl} onUrl={(v) => set("updateUrl", v)} toast={toast} />}
+
+      {tab === "المنصات" && (
+        <section>
+          <p className="muted">اختر المنصات التي يفحصها ZERORAF تلقائياً.</p>
+          {SCANNERS.map(([k, label]) => (
+            <Toggle key={k} label={label} checked={s.scanners[k] !== false} onChange={(v) => set("scanners", { ...s.scanners, [k]: v })} />
+          ))}
+          <button data-nav className="btn" onClick={async () => { await api.saveSettings(s); onSaved(s); onRescan(); }}>حفظ وإعادة الفحص الآن</button>
+        </section>
+      )}
+
+      {tab === "المجلدات" && (
+        <section>
+          <p className="muted">مجلدات ألعابك من خارج المتاجر. عند إضافة مجلد تُضاف كل الألعاب التي بداخله مباشرة، حتى لو كانت داخل مجلدات فرعية، وتُضاف الألعاب الجديدة التي تضعها فيه عند كل فحص. يمكنك أيضاً سحب المجلد وإفلاته على الرف.</p>
+          {s.indieFolders.map((f, i) => (
+            <div key={f} className="toggle-row">
+              <span dir="ltr">{f}</span>
+              <button data-nav className="btn" onClick={() => set("indieFolders", s.indieFolders.filter((_, j) => j !== i))}>إزالة</button>
+            </div>
+          ))}
+          <button data-nav className="btn" onClick={async () => {
+            const r = await pickFile([], true);
+            if (typeof r !== "string") return;
+            toast("جارٍ فحص المجلد…");
+            try {
+              const res = await api.addGamesFolder(r);
+              if (!s.indieFolders.includes(r)) set("indieFolders", [...s.indieFolders, r]);
+              toast(res.total ? `وُجدت ${gamesCount(res.total)}، والجديد منها ${res.added}` : "لم يُعثر على ألعاب في هذا المجلد", !res.total);
+              onEmulatorsChanged(); // reloads the library
+            } catch (e) { toast(`تعذّرت إضافة المجلد: ${e}`, true); }
+          }}>＋ إضافة مجلد وكل ألعابه</button>
+        </section>
+      )}
+
+      {tab === "المحاكيات" && <EmulatorTab onChanged={onEmulatorsChanged} toast={toast} />}
+
+      {tab === "الأغلفة" && (
+        <section>
+          <Field label="مفتاح SteamGridDB API" hint="من steamgriddb.com ← Preferences ← API. يُستخدم فقط عندما تطلب ذلك.">
+            <input data-nav dir="ltr" aria-label="مفتاح SteamGridDB" type="password" value={s.sgdbKey} onChange={(e) => set("sgdbKey", e.target.value)} />
+          </Field>
+          <Toggle label="جلب الأغلفة والخلفيات تلقائياً من الإنترنت (Steam، libretro، SteamGridDB)" checked={s.autoArt} onChange={(v) => set("autoArt", v)} />
+          <p className="muted">الأغلفة تأتي من مكتبة Steam ومكتبة libretro (لألعاب المحاكيات)، ومن SteamGridDB إذا أضفت المفتاح. لتغيير غلاف أو خلفية لعبة: اضغط X على اللعبة ← تغيير الغلاف / تغيير الخلفية.</p>
+          <p className="muted">أو ضع صوراً في مجلد covers باسم اللعبة (مثل covers/Hollow Knight.png) وسيلتقطها ZERORAF تلقائياً.</p>
+          <div className="btn-row">
+            <button data-nav data-nav-row="cv" className="btn" onClick={async () => { await api.saveSettings(s); onSaved(s); await api.refreshArt(); toast("جارٍ البحث عن أغلفة وخلفيات لكل الألعاب…"); }}>البحث عن الأغلفة الناقصة الآن</button>
+            <button data-nav data-nav-row="cv" className="btn" onClick={() => api.openDataDir()}>فتح مجلد البيانات</button>
+            <button data-nav data-nav-row="cv" className="btn" onClick={async () => toast(`تم التقاط ${await api.rescanCoverFolder()} غلاف`)}>إعادة فحص مجلد الأغلفة</button>
+          </div>
+        </section>
+      )}
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function EmulatorTab({ onChanged, toast }: { onChanged: () => void; toast: Props["toast"] }) {
+  const [list, setList] = useState<EmulatorProfile[]>([]);
+  const [presets, setPresets] = useState<EmulatorProfile[]>([]);
+  const [edit, setEdit] = useState<EmulatorProfile | null>(null);
+  const [cores, setCores] = useState<string[]>([]);
+
+  const reload = () => api.listEmulators().then(setList);
+  useEffect(() => { reload(); api.emulatorPresets().then(setPresets); }, []);
+  useEffect(() => {
+    if (edit?.preset === "retroarch" && edit.id) api.retroarchCores(edit.id).then(setCores).catch(() => setCores([]));
+  }, [edit?.id, edit?.preset]);
+
+  const blank: EmulatorProfile = { id: 0, name: "محاكي جديد", preset: "custom", exePath: "", argsTemplate: '"{emu}" "{rom}"', romDirs: [], extensions: [], platform: "retro", defaultCore: "", enabled: true };
+
+  const save = async () => {
+    if (!edit) return;
+    if (!edit.exePath) return toast("حدد ملف exe للمحاكي", true);
+    await api.saveEmulator(edit);
+    toast("تم حفظ المحاكي. أعد الفحص لإضافة الألعاب.");
+    setEdit(null);
+    reload();
+    onChanged();
+  };
+
+  if (edit) {
+    const E = edit;
+    const set = <K extends keyof EmulatorProfile>(k: K, v: EmulatorProfile[K]) => setEdit({ ...E, [k]: v });
+    return (
+      <section>
+        <Field label="الاسم"><input data-nav data-autofocus aria-label="اسم المحاكي" value={E.name} onChange={(e) => set("name", e.target.value)} /></Field>
+        <Field label="ملف المحاكي (exe)">
+          <div className="inline">
+            <input data-nav dir="ltr" aria-label="ملف المحاكي" value={E.exePath} onChange={(e) => set("exePath", e.target.value)} />
+            <button data-nav className="btn" onClick={async () => { const r = await pickFile([{ name: "exe", extensions: ["exe"] }]); if (typeof r === "string") set("exePath", r); }}>…</button>
+          </div>
+        </Field>
+        <Field label="قالب أمر التشغيل" hint="المتغيرات: {emu} {rom} {core} {core_path} {emu_dir} {rom_dir} {rom_name}">
+          <input data-nav dir="ltr" aria-label="قالب أمر التشغيل" value={E.argsTemplate} onChange={(e) => set("argsTemplate", e.target.value)} />
+        </Field>
+        <Field label="امتدادات الملفات" hint="مفصولة بفواصل: iso, chd, cso">
+          <input data-nav dir="ltr" aria-label="الامتدادات" value={E.extensions.join(", ")} onChange={(e) => set("extensions", e.target.value.split(/[,\s]+/).map((x) => x.replace(/^\./, "").toLowerCase()).filter(Boolean))} />
+        </Field>
+        <Field label="المنصة">
+          <select data-nav value={E.platform} onChange={(e) => set("platform", e.target.value)}>
+            {Object.entries(PLATFORMS).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
+          </select>
+        </Field>
+        {E.preset === "retroarch" && (
+          <Field label="الـ Core الافتراضي" hint="اتركه فارغاً لاختيار الـ Core حسب امتداد الملف">
+            {cores.length ? (
+              <select data-nav value={E.defaultCore} onChange={(e) => set("defaultCore", e.target.value)}>
+                <option value="">(حسب الامتداد)</option>
+                {cores.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            ) : (
+              <input data-nav dir="ltr" aria-label="Core" value={E.defaultCore} onChange={(e) => set("defaultCore", e.target.value)} placeholder="snes9x" />
+            )}
+          </Field>
+        )}
+        <h3>مجلدات الـ ROMs</h3>
+        {E.romDirs.map((d, i) => (
+          <div key={d} className="toggle-row"><span dir="ltr">{d}</span>
+            <button data-nav className="btn" onClick={() => set("romDirs", E.romDirs.filter((_, j) => j !== i))}>إزالة</button>
+          </div>
+        ))}
+        <button data-nav className="btn" onClick={async () => { const r = await pickFile([], true); if (typeof r === "string") set("romDirs", [...E.romDirs, r]); }}>＋ إضافة مجلد ROMs</button>
+        <Toggle label="مفعّل" checked={E.enabled} onChange={(v) => set("enabled", v)} />
+        <div className="btn-row">
+          <button data-nav data-nav-row="e" className="btn primary" onClick={save}>حفظ المحاكي</button>
+          <button data-nav data-nav-row="e" className="btn" onClick={() => setEdit(null)}>رجوع</button>
+          {E.id > 0 && <button data-nav data-nav-row="e" className="btn danger" onClick={async () => { await api.deleteEmulator(E.id); setEdit(null); reload(); onChanged(); }}>حذف</button>}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section>
+      <p className="muted">ملف تعريف المحاكي = ملف exe + قالب أمر التشغيل + مجلدات الـ ROMs.</p>
+      {list.map((e) => (
+        <div key={e.id} className="toggle-row">
+          <span>{e.name} <small className="muted">({e.romDirs.length} مجلد، {e.extensions.join(", ")})</small></span>
+          <button data-nav className="btn" onClick={() => setEdit(e)}>تعديل</button>
+        </div>
+      ))}
+      <h3>إضافة من إعداد جاهز</h3>
+      <div className="preset-grid">
+        {presets.map((p) => (
+          <button key={p.preset} data-nav data-nav-row={`p${Math.floor(presets.indexOf(p) / 3)}`} className="btn" onClick={() => setEdit({ ...p, id: 0 })}>{p.name}</button>
+        ))}
+        <button data-nav className="btn" onClick={() => setEdit(blank)}>مخصص…</button>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function UpdateTab({ url, onUrl, toast }: { url: string; onUrl: (v: string) => void; toast: Props["toast"] }) {
+  const [version, setVersion] = useState("");
+  const [state, setState] = useState<"idle" | "checking" | "none" | "available" | "installing">("idle");
+  const [found, setFound] = useState("");
+  useEffect(() => { api.appVersion().then(setVersion).catch(() => {}); }, []);
+  const check = async () => {
+    setState("checking");
+    try {
+      const u = await api.checkUpdate();
+      if (u) { setFound(u.version); setState("available"); } else setState("none");
+    } catch (e) { setState("idle"); toast(`تعذّر التحقق من التحديثات: ${e}`, true); }
+  };
+  return (
+    <section>
+      <p>الإصدار الحالي: <b dir="ltr">{version || "—"}</b></p>
+      <p className="muted">يتحقق ZERORAF من وجود إصدار جديد عند كل تشغيل، ويظهر لك شريط «تحديث جديد متوفر». التحديث يُنزَّل ويُثبَّت من داخل البرنامج ثم يعيد تشغيله، بدون تحميل المثبّت من جديد. لا يُقبل إلا تحديث موقّع بمفتاح ZERORAF.</p>
+      <div className="btn-row">
+        <button data-nav data-nav-row="u" className="btn primary" disabled={state === "checking" || state === "installing"} onClick={check}>
+          {state === "checking" ? "جارٍ التحقق…" : "التحقق من التحديثات"}
+        </button>
+        {state === "available" && (
+          <button data-nav data-nav-row="u" className="btn" onClick={async () => {
+            setState("installing");
+            try { await api.installUpdate(); } catch (e) { setState("available"); toast(`تعذّر التحديث: ${e}`, true); }
+          }}>تثبيت {found}</button>
+        )}
+      </div>
+      {state === "none" && <p className="muted">أنت على أحدث إصدار.</p>}
+      {state === "installing" && <p className="muted">جارٍ التنزيل والتثبيت… سيُعاد تشغيل البرنامج.</p>}
+      <Field label="رابط ملف التحديثات (latest.json)" hint="اتركه فارغاً لاستخدام الرابط المدمج في البرنامج.">
+        <input data-nav dir="ltr" aria-label="رابط التحديثات" value={url} onChange={(e) => onUrl(e.target.value)} placeholder="github.com/Nooh24/zeroraf (الافتراضي)" />
+      </Field>
+      <div className="about">
+        <h3 dir="ltr">ZERORAF</h3>
+        <p dir="ltr" className="muted">© 2026 Nooh24. All rights reserved. · جميع الحقوق محفوظة</p>
+        <p className="muted">برنامج مملوك لصاحبه. يُمنع نسخه أو تعديله أو إعادة توزيعه أو بيعه بدون إذن كتابي. اسم ZERORAF وشعاره علامتان لصاحب البرنامج. أسماء المنصات والألعاب والأغلفة ملك لأصحابها.</p>
+        <p dir="ltr" className="muted">github.com/Nooh24/zeroraf</p>
+      </div>
+    </section>
+  );
+}

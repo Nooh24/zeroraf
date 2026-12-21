@@ -1,0 +1,122 @@
+// Thin typed wrapper around the Tauri commands exposed by src-tauri/src/commands.rs.
+// When the UI runs outside Tauri (plain `npm run dev` in a browser) every call is
+// served by the in-memory mock in ./mock.ts, so the shelf can be developed and
+// tested without the Rust side.
+
+import type {
+  ArtKind, ArtOption, EmulatorProfile, Game, IndieCandidate, PerfStats, Profile, Profiles, ScanReport, Settings, Stats,
+} from "./types";
+import { mockInvoke, mockListen } from "./mock";
+
+export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  if (!isTauri) return mockInvoke(cmd, args) as Promise<T>;
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<T>(cmd, args);
+}
+
+/** Subscribe to a backend event. Returns an unsubscribe function. */
+export async function onEvent<T>(name: string, cb: (payload: T) => void): Promise<() => void> {
+  if (!isTauri) return mockListen(name, cb as (p: unknown) => void);
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<T>(name, (e) => cb(e.payload));
+}
+
+/** Turn a local file path into a URL the webview can load (asset protocol). */
+let convert: ((p: string) => string) | null = null;
+if (isTauri) {
+  import("@tauri-apps/api/core").then((m) => (convert = m.convertFileSrc));
+}
+export function fileUrl(path: string | null, version?: number): string | null {
+  if (!path) return null;
+  if (!isTauri || /^(https?:|data:|blob:)/.test(path)) return path;
+  if (!convert) return null;
+  return convert(path) + (version ? `?v=${version}` : "");
+}
+/** Resolves once fileUrl() can produce asset URLs. */
+export async function ready(): Promise<void> {
+  if (!isTauri || convert) return;
+  const m = await import("@tauri-apps/api/core");
+  convert = m.convertFileSrc;
+}
+
+export interface ManualGameInput {
+  title: string;
+  platform: string;
+  launchType: "exe" | "uri" | "command";
+  launchTarget: string;
+  args: string;
+  workDir: string;
+}
+
+export const api = {
+  listGames: () => call<Game[]>("list_games"),
+  updateGame: (game: Game) => call<Game>("update_game", { game }),
+  addManualGame: (input: ManualGameInput) => call<Game>("add_manual_game", { input }),
+  deleteGame: (id: number) => call<void>("delete_game", { id }),
+  launchGame: (id: number) => call<void>("launch_game", { id }),
+  mergeGames: (sourceId: number, targetId: number) => call<void>("merge_games", { sourceId, targetId }),
+  unmergeGame: (id: number) => call<void>("unmerge_game", { id }),
+
+  scanAll: () => call<ScanReport>("scan_all"),
+  scanIndieFolders: () => call<IndieCandidate[]>("scan_indie_folders"),
+  addIndieGames: (items: { title: string; exe: string; folder: string; hasMods: boolean }[]) =>
+    call<number>("add_indie_games", { items }),
+  /** Remember a games folder and add every game under it (nested folders included). */
+  addGamesFolder: (path: string) => call<{ added: number; total: number }>("add_games_folder", { path }),
+
+  setCoverFromPath: (id: number, path: string) => call<Game>("set_cover_from_path", { id, path }),
+  setCoverFromBytes: (id: number, data: string) => call<Game>("set_cover_from_bytes", { id, data }),
+  setCoverFromUrl: (id: number, url: string) => call<Game>("set_cover_from_url", { id, url }),
+  clearCover: (id: number) => call<Game>("clear_cover", { id }),
+  setBackgroundFromPath: (id: number, path: string | null) => call<Game>("set_background_from_path", { id, path }),
+  setBackgroundFromUrl: (id: number, url: string) => call<Game>("set_background_from_url", { id, url }),
+  setBackgroundFromBytes: (id: number, data: string) => call<Game>("set_background_from_bytes", { id, data }),
+  /** Back of the box; `null` path removes it. */
+  setBackFromPath: (id: number, path: string | null) => call<Game>("set_back_from_path", { id, path }),
+  setBackFromUrl: (id: number, url: string) => call<Game>("set_back_from_url", { id, url }),
+  setBackFromBytes: (id: number, data: string) => call<Game>("set_back_from_bytes", { id, data }),
+  openUrl: (url: string) => call<void>("open_url", { url }),
+  listProfiles: () => call<Profiles>("list_profiles"),
+  saveProfile: (profile: Profile) => call<Profile>("save_profile", { profile }),
+  deleteProfile: (id: number) => call<void>("delete_profile", { id }),
+  switchProfile: (id: number) => call<void>("switch_profile", { id }),
+  getStats: (todayStart: number) => call<Stats>("get_stats", { todayStart }),
+  rumble: (strong: number, weak: number, ms: number) => call<void>("rumble", { strong, weak, ms }),
+  /** Choices from Steam / libretro / SteamGridDB; `query` searches a different name. */
+  artOptions: (id: number, kind: ArtKind, query?: string) =>
+    call<ArtOption[]>("art_options", { id, kind, query: query ?? null }),
+  /** Look online again for games still missing a cover or background. */
+  refreshArt: () => call<void>("refresh_art"),
+  rescanCoverFolder: () => call<number>("rescan_cover_folder"),
+
+  getSettings: () => call<Settings>("get_settings"),
+  saveSettings: (settings: Settings) => call<Settings>("save_settings", { settings }),
+
+  listEmulators: () => call<EmulatorProfile[]>("list_emulators"),
+  emulatorPresets: () => call<EmulatorProfile[]>("emulator_presets"),
+  saveEmulator: (profile: EmulatorProfile) => call<EmulatorProfile>("save_emulator", { profile }),
+  deleteEmulator: (id: number) => call<void>("delete_emulator", { id }),
+  retroarchCores: (emulatorId: number) => call<string[]>("retroarch_cores", { emulatorId }),
+
+  perfStats: () => call<PerfStats>("perf_stats"),
+  openDataDir: () => call<void>("open_data_dir"),
+  setFullscreen: (on: boolean) => call<void>("set_fullscreen", { on }),
+  showWindow: () => call<void>("show_window"),
+
+  appVersion: () => call<string>("app_version"),
+  checkUpdate: () => call<{ version: string; notes: string } | null>("check_update"),
+  installUpdate: () => call<void>("install_update"),
+};
+
+/** Base64-encode binary data (used for pasted / dropped image blobs). */
+export async function blobToBase64(blob: Blob): Promise<string> {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let bin = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < buf.length; i += chunk) {
+    bin += String.fromCharCode(...buf.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}

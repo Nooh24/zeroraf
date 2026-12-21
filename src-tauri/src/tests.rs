@@ -1,0 +1,171 @@
+//! Unit tests for the parsing helpers, plus an opt-in smoke test that runs
+//! every real scanner on this machine:  cargo test -- --ignored --nocapture
+
+use crate::scanners::{util, vdf};
+
+#[test]
+fn vdf_parses_library_folders() {
+    let text = r#"
+"libraryfolders"
+{
+    "0"
+    {
+        "path"      "C:\\Program Files (x86)\\Steam"
+        "apps" { "228980" "123" }
+    }
+    "1" { "path" "D:\\SteamLibrary" }
+}"#;
+    let v = vdf::parse(text);
+    let lf = v.get("LibraryFolders").expect("root");
+    assert_eq!(lf.get("1").and_then(|e| e.str("path")), Some("D:\\SteamLibrary"));
+    assert_eq!(lf.get("0").and_then(|e| e.get("apps")).and_then(|a| a.str("228980")), Some("123"));
+}
+
+#[test]
+fn clean_titles() {
+    assert_eq!(util::clean_title("Some_Game-v1.2.3 (GOTY) [Repack]"), "Some Game");
+    assert_eq!(util::clean_title("Cool Game (USA)"), "Cool Game");
+}
+
+#[test]
+fn helper_exes_are_excluded() {
+    for p in [
+        r"D:\Games\X\unins000.exe",
+        r"D:\Games\X\UnityCrashHandler64.exe",
+        r"D:\Games\X\_CommonRedist\vcredist_x64.exe",
+        r"D:\Games\X\DXSETUP.exe",
+        r"D:\Games\X\setup.exe",
+    ] {
+        assert!(util::is_helper_exe(std::path::Path::new(p)), "{p}");
+    }
+    assert!(!util::is_helper_exe(std::path::Path::new(r"D:\Games\X\X.exe")));
+}
+
+#[test]
+fn exe_from_registry_values() {
+    assert_eq!(
+        util::exe_from_command(r#""C:\Games\A\a.exe" --uninstall"#).unwrap(),
+        std::path::PathBuf::from(r"C:\Games\A\a.exe")
+    );
+    assert_eq!(util::exe_from_command(r"C:\Games\A\a.exe,0").unwrap(), std::path::PathBuf::from(r"C:\Games\A\a.exe"));
+}
+
+#[test]
+fn emulator_command_template() {
+    use crate::models::{EmulatorProfile, Game};
+    let exe = std::env::current_exe().unwrap();
+    let emu = EmulatorProfile {
+        exe_path: exe.to_string_lossy().to_string(),
+        args_template: r#""{emu}" -fullscreen "{rom}""#.into(),
+        ..Default::default()
+    };
+    let game = Game { rom_path: r"D:\ROMs\Game (USA).iso".into(), args: "-x".into(), ..Default::default() };
+    let cmd = crate::scanners::emulators::build_command(&emu, &game).unwrap();
+    assert_eq!(cmd, format!(r#""{}" -fullscreen "D:\ROMs\Game (USA).iso" -x"#, exe.display()));
+}
+
+#[test]
+fn cover_slugs() {
+    assert_eq!(crate::covers::slug("Half-Life: 2™"), "halflife2");
+}
+
+/// A games folder with mixed nesting: every game is found once, collection
+/// folders are descended into, and helper exes are ignored.
+#[test]
+fn games_folder_nested() {
+    let root = std::env::temp_dir().join(format!("gs_folder_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let files = [
+        r"Hollow Path\Hollow Path.exe",                          // plain game
+        r"Hollow Path\unins000.exe",                             // helper
+        r"Action\Iron Sky\bin\IronSky.exe",                      // collection -> game with bin\
+        r"Action\Iron Sky\bin\CrashHandler.exe",
+        r"Action\Neon Rush v1.2\NeonRush.exe",                   // collection -> game
+        r"Action\Neon Rush v1.2\_CommonRedist\vc_redist.x64.exe",
+        r"Star Drift\StarDrift\Binaries\Win64\StarDrift-Win64-Shipping.exe", // UE layout
+        r"Star Drift\StarDrift.exe",
+        r"Old\Retro\Pack\Tiny Quest\tq.exe",                     // deep collection
+        r"Empty Folder\readme.txt",                              // nothing
+    ];
+    for f in files {
+        let p = root.join(f);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, b"MZ").unwrap();
+    }
+    let found = crate::scanners::indie::candidates(&[root.to_string_lossy().to_string()], &Default::default());
+    let mut titles: Vec<_> = found.iter().map(|c| c.title.as_str()).collect();
+    titles.sort();
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(titles, ["Hollow Path", "Iron Sky", "Neon Rush", "Star Drift", "Tiny Quest"]);
+    for c in &found {
+        assert!(!c.suggested.to_ascii_lowercase().contains("unins") && !c.suggested.contains("CrashHandler"), "{}", c.suggested);
+    }
+}
+
+/// Runs every scanner against this PC and prints what it found.
+#[test]
+#[ignore]
+fn smoke_scan_this_pc() {
+    use crate::scanners::*;
+    let all: Vec<(&str, fn() -> Result<Vec<crate::models::ScannedGame>, String>)> = vec![
+        ("steam", steam::scan),
+        ("epic", epic::scan),
+        ("gog", gog::scan),
+        ("xbox", xbox::scan),
+        ("ea", launchers::scan_ea),
+        ("ubisoft", launchers::scan_ubisoft),
+        ("battlenet", launchers::scan_battlenet),
+        ("amazon", launchers::scan_amazon),
+        ("riot", launchers::scan_riot),
+        ("itch", launchers::scan_itch),
+    ];
+    for (name, f) in all {
+        match f() {
+            Ok(games) => {
+                println!("{name}: {} game(s)", games.len());
+                for g in games.iter().take(15) {
+                    println!("   - {} | {} {} | cover: {}", g.title, g.launch_type, g.launch_target, g.local_cover.is_some());
+                }
+            }
+            Err(e) => println!("{name}: ERROR {e}"),
+        }
+    }
+}
+
+#[test]
+fn profiles_keep_their_own_play_data() {
+    use crate::db;
+    use rusqlite::params;
+    let dir = std::env::temp_dir().join(format!("zeroraf_test_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("t.db");
+    let _ = std::fs::remove_file(&path);
+    let mut conn = db::open_at(&path).unwrap();
+    conn.execute("INSERT INTO games (source, source_id, title) VALUES ('steam', '1', 'A'), ('steam', '2', 'B')", []).unwrap();
+    // Profile 1 plays A for an hour and rates it.
+    db::record_session(&conn, 1, 1_000_000, 3600).unwrap();
+    conn.execute("UPDATE games SET favorite=1, status='playing', rating=4 WHERE id=1", []).unwrap();
+    let p2 = db::save_profile(&conn, &crate::models::Profile { id: 0, name: "Sara".into(), color: "#fff".into() }).unwrap();
+    db::switch_profile(&mut conn, p2.id).unwrap();
+    let a = db::get_game(&conn, 1).unwrap();
+    assert_eq!((a.playtime, a.favorite, a.status.as_str(), a.rating), (0, false, "", 0));
+    // Profile 2 plays B.
+    db::record_session(&conn, 2, 2_000_000, 600).unwrap();
+    db::switch_profile(&mut conn, 1).unwrap();
+    let a = db::get_game(&conn, 1).unwrap();
+    let b = db::get_game(&conn, 2).unwrap();
+    assert_eq!((a.playtime, a.favorite, a.status.as_str(), a.rating), (3600, true, "playing", 4));
+    assert_eq!(b.playtime, 0);
+    let s = db::stats(&conn, 1_000_000).unwrap();
+    assert_eq!(s.total_secs, 3600);
+    assert_eq!(s.sessions, 1);
+    assert_eq!(s.days.len(), 14);
+    assert_eq!(s.days[13].secs, 3600);
+    db::switch_profile(&mut conn, p2.id).unwrap();
+    assert_eq!(db::get_game(&conn, 2).unwrap().playtime, 600);
+    let n: i64 = conn.query_row("SELECT COUNT(*) FROM sessions WHERE profile_id=?1", params![p2.id], |r| r.get(0)).unwrap();
+    assert_eq!(n, 1);
+    assert!(db::delete_profile(&conn, p2.id).is_err(), "active profile can't be deleted");
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -1,0 +1,17 @@
+node_modules
+dist
+src-tauri/target
+src-tauri/gen
+*.log
+
+# Signing key for updates: never commit it
+.tauri-keys
+*.key
+
+# Built installers go to GitHub Releases, not the repo
+dist-installers
+
+# Local tool settings
+.claude
+.vscode
+.env
