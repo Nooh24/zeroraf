@@ -10,6 +10,8 @@ import { PLATFORMS } from "../lib/platforms";
 import { pickFile } from "../lib/files";
 import { gamesCount } from "../lib/library";
 import { ButtonGlyph } from "./ButtonGlyph";
+import { SOUND_PACKS, previewPack } from "../lib/sound";
+import type { ShelfLayout, SoundPack } from "../types";
 
 const TABS = ["عام", "الشكل والصوت", "المنصات", "المجلدات", "المحاكيات", "الأغلفة", "التحديثات"] as const;
 type Tab = (typeof TABS)[number];
@@ -98,11 +100,26 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
               <option value="digital">أغلفة رقمية (2:3 مثل Steam)</option>
             </select>
           </Field>
+          <Field label="شكل الرف">
+            <select data-nav value={s.shelfLayout} onChange={(e) => set("shelfLayout", e.target.value as ShelfLayout)}>
+              <option value="arc">قوس ثلاثي الأبعاد (الألعاب تلتف للخلف)</option>
+              <option value="big">علب كبيرة (لعبة واحدة بحجم كبير)</option>
+              <option value="coverflow">كلاسيكي (Cover Flow)</option>
+            </select>
+          </Field>
           <Toggle label="إظهار شريط اسم المنصة أعلى الغلاف" checked={s.showBand} onChange={(v) => set("showBand", v)} />
           <Field label={`وضوح صورة الخلفية (${Math.round(s.bgStrength * 100)}%)`}>
             <input data-nav type="range" min={0} max={1} step={0.05} value={s.bgStrength} onChange={(e) => set("bgStrength", Number(e.target.value))} />
           </Field>
           <Toggle label="أصوات التنقل" checked={s.sounds} onChange={(v) => set("sounds", v)} />
+          <Field label="مجموعة الأصوات" hint="اختر مجموعة وستسمعها مباشرة.">
+            <div className="chip-row">
+              {SOUND_PACKS.map((p) => (
+                <button key={p.id} data-nav data-nav-row="sp" className={`chip ${s.soundPack === p.id ? "on" : ""}`}
+                  onClick={() => { set("soundPack", p.id as SoundPack); previewPack(p.id); }}>{p.name}</button>
+              ))}
+            </div>
+          </Field>
           <Field label={`مستوى الصوت (${Math.round(s.soundVolume * 100)}%)`}>
             <input data-nav type="range" min={0} max={1} step={0.05} value={s.soundVolume} onChange={(e) => set("soundVolume", Number(e.target.value))} />
           </Field>

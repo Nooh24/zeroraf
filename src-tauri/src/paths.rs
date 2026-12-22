@@ -48,6 +48,23 @@ pub fn icons_dir() -> PathBuf {
 }
 
 /// Create every directory ZERORAF writes to.
+pub fn avatars_dir() -> PathBuf {
+    data_dir().join("avatars")
+}
+/// Profile picture (path, change time) if set.
+pub fn avatar(id: i64) -> (Option<String>, i64) {
+    let p = avatars_dir().join(format!("{id}.jpg"));
+    let v = std::fs::metadata(&p)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs() as i64);
+    match v {
+        Some(v) => (Some(p.to_string_lossy().into_owned()), v),
+        None => (None, 0),
+    }
+}
+
 pub fn ensure_dirs() -> std::io::Result<()> {
     for d in [data_dir(), covers_dir(), store_dir(), thumbs_dir(), bg_dir(), back_dir(), icons_dir()] {
         std::fs::create_dir_all(d)?;

@@ -38,7 +38,7 @@ const DEFAULT_SETTINGS: Settings = {
   autostart: false, fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
   intro: true, homeScreen: true, updateUrl: "",
-  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true,
+  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc",
 };
 
 // UI state that survives restarts (view choices only; library data lives in SQLite).
@@ -144,7 +144,7 @@ export default function App() {
       await ready();
       const s = await api.getSettings().catch(() => DEFAULT_SETTINGS);
       setSettings(s);
-      configureSound(s.sounds, s.soundVolume);
+      configureSound(s.sounds, s.soundVolume, s.soundPack);
       configureMusic(s.music, s.musicVolume);
       configureRumble(s.rumble);
       api.listProfiles().then((p) => {
@@ -185,7 +185,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.style.setProperty("--bg-strength", String(settings.bgStrength));
   }, [settings.bgStrength]);
-  useEffect(() => configureSound(settings.sounds, settings.soundVolume), [settings.sounds, settings.soundVolume]);
+  useEffect(() => configureSound(settings.sounds, settings.soundVolume, settings.soundPack), [settings.sounds, settings.soundVolume, settings.soundPack]);
   useEffect(() => configureMusic(settings.music, settings.musicVolume), [settings.music, settings.musicVolume]);
   useEffect(() => configureRumble(settings.rumble), [settings.rumble]);
 
@@ -370,7 +370,12 @@ export default function App() {
       )}
 
       {view === "shelf" && <>
-      <div className="bg-glow" style={{ color: glow }} />
+      {/* Default backdrop: slow-moving light in the focused game's colours.
+          A game with its own background art replaces it completely. */}
+      <div className={`bg-base ${bg ? "hidden" : ""}`} style={{ "--g1": glow, "--g2": game?.colors[1] ?? settings.accentColor } as React.CSSProperties}>
+        <i className="bg-blob b1" /><i className="bg-blob b2" /><i className="bg-blob b3" />
+        <div className="bg-grid" />
+      </div>
       {bg && <div className="bg-image" key={bg} style={{ backgroundImage: `url("${bg}")` }} />}
       <div className="bg-vignette" />
 
@@ -383,7 +388,7 @@ export default function App() {
 
       {list.length > 0 ? (
         <>
-          <Shelf games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand}
+          <Shelf games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand} layout={settings.shelfLayout ?? "arc"}
             onSelect={select} onLaunch={(i) => launch(list[i])} />
           <GameInfo game={game} />
         </>
@@ -428,7 +433,11 @@ export default function App() {
       )}
       {overlay === "stats" && <StatsScreen profileName={profile?.name ?? ""} onClose={() => setOverlay(null)} />}
       {(overlay === "profiles" || overlay === "whoplays") && (
-        <ProfilePicker welcome={overlay === "whoplays"} onClose={() => setOverlay(null)} onSwitched={onProfileSwitched} toast={toast} />
+        <ProfilePicker welcome={overlay === "whoplays"} onClose={() => {
+          setOverlay(null);
+          // Name or picture may have changed.
+          api.listProfiles().then((p) => setProfile(p.profiles.find((x) => x.id === p.active) ?? null)).catch(() => {});
+        }} onSwitched={onProfileSwitched} toast={toast} />
       )}
       {overlay === "viewer" && game && (
         <CaseViewer game={game} caseStyle={settings.caseStyle} showBand={settings.showBand} onClose={() => setOverlay(null)}

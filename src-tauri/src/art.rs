@@ -5,13 +5,20 @@
 //!              library_hero (wide key art) and store screenshots.
 //!   libretro   Console games. Scans of the real boxes (libretro-thumbnails on
 //!              GitHub), matched by ROM / game name. Background = in-game snaps.
+//!   LaunchBox  Console and PC games: box front / back scans, fan-art
+//!              backgrounds and screenshots (gamesdb.launchbox-app.com).
 //!   SteamGridDB  Extra options when the user added a key.
+//!
+//! Names are matched loosely (`similarity`): punctuation, "the", ™/®, regions
+//! in brackets and roman vs. arabic numbers don't matter, but a different
+//! sequel number does.
 //!
 //! `options` lists choices for the picker; `auto_fill` applies the best match to
 //! games that have no cover / background yet (runs in the background).
 
 use crate::models::{now, ArtOption, Game};
-use crate::{covers, db, paths, sgdb};
+use crate::{covers, db, launchbox, paths, sgdb};
+use launchbox::ImgKind;
 use rusqlite::Connection;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -23,12 +30,68 @@ use std::time::Duration;
 pub enum Kind {
     Cover,
     Background,
+    Back,
 }
 
 impl Kind {
     pub fn parse(s: &str) -> Kind {
-        if s == "background" { Kind::Background } else { Kind::Cover }
+        match s {
+            "background" => Kind::Background,
+            "back" => Kind::Back,
+            _ => Kind::Cover,
+        }
     }
+}
+
+/// Minimum similarity to apply art automatically (the picker shows less exact
+/// matches too).
+const AUTO_MATCH: f32 = 0.82;
+
+/// Words of a title for matching: lower-case, brackets dropped, roman numbers
+/// as digits, "the" / "edition"-style noise removed.
+fn words(name: &str) -> Vec<String> {
+    let mut s = String::new();
+    let mut depth = 0;
+    for c in name.chars() {
+        match c {
+            '(' | '[' => depth += 1,
+            ')' | ']' => depth = (depth - 1).max(0),
+            _ if depth == 0 => s.push(c),
+            _ => {}
+        }
+    }
+    let s = s.to_lowercase().replace('&', " and ").replace(['™', '®', '©'], "");
+    s.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(|w| match w {
+            "ii" => "2", "iii" => "3", "iv" => "4", "vi" => "6", "vii" => "7", "viii" => "8", "ix" => "9", "x" => "10",
+            w => w,
+        }.to_string())
+        .filter(|w| !matches!(w.as_str(), "the" | "a" | "of" | "edition" | "definitive" | "remastered" | "goty" | "deluxe" | "complete"))
+        .collect()
+}
+
+/// How alike two game names are, 0..1. A different number (sequel) halves it.
+pub fn similarity(a: &str, b: &str) -> f32 {
+    let (wa, wb) = (words(a), words(b));
+    if wa.is_empty() || wb.is_empty() {
+        return 0.0;
+    }
+    if wa.concat() == wb.concat() {
+        return 1.0;
+    }
+    let nums = |w: &[String]| -> Vec<String> { w.iter().filter(|x| x.chars().all(|c| c.is_ascii_digit())).cloned().collect() };
+    let common = wa.iter().filter(|w| wb.contains(w)).count() as f32;
+    let mut score = 2.0 * common / (wa.len() + wb.len()) as f32;
+    // "Halo Reach" vs "Halo: Reach - Game of the Year": all of one inside the other.
+    let (short, long) = if wa.len() <= wb.len() { (&wa, &wb) } else { (&wb, &wa) };
+    if short.len() >= 2 && short.iter().all(|w| long.contains(w)) {
+        score = score.max(0.85);
+    }
+    if nums(&wa) != nums(&wb) {
+        score *= 0.5;
+    }
+    score
 }
 
 fn client() -> Result<reqwest::blocking::Client, String> {
@@ -109,20 +172,13 @@ fn steam_ids(game: &Game, query: Option<&str>, loose: bool) -> Vec<u64> {
     let term = user_query.unwrap_or(&game.title);
     let url = format!("https://store.steampowered.com/api/storesearch/?term={}&l=english&cc=US", encode(term));
     let Ok(v) = get_json(&url) else { return vec![] };
-    let want = key(term);
-    let items: Vec<(u64, String)> = v["items"]
+    let mut items: Vec<(u64, f32)> = v["items"]
         .as_array()
-        .map(|a| a.iter().filter_map(|i| Some((i["id"].as_u64()?, key(i["name"].as_str()?)))).collect())
+        .map(|a| a.iter().filter_map(|i| Some((i["id"].as_u64()?, similarity(term, i["name"].as_str()?)))).collect())
         .unwrap_or_default();
-    let mut out: Vec<u64> = items.iter().filter(|(_, k)| *k == want).map(|(id, _)| *id).collect();
-    if loose {
-        for (id, _) in &items {
-            if !out.contains(id) && out.len() < 5 {
-                out.push(*id);
-            }
-        }
-    }
-    out
+    items.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+    let min = if loose { 0.0 } else { AUTO_MATCH };
+    items.into_iter().filter(|(_, s)| *s >= min).take(if loose { 5 } else { 1 }).map(|(id, _)| id).collect()
 }
 
 fn steam_cover(id: u64) -> ArtOption {
@@ -231,6 +287,7 @@ fn libretro(game: &Game, query: Option<&str>, kind: Kind) -> Vec<ArtOption> {
     let folders: &[&str] = match kind {
         Kind::Cover => &["Named_Boxarts/"],
         Kind::Background => &["Named_Snaps/", "Named_Titles/"],
+        Kind::Back => return vec![],
     };
     // name key -> paths
     let mut by_key: HashMap<String, Vec<&String>> = HashMap::new();
@@ -238,11 +295,34 @@ fn libretro(game: &Game, query: Option<&str>, kind: Kind) -> Vec<ArtOption> {
         let stem = p.rsplit('/').next().unwrap_or(p).trim_end_matches(".png");
         by_key.entry(key(stem)).or_default().push(p);
     }
+    // Exact name first, then the closest name (no-intro names have regions,
+    // subtitles and articles written differently from store titles).
+    let mut hit: Option<String> = None;
     for n in names(game, query) {
         let k = key(&n);
-        if k.is_empty() {
-            continue;
+        if !k.is_empty() && by_key.contains_key(&k) {
+            hit = Some(k);
+            break;
         }
+    }
+    if hit.is_none() {
+        let mut best_score = AUTO_MATCH;
+        let mut stems: HashMap<String, &str> = HashMap::new();
+        for p in by_key.values().flatten() {
+            let stem = p.rsplit('/').next().unwrap_or(p).trim_end_matches(".png");
+            stems.entry(key(stem)).or_insert(stem);
+        }
+        for n in names(game, query) {
+            for (k, stem) in &stems {
+                let s = similarity(&n, stem);
+                if s > best_score {
+                    best_score = s;
+                    hit = Some(k.clone());
+                }
+            }
+        }
+    }
+    if let Some(k) = hit {
         if let Some(found) = by_key.get(&k) {
             let mut found = found.clone();
             found.sort_by_key(|p| (folders.iter().position(|f| p.starts_with(f)).unwrap_or(9), region_rank(p)));
@@ -261,16 +341,59 @@ fn libretro(game: &Game, query: Option<&str>, kind: Kind) -> Vec<ArtOption> {
 
 // ---------------------------------------------------------------------------
 
-/// Every option for the picker (cover or background), best first.
+/// LaunchBox images of the best matching game(s) for one kind.
+fn launchbox_opts(game: &Game, query: Option<&str>, kind: Kind, loose: bool) -> Vec<ArtOption> {
+    let title = query.map(str::trim).filter(|q| !q.is_empty()).unwrap_or(&game.title);
+    let found = launchbox::find(title, &game.platform);
+    let kinds: &[ImgKind] = match kind {
+        Kind::Cover => &[ImgKind::Front, ImgKind::FrontReconstructed],
+        Kind::Background => &[ImgKind::Fanart, ImgKind::Screenshot, ImgKind::TitleScreen],
+        Kind::Back => &[ImgKind::Back],
+    };
+    let mut v = vec![];
+    let take = if loose { 3 } else { 1 };
+    for (score, g) in found.into_iter().take(take) {
+        if !loose && score < AUTO_MATCH {
+            break;
+        }
+        let Ok(imgs) = launchbox::images(&g.id) else { continue };
+        for img in launchbox::pick(&imgs, kinds).into_iter().take(if loose { 10 } else { 3 }) {
+            v.push(ArtOption { thumb: img.url.clone(), url: img.url, width: 0, height: 0, source: "LaunchBox".into() });
+        }
+    }
+    v
+}
+
+/// Every option for the picker (cover, background or back), best first.
 pub fn options(game: &Game, kind: Kind, sgdb_key: &str, query: Option<&str>) -> Vec<ArtOption> {
     let mut v = vec![];
-    // Console games: box scans first.
-    v.extend(libretro(game, query, kind));
-    for (i, id) in steam_ids(game, query, true).into_iter().enumerate() {
-        match kind {
-            Kind::Cover => v.push(steam_cover(id)),
-            Kind::Background => v.extend(steam_backgrounds(id, i == 0)),
+    if kind == Kind::Back {
+        return launchbox_opts(game, query, kind, true);
+    }
+    let pc = is_pc(game);
+    // PC games: Steam art first. Consoles: box scans first.
+    if pc {
+        for (i, id) in steam_ids(game, query, true).into_iter().enumerate() {
+            match kind {
+                Kind::Cover => v.push(steam_cover(id)),
+                _ => v.extend(steam_backgrounds(id, i == 0)),
+            }
         }
+    }
+    if kind == Kind::Cover {
+        v.extend(libretro(game, query, kind));
+    }
+    v.extend(launchbox_opts(game, query, kind, true));
+    if !pc {
+        for (i, id) in steam_ids(game, query, true).into_iter().enumerate() {
+            match kind {
+                Kind::Cover => v.push(steam_cover(id)),
+                _ => v.extend(steam_backgrounds(id, i == 0)),
+            }
+        }
+    }
+    if kind == Kind::Background {
+        v.extend(libretro(game, query, kind));
     }
     if !sgdb_key.trim().is_empty() {
         if let Ok(more) = sgdb::search(sgdb_key, game, query, kind) {
@@ -282,19 +405,33 @@ pub fn options(game: &Game, kind: Kind, sgdb_key: &str, query: Option<&str>) -> 
     v
 }
 
-/// The option used when filling automatically (exact matches only).
+/// The options tried, in order, when filling automatically (close matches only).
 fn best(game: &Game, kind: Kind, sgdb_key: &str) -> Vec<ArtOption> {
-    let mut v = libretro(game, None, kind);
-    if let Some(id) = steam_ids(game, None, false).into_iter().next() {
-        match kind {
-            Kind::Cover => v.push(steam_cover(id)),
-            Kind::Background => v.extend(steam_backgrounds(id, false)),
+    let mut v = vec![];
+    let steam = || -> Vec<ArtOption> {
+        match steam_ids(game, None, false).into_iter().next() {
+            Some(id) if kind == Kind::Cover => vec![steam_cover(id)],
+            Some(id) => steam_backgrounds(id, false),
+            None => vec![],
         }
+    };
+    if is_pc(game) {
+        v.extend(steam());
+        v.extend(launchbox_opts(game, None, kind, false));
+    } else {
+        if kind == Kind::Cover {
+            v.extend(libretro(game, None, kind));
+        }
+        v.extend(launchbox_opts(game, None, kind, false));
     }
-    if v.is_empty() && !sgdb_key.trim().is_empty() {
+    if !sgdb_key.trim().is_empty() {
         if let Ok(more) = sgdb::search(sgdb_key, game, None, kind) {
             v.extend(more.into_iter().take(1));
         }
+    }
+    // Low-resolution in-game snaps only when nothing better exists.
+    if kind == Kind::Background {
+        v.extend(libretro(game, None, kind).into_iter().take(1));
     }
     v
 }
@@ -359,6 +496,17 @@ pub fn auto_fill(db_m: &Mutex<Connection>, on_progress: &dyn Fn()) {
                 if apply_background(&conn, game.id, &bytes, "online").is_ok() {
                     changed += 1;
                     break;
+                }
+            }
+        }
+        // LaunchBox also has the back of the box: fill it when it's missing.
+        if crate::paths::back_cover(game.id).is_none() {
+            for opt in launchbox_opts(&game, None, Kind::Back, false).into_iter().take(1) {
+                if let Ok(bytes) = covers::download(&opt.url) {
+                    let conn = db_m.lock().unwrap();
+                    if apply_back(&conn, game.id, &bytes).is_ok() {
+                        changed += 1;
+                    }
                 }
             }
         }

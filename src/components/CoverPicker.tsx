@@ -68,7 +68,7 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
   };
 
   // Online choices right away.
-  useEffect(() => { if (!isBack) search(); }, [game.id, kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { search(); }, [game.id, kind]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Drag & drop anywhere while the dialog is open.
   useEffect(() => listenDrop(({ paths, files, url }) => {
@@ -115,8 +115,8 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
   };
 
   const bg = fileUrl(game.background, game.updatedAt);
-  const perRow = isCover ? 5 : 3;
-  // No free library has back covers: search the web, then paste or drop the image here.
+  const perRow = isCover || isBack ? 5 : 3;
+  // Extra for back covers: search the web, then paste or drop the image here.
   const webSearch = (q: string) => api.openUrl(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`).catch((e) => toast(String(e), true));
   const platformName = caseBand(game).label;
 
@@ -138,19 +138,7 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
           {busy && <div className="spinner" />}
         </div>
         <div className="cover-actions">
-          {isBack ? (
-            <div className="art-options">
-              <h3>البحث عن الغلاف الخلفي</h3>
-              <p className="muted">
-                {game.coverBack ? "هذا الغلاف الخلفي الذي اخترته." : "يظهر الآن غلاف خلفي مولّد تلقائياً من صورة اللعبة ومعلوماتها."}
-                {" "}للغلاف الحقيقي: ابحث في الإنترنت، ثم انسخ الصورة (كليك يمين ← نسخ الصورة) والصقها هنا بـ Ctrl+V، أو انسخ رابطها، أو اسحبها إلى هذه النافذة.
-              </p>
-              <div className="btn-row">
-                <button data-nav data-nav-row="w" data-autofocus className="btn primary" onClick={() => webSearch(`${game.title} ${platformName} back cover`)}>🔍 بحث في Google</button>
-                <button data-nav data-nav-row="w" className="btn" onClick={() => webSearch(`${game.title} ${platformName} box art back scan`)}>بحث عن سكان العلبة</button>
-              </div>
-            </div>
-          ) : (
+          {(
           <div className="art-options">
             <div className="art-options-head">
               <h3>اختيارات من الإنترنت</h3>
@@ -163,7 +151,7 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
             {searching ? <div className="spinner small" /> : options && options.length === 0 ? (
               <p className="muted">لم يُعثر على صور لهذا الاسم. جرّب الاسم الإنجليزي الكامل للعبة، أو أضف صورتك بالطرق في الأسفل.</p>
             ) : options && (
-              <div className={`art-grid ${isCover ? "" : "wide"}`}>
+              <div className={`art-grid ${isCover || isBack ? "" : "wide"}`}>
                 {options.map((o, i) => (
                   <button key={o.url} data-nav data-nav-row={`g${Math.floor(i / perRow)}`} data-autofocus={i === 0 || undefined}
                     className="art-item" onClick={() => fromUrl(o.url)} title={o.source}>
@@ -171,6 +159,12 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
                     <span className="art-source">{o.source}</span>
                   </button>
                 ))}
+              </div>
+            )}
+            {isBack && (
+              <div className="btn-row">
+                <button data-nav data-nav-row="w" className="btn" onClick={() => webSearch(`${game.title} ${platformName} back cover`)}>🔍 بحث في Google</button>
+                <button data-nav data-nav-row="w" className="btn" onClick={() => webSearch(`${game.title} ${platformName} box art back scan`)}>بحث عن سكان العلبة</button>
               </div>
             )}
           </div>

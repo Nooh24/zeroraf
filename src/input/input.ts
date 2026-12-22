@@ -30,7 +30,25 @@ const BUZZ: Partial<Record<Action, Buzz>> = {
   up: "tick", down: "tick", left: "tick", right: "tick", lb: "tick", rb: "tick", a: "select",
 };
 
+// Controller / keyboard mode: while the user drives with the pad, the mouse
+// is ignored (a cursor resting on the screen must not steal the selection as
+// things slide under it). Moving the mouse for real gives it back.
+let padMode = false;
+let mouseMoved = 0;
+function enterPadMode() {
+  if (padMode) return;
+  padMode = true;
+  mouseMoved = 0;
+  document.documentElement.classList.add("pad-mode");
+}
+function leavePadMode() {
+  if (!padMode) return;
+  padMode = false;
+  document.documentElement.classList.remove("pad-mode");
+}
+
 function dispatch(action: Action, fromPad = false) {
+  if (fromPad) enterPadMode();
   const sfx = SOUND[action];
   if (sfx) play(sfx);
   const buzz = BUZZ[action];
@@ -225,8 +243,18 @@ export function startInput() {
     if (!a) return;
     e.preventDefault();
     setStyle("keyboard");
+    enterPadMode();
     dispatch(a);
   });
+  // Only real movement counts: browsers also send mousemove (with zero
+  // movement) when content scrolls under a still cursor.
+  window.addEventListener("mousemove", (e) => {
+    if (!padMode) return;
+    mouseMoved += Math.abs(e.movementX) + Math.abs(e.movementY);
+    if (mouseMoved > 14) leavePadMode();
+  }, { passive: true });
+  window.addEventListener("mousedown", leavePadMode, { passive: true });
+  window.addEventListener("wheel", leavePadMode, { passive: true });
   window.addEventListener("gamepadconnected", (e) => setStyle(detectStyle((e as GamepadEvent).gamepad.id)));
   requestAnimationFrame(poll);
 }

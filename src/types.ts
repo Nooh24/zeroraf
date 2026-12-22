@@ -83,7 +83,12 @@ export interface Settings {
   discord: boolean; // "Playing" status on Discord
   discordAppId: string;
   askProfile: boolean; // ask who is playing at start-up
+  soundPack: SoundPack;
+  shelfLayout: ShelfLayout;
 }
+
+export type SoundPack = "classic" | "soft" | "retro" | "crystal" | "wood" | "space";
+export type ShelfLayout = "arc" | "coverflow" | "big";
 
 export interface PerfStats {
   cpu: number;
@@ -129,7 +134,7 @@ export type Action =
 
 export type PlayStatus = "" | "playing" | "completed" | "backlog" | "dropped";
 
-export interface Profile { id: number; name: string; color: string }
+export interface Profile { id: number; name: string; color: string; avatar?: string | null; avatarV?: number }
 export interface Profiles { profiles: Profile[]; active: number }
 
 export interface Stats {

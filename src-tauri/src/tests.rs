@@ -145,7 +145,7 @@ fn profiles_keep_their_own_play_data() {
     // Profile 1 plays A for an hour and rates it.
     db::record_session(&conn, 1, 1_000_000, 3600).unwrap();
     conn.execute("UPDATE games SET favorite=1, status='playing', rating=4 WHERE id=1", []).unwrap();
-    let p2 = db::save_profile(&conn, &crate::models::Profile { id: 0, name: "Sara".into(), color: "#fff".into() }).unwrap();
+    let p2 = db::save_profile(&conn, &crate::models::Profile { id: 0, name: "Sara".into(), color: "#fff".into(), avatar: None, avatar_v: 0 }).unwrap();
     db::switch_profile(&mut conn, p2.id).unwrap();
     let a = db::get_game(&conn, 1).unwrap();
     assert_eq!((a.playtime, a.favorite, a.status.as_str(), a.rating), (0, false, "", 0));
@@ -168,4 +168,44 @@ fn profiles_keep_their_own_play_data() {
     assert!(db::delete_profile(&conn, p2.id).is_err(), "active profile can't be deleted");
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
+}
+#[test]
+fn title_similarity() {
+    use crate::art::similarity;
+    assert_eq!(similarity("God of War II", "God of War 2"), 1.0);
+    assert!(similarity("Halo: Reach", "Halo Reach - Game of the Year Edition") >= 0.82);
+    assert!(similarity("Grand Theft Auto V", "Grand Theft Auto V Legacy") >= 0.82);
+    assert!(similarity("God of War II", "God of War III") < 0.6, "different sequel");
+    assert!(similarity("The Witcher 3: Wild Hunt", "Witcher 3 Wild Hunt") >= 0.99);
+    assert!(similarity("Tekken 3 (USA)", "Tekken 3") >= 0.99);
+}
+
+#[test]
+fn launchbox_parsing() {
+    let search = r#"<a class="list-item" href="/games/details/85-god-of-war-ii"><div class="gameCard"><img src="x.jpg" />
+        <div class="cardTitle"><h3 b-1>God of War II</h3><p b-1>Sony Playstation 2</p></div></div></a>"#;
+    let g = crate::launchbox::parse_search(search);
+    assert_eq!(g.len(), 1);
+    assert_eq!((g[0].id.as_str(), g[0].title.as_str(), g[0].platform.as_str()), ("85-god-of-war-ii", "God of War II", "Sony Playstation 2"));
+    let imgs = r#"<a href="https://images.launchbox-app.com/aaa.jpg" data-gameimageid="1" data-title="God of War II - Box - Front Image (North America)">
+        <a href="https://images.launchbox-app.com/bbb.jpg" data-title="God of War II - Fanart - Background Image">
+        <a href="https://images.launchbox-app.com/ccc.jpg" data-title="God of War II - Box - Back Image (Europe)">"#;
+    let i = crate::launchbox::parse_images(imgs);
+    use crate::launchbox::ImgKind::*;
+    assert_eq!(i.iter().map(|x| x.kind).collect::<Vec<_>>(), vec![Front, Fanart, Back]);
+    assert_eq!(i[0].region, "North America");
+    assert_eq!(i[0].url, "https://images.launchbox-app.com/aaa.jpg");
+}
+
+/// Live lookup (network): `cargo test --lib launchbox_live -- --ignored`
+#[test]
+#[ignore]
+fn launchbox_live() {
+    let found = crate::launchbox::find("God of War II", "ps2");
+    assert!(found[0].0 >= 0.99, "{found:?}");
+    let imgs = crate::launchbox::images(&found[0].1.id).unwrap();
+    assert!(imgs.iter().any(|i| i.kind == crate::launchbox::ImgKind::Front));
+    let f = crate::launchbox::find("Halo: Reach", "x360");
+    assert!(!f.is_empty(), "halo");
+    println!("{:?}", f.first());
 }

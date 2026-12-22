@@ -134,6 +134,18 @@ pub fn open_at(path: &std::path::Path) -> DbResult<Connection> {
         "#,
     )
     .map_err(e)?;
+    // 0.5.0: better online art (LaunchBox, loose name matching). Look again for
+    // every game once, and replace low-resolution console snaps used as backgrounds.
+    let art_rev: i64 = conn
+        .query_row("SELECT value FROM settings WHERE key='art_rev'", [], |r| r.get::<_, String>(0))
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    if art_rev < 2 {
+        let _ = conn.execute("UPDATE games SET art_tried=0", []);
+        let _ = conn.execute("UPDATE games SET bg_source='' WHERE bg_source='online' AND platform<>'pc'", []);
+        let _ = conn.execute("INSERT INTO settings (key, value) VALUES ('art_rev', '2') ON CONFLICT(key) DO UPDATE SET value='2'", []);
+    }
     let have: i64 = conn.query_row("SELECT COUNT(*) FROM profiles", [], |r| r.get(0)).map_err(e)?;
     if have == 0 {
         conn.execute("INSERT INTO profiles (id, name, color, created) VALUES (1, 'اللاعب 1', '#5ab0ff', ?1)", [now()]).map_err(e)?;
@@ -642,7 +654,11 @@ pub fn active_profile(conn: &Connection) -> i64 {
 pub fn list_profiles(conn: &Connection) -> DbResult<Vec<Profile>> {
     let mut st = conn.prepare("SELECT id, name, color FROM profiles ORDER BY id").map_err(e)?;
     let rows = st
-        .query_map([], |r| Ok(Profile { id: r.get(0)?, name: r.get(1)?, color: r.get(2)? }))
+        .query_map([], |r| {
+            let id: i64 = r.get(0)?;
+            let (avatar, avatar_v) = crate::paths::avatar(id);
+            Ok(Profile { id, name: r.get(1)?, color: r.get(2)?, avatar, avatar_v })
+        })
         .map_err(e)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(e)
 }
@@ -660,7 +676,8 @@ pub fn save_profile(conn: &Connection, p: &Profile) -> DbResult<Profile> {
             .map_err(e)?;
         conn.last_insert_rowid()
     };
-    Ok(Profile { id, name: name.to_string(), color: p.color.clone() })
+    let (avatar, avatar_v) = crate::paths::avatar(id);
+    Ok(Profile { id, name: name.to_string(), color: p.color.clone(), avatar, avatar_v })
 }
 
 pub fn delete_profile(conn: &Connection, id: i64) -> DbResult<()> {
@@ -674,6 +691,7 @@ pub fn delete_profile(conn: &Connection, id: i64) -> DbResult<()> {
     conn.execute("DELETE FROM profile_games WHERE profile_id=?1", [id]).map_err(e)?;
     conn.execute("DELETE FROM sessions WHERE profile_id=?1", [id]).map_err(e)?;
     conn.execute("DELETE FROM profiles WHERE id=?1", [id]).map_err(e)?;
+    let _ = std::fs::remove_file(crate::paths::avatars_dir().join(format!("{id}.jpg")));
     Ok(())
 }
 

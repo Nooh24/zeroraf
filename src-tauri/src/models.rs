@@ -149,6 +149,10 @@ pub struct Settings {
     pub discord_app_id: String,
     /// Ask who is playing at start-up when there is more than one profile.
     pub ask_profile: bool,
+    /// Interface sound set: classic | soft | retro | crystal | wood | space.
+    pub sound_pack: String,
+    /// Shelf layout: arc (curved, going back) | coverflow | big.
+    pub shelf_layout: String,
 }
 
 /// Where ZERORAF looks for updates when the setting is left empty: the
@@ -174,6 +178,8 @@ impl Default for Settings {
             discord: true,
             discord_app_id: String::new(),
             ask_profile: true,
+            sound_pack: "classic".into(),
+            shelf_layout: "arc".into(),
             scanners: HashMap::new(),
             indie_folders: vec![],
             accent_color: "#5ab0ff".into(),
@@ -285,6 +291,12 @@ pub struct Profile {
     pub id: i64,
     pub name: String,
     pub color: String,
+    /// Picture file (avatars\<id>.jpg), if the profile has one.
+    #[serde(default)]
+    pub avatar: Option<String>,
+    /// Picture change time, so the UI reloads a replaced picture.
+    #[serde(default)]
+    pub avatar_v: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]

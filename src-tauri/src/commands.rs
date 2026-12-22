@@ -352,10 +352,6 @@ pub fn open_url(url: String) -> R<()> {
 /// `kind`: "cover" | "background". `query`: a different name to search for.
 #[tauri::command]
 pub async fn art_options(app: AppHandle, id: i64, kind: String, query: Option<String>) -> R<Vec<ArtOption>> {
-    // No free source has back covers; the picker offers a web search instead.
-    if kind == "back" {
-        return Ok(vec![]);
-    }
     blocking(&app, move |app| {
         let (key, game) = {
             let state = app.state::<AppState>();
@@ -533,6 +529,24 @@ pub fn list_profiles(state: State<'_, AppState>) -> R<Profiles> {
 #[tauri::command]
 pub fn save_profile(state: State<'_, AppState>, profile: Profile) -> R<Profile> {
     db::save_profile(&state.db.lock().unwrap(), &profile)
+}
+
+/// Set (`path`) or remove (None) a profile picture: cropped to a 320 px square.
+#[tauri::command]
+pub fn set_profile_avatar(id: i64, path: Option<String>) -> R<()> {
+    let dest = crate::paths::avatars_dir().join(format!("{id}.jpg"));
+    let Some(path) = path else {
+        let _ = std::fs::remove_file(&dest);
+        return Ok(());
+    };
+    let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+    let img = image::load_from_memory(&bytes).map_err(|e| format!("الصورة غير صالحة: {e}"))?;
+    let img = img.resize_to_fill(320, 320, image::imageops::FilterType::Lanczos3);
+    std::fs::create_dir_all(crate::paths::avatars_dir()).map_err(|e| e.to_string())?;
+    let file = std::fs::File::create(&dest).map_err(|e| e.to_string())?;
+    let mut w = std::io::BufWriter::new(file);
+    let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut w, 90);
+    image::DynamicImage::ImageRgb8(img.to_rgb8()).write_with_encoder(enc).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

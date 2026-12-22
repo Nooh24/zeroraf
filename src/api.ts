@@ -81,6 +81,7 @@ export const api = {
   listProfiles: () => call<Profiles>("list_profiles"),
   saveProfile: (profile: Profile) => call<Profile>("save_profile", { profile }),
   deleteProfile: (id: number) => call<void>("delete_profile", { id }),
+  setProfileAvatar: (id: number, path: string | null) => call<void>("set_profile_avatar", { id, path }),
   switchProfile: (id: number) => call<void>("switch_profile", { id }),
   getStats: (todayStart: number) => call<Stats>("get_stats", { todayStart }),
   rumble: (strong: number, weak: number, ms: number) => call<void>("rumble", { strong, weak, ms }),

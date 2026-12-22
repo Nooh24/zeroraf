@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import type { Profile, Profiles } from "../types";
 import { api } from "../api";
 import { Dialog, Field } from "./Dialog";
+import { Avatar } from "./Avatar";
+import { IMAGE_FILTER, pickFile } from "../lib/files";
 
 const COLORS = ["#5ab0ff", "#ff6b7a", "#4fd18b", "#f2b84b", "#b48cff", "#ff9e4a", "#3fd6d0", "#e86fd0"];
 
@@ -34,10 +36,34 @@ export function ProfilePicker({ onClose, onSwitched, toast, welcome }: Props) {
   const save = async () => {
     if (!edit) return;
     try {
-      await api.saveProfile(edit);
+      const saved = await api.saveProfile(edit);
+      if (pendingPic) await api.setProfileAvatar(saved.id, pendingPic);
+      setPendingPic(undefined);
       setEdit(null);
       load();
     } catch (e) { toast(String(e), true); }
+  };
+
+  // Picture: chosen from a file; saved right away for an existing profile,
+  // after "save" for a new one.
+  const [pendingPic, setPendingPic] = useState<string | null | undefined>(undefined);
+  const choosePicture = async () => {
+    if (!edit) return;
+    const r = await pickFile([IMAGE_FILTER]);
+    let path: string | null = null;
+    if (typeof r === "string") path = r;
+    else if (r) path = URL.createObjectURL(r); // browser preview only
+    if (!path) return;
+    if (edit.id > 0) {
+      try { await api.setProfileAvatar(edit.id, path); load(); setEdit({ ...edit, avatar: path, avatarV: Date.now() }); }
+      catch (e) { toast(String(e), true); }
+    } else { setPendingPic(path); setEdit({ ...edit, avatar: path, avatarV: Date.now() }); }
+  };
+  const removePicture = async () => {
+    if (!edit) return;
+    if (edit.id > 0) { try { await api.setProfileAvatar(edit.id, null); load(); } catch (e) { toast(String(e), true); } }
+    setPendingPic(undefined);
+    setEdit({ ...edit, avatar: null });
   };
 
   const remove = async (p: Profile) => {
@@ -52,6 +78,13 @@ export function ProfilePicker({ onClose, onSwitched, toast, welcome }: Props) {
           <Field label="الاسم">
             <input data-nav data-autofocus aria-label="اسم الملف الشخصي" value={edit.name} maxLength={20}
               onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+          </Field>
+          <Field label="الصورة الشخصية">
+            <div className="avatar-edit">
+              <Avatar profile={edit} />
+              <button data-nav data-nav-row="pic" className="btn" onClick={choosePicture}>📷 اختيار صورة</button>
+              {edit.avatar && <button data-nav data-nav-row="pic" className="btn" onClick={removePicture}>إزالة الصورة</button>}
+            </div>
           </Field>
           <Field label="اللون">
             <div className="color-row" dir="ltr">
@@ -73,7 +106,7 @@ export function ProfilePicker({ onClose, onSwitched, toast, welcome }: Props) {
               <div key={p.id} className={`profile ${p.id === data.active ? "active" : ""}`}>
                 <button data-nav data-nav-row="p" data-autofocus={(p.id === data.active) || undefined} className="avatar-btn"
                   onClick={() => choose(p)} aria-label={p.name}>
-                  <span className="avatar" style={{ background: p.color }}>{p.name.trim().charAt(0) || i + 1}</span>
+                  <Avatar profile={p} fallback={i + 1} />
                   <span className="profile-name" dir="auto">{p.name}</span>
                   {p.id === data.active && <small>الحالي</small>}
                 </button>

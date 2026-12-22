@@ -8,7 +8,7 @@
 //  * Only transform/opacity change per frame (GPU-composited properties).
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Game } from "../types";
+import type { Game, ShelfLayout } from "../types";
 import { GameCase } from "./GameCase";
 import { DIGITAL_RATIO, PHYSICAL_MAX_RATIO } from "../lib/platforms";
 
@@ -22,17 +22,18 @@ interface Props {
   onLaunch: (i: number) => void;
   caseStyle: "physical" | "digital";
   showBand: boolean;
+  layout: ShelfLayout;
 }
 
-export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, showBand }: Props) {
+export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, showBand, layout }: Props) {
   const nodes = useRef(new Map<number, HTMLDivElement>());
   const pos = useRef(index);
   const vel = useRef(0);
   const target = useRef(index);
   const speedRef = useRef(speed);
   speedRef.current = speed;
-  const [size, setSize] = useState(() => measure(caseStyle));
-  useEffect(() => setSize(measure(caseStyle)), [caseStyle]);
+  const [size, setSize] = useState(() => measure(caseStyle, layout));
+  useEffect(() => setSize(measure(caseStyle, layout)), [caseStyle, layout]);
 
   target.current = index;
 
@@ -53,10 +54,10 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
   }, [size]);
 
   useEffect(() => {
-    const onResize = () => setSize(measure(caseStyle));
+    const onResize = () => setSize(measure(caseStyle, layout));
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [caseStyle]);
+  }, [caseStyle, layout]);
 
   // Spring animation loop.
   useLayoutEffect(() => {
@@ -74,7 +75,7 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
         pos.current = target.current;
         vel.current = 0;
       }
-      layout(nodes.current, pos.current, size);
+      layoutAll(nodes.current, pos.current, size);
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -97,7 +98,7 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
   for (let i = from; i <= to; i++) visible.push(i);
 
   return (
-    <div className="shelf" onWheel={onWheel}>
+    <div className={`shelf layout-${layout}`} onWheel={onWheel}>
       <div className="shelf-floor" />
       <div className="shelf-stage">
         {visible.map((i) => (
@@ -121,31 +122,47 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
   );
 }
 
-interface Size { w: number; h: number; vw: number }
+interface Size { w: number; h: number; vw: number; layout: ShelfLayout }
 
-function measure(style: "physical" | "digital"): Size {
+function measure(style: "physical" | "digital", layout: ShelfLayout): Size {
   const vh = window.innerHeight, vw = window.innerWidth;
-  // Focused case: ~50% of the viewport height. The slot width (and so the
-  // spacing) fits the widest common case of the chosen style; each case is
-  // then drawn at its own platform's width inside the slot.
-  const h = Math.max(220, Math.min(vh * 0.5, vw * (style === "physical" ? 0.36 : 0.42)));
-  return { w: Math.round(h * (style === "physical" ? PHYSICAL_MAX_RATIO : DIGITAL_RATIO)), h: Math.round(h), vw };
+  // Focused case: ~50% of the viewport height (60% in the "big" layout). The
+  // slot width (and so the spacing) fits the widest common case of the chosen
+  // style; each case is then drawn at its own platform's width inside the slot.
+  const share = layout === "big" ? 0.6 : 0.5;
+  const h = Math.max(220, Math.min(vh * share, vw * (style === "physical" ? 0.36 : 0.42) * (layout === "big" ? 1.2 : 1)));
+  return { w: Math.round(h * (style === "physical" ? PHYSICAL_MAX_RATIO : DIGITAL_RATIO)), h: Math.round(h), vw, layout };
 }
 
-function layout(nodes: Map<number, HTMLDivElement>, pos: number, size: Size) {
+function layoutAll(nodes: Map<number, HTMLDivElement>, pos: number, size: Size) {
   nodes.forEach((el, i) => placeOne(el, i - pos, size));
 }
 
 /** Compute the 3D placement of one case at signed distance `d` from the centre. */
-function placeOne(el: HTMLDivElement, d: number, { w, vw }: Size) {
+function placeOne(el: HTMLDivElement, d: number, { w, vw, layout }: Size) {
   const ad = Math.abs(d);
   const s = Math.sign(d);
   const t = Math.min(ad, 1);
-  const gapFirst = w * 0.95;
-  const gap = w * 0.4;
-  const x = s * (t * gapFirst + Math.max(ad - 1, 0) * gap);
-  const rot = -s * t * 52;
-  const z = -t * w * 0.6 - Math.max(ad - 1, 0) * 14;
+  let x: number, z: number, rot: number;
+  if (layout === "arc") {
+    // Cases stand on a curve that bends back into the screen.
+    const a = Math.max(-1.5, Math.min(1.5, d * 0.44));
+    const radius = w * 2.2;
+    x = Math.sin(a) * radius;
+    z = (Math.cos(a) - 1) * radius - t * w * 0.2;
+    rot = -a * 57.3 * 0.9; // faces turn away with the curve: the sides of the boxes show
+  } else if (layout === "big") {
+    // One big case in front, the next ones slightly turned at the sides.
+    x = s * (t * w * 1.2 + Math.max(ad - 1, 0) * w * 0.62);
+    rot = -s * t * 28;
+    z = -t * w * 0.55 - Math.max(ad - 1, 0) * 30;
+  } else {
+    const gapFirst = w * 0.95;
+    const gap = w * 0.4;
+    x = s * (t * gapFirst + Math.max(ad - 1, 0) * gap);
+    rot = -s * t * 52;
+    z = -t * w * 0.6 - Math.max(ad - 1, 0) * 14;
+  }
   const half = vw / 2;
   // Fade out toward the screen edges.
   const fade = Math.max(0, Math.min(1, (half * 0.98 - Math.abs(x)) / (half * 0.38)));

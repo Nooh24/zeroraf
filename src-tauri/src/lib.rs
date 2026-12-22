@@ -7,6 +7,7 @@ mod commands;
 mod covers;
 mod db;
 mod discord;
+mod launchbox;
 mod dualsense;
 mod guide;
 mod icons;
@@ -137,6 +138,7 @@ pub fn run() {
             commands::list_profiles,
             commands::save_profile,
             commands::delete_profile,
+            commands::set_profile_avatar,
             commands::switch_profile,
             commands::get_stats,
             commands::rumble,
