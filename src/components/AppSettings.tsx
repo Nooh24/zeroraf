@@ -12,6 +12,7 @@ import { gamesCount } from "../lib/library";
 import { ButtonGlyph } from "./ButtonGlyph";
 import { SOUND_PACKS, previewPack } from "../lib/sound";
 import type { ShelfLayout, SoundPack } from "../types";
+import { FONTS_AR, FONTS_EN } from "../lib/fonts";
 
 const TABS = ["عام", "الشكل والصوت", "المنصات", "المجلدات", "المحاكيات", "الأغلفة", "التحديثات"] as const;
 type Tab = (typeof TABS)[number];
@@ -67,8 +68,26 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
 
       {tab === "عام" && (
         <section>
+          <Field label="اللغة">
+            <select data-nav data-autofocus data-no-tr value={s.language ?? "ar"} onChange={(e) => set("language", e.target.value as "ar" | "en")}>
+              <option value="ar">العربية</option>
+              <option value="en">English</option>
+            </select>
+          </Field>
+          <Field label="خط العربية">
+            <select data-nav value={s.fontAr ?? "system"} onChange={(e) => set("fontAr", e.target.value)}>
+              {FONTS_AR.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+            </select>
+          </Field>
+          <p className="font-sample" data-no-tr style={{ fontFamily: (FONTS_AR.find((f) => f.id === s.fontAr) ?? FONTS_AR[0]).family }}>كل ألعابك على رف واحد · ٠١٢٣</p>
+          <Field label="خط الإنجليزية">
+            <select data-nav value={s.fontEn ?? "system"} onChange={(e) => set("fontEn", e.target.value)}>
+              {FONTS_EN.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+            </select>
+          </Field>
+          <p className="font-sample" data-no-tr dir="ltr" style={{ fontFamily: (FONTS_EN.find((f) => f.id === s.fontEn) ?? FONTS_EN[0]).family }}>All your games on one shelf · 0123</p>
           <Field label="لون الواجهة">
-            <input data-nav data-autofocus type="color" value={s.accentColor} onChange={(e) => set("accentColor", e.target.value)} />
+            <input data-nav type="color" value={s.accentColor} onChange={(e) => set("accentColor", e.target.value)} />
           </Field>
           <Field label={`سرعة الحركة (${s.animationSpeed.toFixed(1)}×)`}>
             <input data-nav type="range" min={0.5} max={2} step={0.1} value={s.animationSpeed} onChange={(e) => set("animationSpeed", Number(e.target.value))} />
@@ -322,6 +341,11 @@ function UpdateTab({ url, onUrl, toast }: { url: string; onUrl: (v: string) => v
       <div className="about">
         <h3 dir="ltr">ZERORAF</h3>
         <p dir="ltr" className="muted">© 2026 Nooh24. All rights reserved. · جميع الحقوق محفوظة</p>
+        <div dir="ltr" className="muted font-credits" data-no-tr>
+          <p>Fonts, licensed under the SIL Open Font License 1.1 (openfontlicense.org):</p>
+          <p>Cairo © 2009 The Cairo Project Authors · Tajawal © Google Inc. · IBM Plex Sans Arabic © 2019 IBM Corp.</p>
+          <p>Inter © 2016 The Inter Project Authors · Poppins © 2020 The Poppins Project Authors · Rajdhani © 2014 Indian Type Foundry</p>
+        </div>
         <p className="muted">برنامج مملوك لصاحبه. يُمنع نسخه أو تعديله أو إعادة توزيعه أو بيعه بدون إذن كتابي. اسم ZERORAF وشعاره علامتان لصاحب البرنامج. أسماء المنصات والألعاب والأغلفة ملك لأصحابها.</p>
         <p dir="ltr" className="muted">github.com/Nooh24/zeroraf</p>
       </div>

@@ -7,6 +7,9 @@ import { StatsScreen } from "./components/StatsScreen";
 import { ProfilePicker } from "./components/ProfilePicker";
 import { configureMusic, playMusic, stopMusic } from "./lib/music";
 import { configureRumble, rumble } from "./lib/rumble";
+import { setLanguage } from "./lib/i18n";
+import { applyFont } from "./lib/fonts";
+import { CustomizePanel } from "./components/CustomizePanel";
 import { api, fileUrl, onEvent, ready } from "./api";
 import { setNativePad, useActions } from "./input/input";
 import { Home } from "./components/Home";
@@ -29,7 +32,7 @@ import { glowColor } from "./lib/color";
 import { listenDrop, pickFile } from "./lib/files";
 import { gamesCount, jumpIndex, jumpLabel, visibleGames } from "./lib/library";
 
-type Overlay = null | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays";
+type Overlay = null | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize";
 type View = "loading" | "intro" | "home" | "boot" | "shelf";
 interface Toast { id: number; msg: string; error?: boolean }
 
@@ -39,6 +42,8 @@ const DEFAULT_SETTINGS: Settings = {
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
   intro: true, homeScreen: true, updateUrl: "",
   music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc",
+  language: "ar", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop",
+  homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55,
 };
 
 // UI state that survives restarts (view choices only; library data lives in SQLite).
@@ -145,6 +150,7 @@ export default function App() {
       const s = await api.getSettings().catch(() => DEFAULT_SETTINGS);
       setSettings(s);
       configureSound(s.sounds, s.soundVolume, s.soundPack);
+      setLanguage(s.language === "en" ? "en" : "ar");
       configureMusic(s.music, s.musicVolume);
       configureRumble(s.rumble);
       api.listProfiles().then((p) => {
@@ -187,6 +193,13 @@ export default function App() {
   }, [settings.bgStrength]);
   useEffect(() => configureSound(settings.sounds, settings.soundVolume, settings.soundPack), [settings.sounds, settings.soundVolume, settings.soundPack]);
   useEffect(() => configureMusic(settings.music, settings.musicVolume), [settings.music, settings.musicVolume]);
+  useEffect(() => setLanguage(settings.language === "en" ? "en" : "ar"), [settings.language]);
+  useEffect(() => applyFont(settings.language === "en" ? "en" : "ar", settings.fontAr, settings.fontEn), [settings.language, settings.fontAr, settings.fontEn]);
+  useEffect(() => {
+    const r = document.documentElement.style;
+    r.setProperty("--shelf-top", `${settings.shelfTop ?? 24}vh`);
+    r.setProperty("--home-top", `${settings.homeTop ?? 20}vh`);
+  }, [settings.shelfTop, settings.homeTop]);
   useEffect(() => configureRumble(settings.rumble), [settings.rumble]);
 
   // "Who's playing?" once the intro is over (only with more than one profile).
@@ -306,6 +319,7 @@ export default function App() {
       case "x": return game && setOverlay("game");
       case "y": return game && setOverlay("details");
       case "r3": return game && setOverlay("viewer");
+      case "l3": return setOverlay("customize");
       case "start": return setOverlay("menu");
       case "select": return setSearchOpen(true);
       case "b":
@@ -352,7 +366,8 @@ export default function App() {
       {homeVisible && (
         <Home games={games} lastGroup={filter.startsWith("group:") ? filter.slice(6) : null} onEnter={enterGroup}
           onMenu={() => setOverlay("menu")} onSettings={() => setOverlay("app")} onLaunch={launch}
-          onProfiles={() => setOverlay("profiles")} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile} />
+          onProfiles={() => setOverlay("profiles")} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile}
+          settings={settings} onCustomize={() => setOverlay("customize")} />
       )}
 
       {update && view !== "intro" && view !== "boot" && (
@@ -376,7 +391,7 @@ export default function App() {
         <i className="bg-blob b1" /><i className="bg-blob b2" /><i className="bg-blob b3" />
         <div className="bg-grid" />
       </div>
-      {bg && <div className="bg-image" key={bg} style={{ backgroundImage: `url("${bg}")` }} />}
+      {bg && <div className="bg-image" key={bg} style={{ backgroundImage: `url("${bg}")`, backgroundPosition: `${game?.bgX ?? 50}% ${game?.bgY ?? 30}%` }} />}
       <div className="bg-vignette" />
 
       <TopBar showPerf={settings.showPerf} subtitle={subtitle} />
@@ -388,7 +403,7 @@ export default function App() {
 
       {list.length > 0 ? (
         <>
-          <Shelf games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand} layout={settings.shelfLayout ?? "arc"}
+          <Shelf games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand} layout={settings.shelfLayout ?? "arc"} sizeShare={settings.shelfSize ?? 0.48} focusStyle={settings.focusStyle ?? "pop"}
             onSelect={select} onLaunch={(i) => launch(list[i])} />
           <GameInfo game={game} />
         </>
@@ -409,6 +424,7 @@ export default function App() {
           onFilter={(f) => { setFilter(f); if (view === "home") setView("shelf"); }} onSort={setSort}
           onHome={goHome} onShowHidden={setShowHidden} onClose={() => setOverlay(null)}
           onRandom={randomPick} onStats={() => setOverlay("stats")} onProfiles={() => setOverlay("profiles")}
+          onCustomize={() => setOverlay("customize")}
           profileName={profile?.name ?? ""}
           onRescan={() => { setOverlay(null); rescan(); }}
           onAddFolder={() => { setOverlay(null); addFolder(); }}
@@ -430,6 +446,10 @@ export default function App() {
       )}
       {overlay === "cover" && game && (
         <CoverPicker game={game} kind={artKind} caseStyle={settings.caseStyle} showBand={settings.showBand} onClose={() => setOverlay(pickerReturn)} onChanged={patchGame} toast={toast} />
+      )}
+      {overlay === "customize" && (
+        <CustomizePanel settings={settings} onChange={setSettings} onClose={() => setOverlay(null)} toast={toast} focus={view === "home" ? "home" : "shelf"}
+          art={(() => { const g = [...games].filter((x) => x.background).sort((a, b) => b.lastPlayed - a.lastPlayed)[0]; return g ? fileUrl(g.background, g.updatedAt) : null; })()} />
       )}
       {overlay === "stats" && <StatsScreen profileName={profile?.name ?? ""} onClose={() => setOverlay(null)} />}
       {(overlay === "profiles" || overlay === "whoplays") && (

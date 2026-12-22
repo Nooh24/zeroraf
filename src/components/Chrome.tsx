@@ -111,6 +111,7 @@ export function BottomBar({ position, total, extra }: { position: number; total:
     { b: "x", label: "الإعدادات", action: "x" },
     { b: "y", label: "التفاصيل", action: "y" },
     { b: "r3", label: "العلبة", action: "r3" },
+    { b: "l3", label: "تخصيص", action: "l3" },
     { b: "select", label: "بحث", action: "select" },
     { b: "start", label: "القائمة", action: "start" },
   ];

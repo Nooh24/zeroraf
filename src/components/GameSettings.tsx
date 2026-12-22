@@ -1,6 +1,7 @@
 // Per-game settings (X / □): name, platform, cover, background, launch
 // options, emulator/core, tags, favourite, hidden, playtime, merge.
 
+import { tr } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import type { ArtKind, EmulatorProfile, Game, PlayStatus } from "../types";
 import { STATUSES } from "../lib/status";
@@ -64,7 +65,7 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
   };
 
   const del = async () => {
-    if (!confirm(`حذف "${g.title}" من المكتبة؟ (لن تُحذف ملفات اللعبة)`)) return;
+    if (!confirm(tr(`حذف "${g.title}" من المكتبة؟ (لن تُحذف ملفات اللعبة)`))) return;
     await api.deleteGame(g.id);
     onDeleted(g.id);
     onClose();

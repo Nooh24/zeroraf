@@ -139,6 +139,7 @@ pub fn run() {
             commands::save_profile,
             commands::delete_profile,
             commands::set_profile_avatar,
+            commands::set_home_background,
             commands::switch_profile,
             commands::get_stats,
             commands::rumble,

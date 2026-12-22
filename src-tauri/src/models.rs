@@ -53,6 +53,18 @@ pub struct Game {
     /// 0 = not rated, 1..5 stars (per profile).
     #[serde(default)]
     pub rating: i64,
+    /// Focus point of the background art, in % (0 = left / top, 100 = right / bottom).
+    #[serde(default = "half")]
+    pub bg_x: f64,
+    #[serde(default = "third")]
+    pub bg_y: f64,
+}
+
+fn half() -> f64 {
+    50.0
+}
+fn third() -> f64 {
+    30.0
 }
 
 /// What a scanner reports for one installed game. Upserted into `games`
@@ -153,6 +165,26 @@ pub struct Settings {
     pub sound_pack: String,
     /// Shelf layout: arc (curved, going back) | coverflow | big.
     pub shelf_layout: String,
+    /// Interface language: "ar" | "en".
+    pub language: String,
+    /// Font for each language: "system" or a bundled font id.
+    pub font_ar: String,
+    pub font_en: String,
+    /// Shelf: top of the cases (% of the screen height) and their size (share of the height).
+    pub shelf_top: f64,
+    pub shelf_size: f64,
+    /// Selected game: "pop" = space around it and brought forward, "flat" = in line with the others.
+    pub focus_style: String,
+    /// Platform screen: top (%), size, and background ("default" | "image" | "game").
+    pub home_top: f64,
+    pub home_size: f64,
+    pub home_bg: String,
+    /// Picture used when `home_bg` is "image".
+    pub home_bg_file: String,
+    pub home_bg_x: f64,
+    pub home_bg_y: f64,
+    /// How dark the platform screen's picture is drawn (0..1).
+    pub home_bg_dim: f64,
 }
 
 /// Where ZERORAF looks for updates when the setting is left empty: the
@@ -180,6 +212,19 @@ impl Default for Settings {
             ask_profile: true,
             sound_pack: "classic".into(),
             shelf_layout: "arc".into(),
+            language: "ar".into(),
+            font_ar: "system".into(),
+            font_en: "system".into(),
+            shelf_top: 24.0,
+            shelf_size: 0.48,
+            focus_style: "pop".into(),
+            home_top: 20.0,
+            home_size: 0.58,
+            home_bg: "game".into(),
+            home_bg_file: String::new(),
+            home_bg_x: 50.0,
+            home_bg_y: 40.0,
+            home_bg_dim: 0.55,
             scanners: HashMap::new(),
             indie_folders: vec![],
             accent_color: "#5ab0ff".into(),

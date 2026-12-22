@@ -4,7 +4,7 @@
 
 import { usePadStyle } from "../input/input";
 
-type B = "a" | "b" | "x" | "y" | "lb" | "rb" | "lt" | "rt" | "start" | "select" | "dpad" | "guide" | "r3";
+type B = "a" | "b" | "x" | "y" | "lb" | "rb" | "lt" | "rt" | "start" | "select" | "dpad" | "guide" | "r3" | "l3";
 
 const XBOX: Record<string, { t: string; c: string }> = {
   a: { t: "A", c: "#5fb847" }, b: { t: "B", c: "#e3453b" }, x: { t: "X", c: "#3b8ee3" }, y: { t: "Y", c: "#e8b830" },
@@ -14,13 +14,13 @@ const PS: Record<string, { t: string; c: string }> = {
 };
 const KEYS: Record<B, string> = {
   a: "Enter", b: "Esc", x: "E", y: "I", lb: "Q", rb: "W", lt: "PgUp", rt: "PgDn",
-  start: "M", select: "F", dpad: "←→", guide: "Home", r3: "R",
+  start: "M", select: "F", dpad: "←→", guide: "Home", r3: "R", l3: "C",
 };
 const SHOULDER: Record<string, Record<"xbox" | "playstation", string>> = {
   lb: { xbox: "LB", playstation: "L1" }, rb: { xbox: "RB", playstation: "R1" },
   lt: { xbox: "LT", playstation: "L2" }, rt: { xbox: "RT", playstation: "R2" },
   start: { xbox: "☰", playstation: "OPTIONS" }, select: { xbox: "⧉", playstation: "CREATE" },
-  guide: { xbox: "⌂", playstation: "PS" }, r3: { xbox: "RS", playstation: "R3" },
+  guide: { xbox: "⌂", playstation: "PS" }, r3: { xbox: "RS", playstation: "R3" }, l3: { xbox: "LS", playstation: "L3" },
 };
 
 export function ButtonGlyph({ b }: { b: B }) {

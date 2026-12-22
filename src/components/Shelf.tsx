@@ -23,17 +23,21 @@ interface Props {
   caseStyle: "physical" | "digital";
   showBand: boolean;
   layout: ShelfLayout;
+  /** Height share of the selected case. */
+  sizeShare: number;
+  /** "pop": space around the selected game and brought forward; "flat": in line with the rest. */
+  focusStyle: "pop" | "flat";
 }
 
-export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, showBand, layout }: Props) {
+export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, showBand, layout, sizeShare, focusStyle }: Props) {
   const nodes = useRef(new Map<number, HTMLDivElement>());
   const pos = useRef(index);
   const vel = useRef(0);
   const target = useRef(index);
   const speedRef = useRef(speed);
   speedRef.current = speed;
-  const [size, setSize] = useState(() => measure(caseStyle, layout));
-  useEffect(() => setSize(measure(caseStyle, layout)), [caseStyle, layout]);
+  const [size, setSize] = useState(() => measure(caseStyle, layout, sizeShare, focusStyle));
+  useEffect(() => setSize(measure(caseStyle, layout, sizeShare, focusStyle)), [caseStyle, layout, sizeShare, focusStyle]);
 
   target.current = index;
 
@@ -54,7 +58,7 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
   }, [size]);
 
   useEffect(() => {
-    const onResize = () => setSize(measure(caseStyle, layout));
+    const onResize = () => setSize(measure(caseStyle, layout, sizeShare, focusStyle));
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, [caseStyle, layout]);
@@ -122,16 +126,16 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
   );
 }
 
-interface Size { w: number; h: number; vw: number; layout: ShelfLayout }
+interface Size { w: number; h: number; vw: number; layout: ShelfLayout; pop: boolean }
 
-function measure(style: "physical" | "digital", layout: ShelfLayout): Size {
+function measure(style: "physical" | "digital", layout: ShelfLayout, sizeShare = 0.48, focus: "pop" | "flat" = "pop"): Size {
   const vh = window.innerHeight, vw = window.innerWidth;
   // Focused case: ~50% of the viewport height (60% in the "big" layout). The
   // slot width (and so the spacing) fits the widest common case of the chosen
   // style; each case is then drawn at its own platform's width inside the slot.
-  const share = layout === "big" ? 0.6 : 0.5;
+  const share = layout === "big" ? sizeShare * 1.2 : sizeShare;
   const h = Math.max(220, Math.min(vh * share, vw * (style === "physical" ? 0.36 : 0.42) * (layout === "big" ? 1.2 : 1)));
-  return { w: Math.round(h * (style === "physical" ? PHYSICAL_MAX_RATIO : DIGITAL_RATIO)), h: Math.round(h), vw, layout };
+  return { w: Math.round(h * (style === "physical" ? PHYSICAL_MAX_RATIO : DIGITAL_RATIO)), h: Math.round(h), vw, layout, pop: focus !== "flat" };
 }
 
 function layoutAll(nodes: Map<number, HTMLDivElement>, pos: number, size: Size) {
@@ -139,7 +143,7 @@ function layoutAll(nodes: Map<number, HTMLDivElement>, pos: number, size: Size) 
 }
 
 /** Compute the 3D placement of one case at signed distance `d` from the centre. */
-function placeOne(el: HTMLDivElement, d: number, { w, vw, layout }: Size) {
+function placeOne(el: HTMLDivElement, d: number, { w, vw, layout, pop }: Size) {
   const ad = Math.abs(d);
   const s = Math.sign(d);
   const t = Math.min(ad, 1);
@@ -151,6 +155,11 @@ function placeOne(el: HTMLDivElement, d: number, { w, vw, layout }: Size) {
     x = Math.sin(a) * radius;
     z = (Math.cos(a) - 1) * radius - t * w * 0.2;
     rot = -a * 57.3 * 0.9; // faces turn away with the curve: the sides of the boxes show
+  } else if (!pop) {
+    // In line: every case keeps the same spacing and depth.
+    x = d * w * (layout === "big" ? 0.78 : 0.66);
+    rot = -s * t * 24;
+    z = -t * w * 0.2;
   } else if (layout === "big") {
     // One big case in front, the next ones slightly turned at the sides.
     x = s * (t * w * 1.2 + Math.max(ad - 1, 0) * w * 0.62);
@@ -162,6 +171,11 @@ function placeOne(el: HTMLDivElement, d: number, { w, vw, layout }: Size) {
     x = s * (t * gapFirst + Math.max(ad - 1, 0) * gap);
     rot = -s * t * 52;
     z = -t * w * 0.6 - Math.max(ad - 1, 0) * 14;
+  }
+  if (pop) {
+    // The selected game steps forward with room on both sides.
+    x += s * t * w * 0.24;
+    z += (1 - t) * w * 0.32;
   }
   const half = vw / 2;
   // Fade out toward the screen edges.

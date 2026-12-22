@@ -10,7 +10,7 @@
   --text: #eef2f7;
   --muted: #8a94a6;
   --radius: 14px;
-  font-family: "Segoe UI Variable Display", "Segoe UI", Tahoma, system-ui, sans-serif;
+  font-family: var(--font, "Segoe UI Variable Display", "Segoe UI", Tahoma, system-ui, sans-serif);
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
@@ -97,7 +97,8 @@ img { -webkit-user-drag: none; }
 
 /* ---------- Shelf ---------- */
 .shelf {
-  position: absolute; left: 0; right: 0; top: 11vh; height: calc(var(--case-h) + 18vh);
+  position: absolute; left: 0; right: 0; top: var(--shelf-top, 24vh); height: calc(var(--case-h) + 18vh);
+  transition: top 300ms ease;
   perspective: 1400px; perspective-origin: 50% 40%;
 }
 .shelf-stage { position: absolute; inset: 0; transform-style: preserve-3d; }
@@ -211,7 +212,7 @@ img { -webkit-user-drag: none; }
 
 /* ---------- Game info ---------- */
 .game-info {
-  position: absolute; left: 0; right: 0; top: calc(11vh + 4vh + var(--case-h, 50vh) + 3.2vh);
+  position: absolute; left: 0; right: 0; top: min(calc(var(--shelf-top, 24vh) + 4vh + var(--case-h, 50vh) + 3.2vh), calc(100vh - 150px));
   text-align: center; z-index: 4; animation: rise 320ms ease;
   padding: 0 10vw;
 }
@@ -667,12 +668,13 @@ input[type="color"] { width: 64px; height: 34px; border: 1px solid var(--line); 
 /* ---------- Home: platforms on a 3D arc ---------- */
 .home { background: radial-gradient(ellipse at 50% 120%, #13203a, #05070b 70%); justify-content: flex-start; }
 .home-art {
-  position: absolute; inset: 0; background: center 30% / cover no-repeat; opacity: 0.28; filter: blur(2px) saturate(1.1);
+  position: absolute; inset: 0; background: center 30% / cover no-repeat; opacity: 0.45; filter: saturate(1.1);
+  transition: opacity 300ms ease, background-position 200ms ease;
   animation: bg-in 600ms ease both; pointer-events: none;
 }
-.home-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 7, 11, 0.5), rgba(5, 7, 11, 0.2) 40%, #05070b 92%); }
+.home-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 7, 11, 0.35), rgba(5, 7, 11, 0) 35%, rgba(5, 7, 11, 0.85) 96%); }
 .home-stage {
-  position: relative; height: calc(var(--tile-h) + 5vh); margin-top: 9vh; perspective: 1600px; perspective-origin: 50% 45%;
+  position: relative; height: calc(var(--tile-h) + 5vh); margin-top: var(--home-top, 20vh); transition: margin-top 300ms ease; perspective: 1600px; perspective-origin: 50% 45%;
   transform-style: preserve-3d;
 }
 .home-tile {
@@ -733,3 +735,22 @@ input[type="color"] { width: 64px; height: 34px; border: 1px solid var(--line); 
 .home-info { margin-top: 1vh; }
 .home-info h1 { font-size: clamp(26px, 3.4vw, 44px); }
 .home-head { z-index: 4; }
+
+/* ---------- 0.6.0: customise panel, English, background position ---------- */
+.dialog-backdrop:has(.dialog.side) { place-items: stretch end; background: rgba(0, 0, 0, 0.15); backdrop-filter: none; }
+.dialog.side { width: min(440px, 92vw); max-height: none; height: 100vh; border-radius: 0; border-width: 0 1px 0 0; }
+.dialog.side h3 { margin: 18px 0 6px; font-size: 17px; color: var(--accent); }
+.dialog.side h4 { margin: 12px 0 2px; font-size: 14px; color: var(--muted); }
+.customize-body section { border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 8px; }
+.bg-image { transition: background-position 200ms ease; }
+.bg-pos { display: grid; grid-template-columns: repeat(3, 40px); gap: 6px; justify-content: center; margin: 8px 0; }
+.bg-pos button { height: 36px; }
+.bg-pos-preview { position: relative; height: 140px; border-radius: 10px; background: center / cover no-repeat; cursor: grab; border: 1px solid var(--line); }
+.bg-pos-preview::after { content: ""; position: absolute; width: 14px; height: 14px; border: 2px solid #fff; border-radius: 50%;
+  left: var(--px); top: var(--py); transform: translate(-50%, -50%); box-shadow: 0 0 0 2px #0008; }
+/* English: the page reads left to right, including parts drawn right to left for Arabic. */
+html[lang="en"] [dir="rtl"] { direction: ltr; }
+html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
+.font-sample { margin: -4px 0 12px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); font-size: 18px; }
+.font-credits { font-size: 12px; line-height: 1.5; }
+.font-credits p { margin: 2px 0; }

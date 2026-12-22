@@ -5,7 +5,7 @@
 // last game played, launched straight from here.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Game, Profile } from "../types";
+import type { Game, Profile, Settings } from "../types";
 import { fireAction, useActions } from "../input/input";
 import { groupInfo, platformGroup, sortGroups } from "../lib/platforms";
 import { gamesCount } from "../lib/library";
@@ -26,6 +26,8 @@ interface Props {
   onStats: () => void;
   onRandom: () => void;
   profile: Profile | null;
+  settings: Settings;
+  onCustomize: () => void;
 }
 
 interface Tile {
@@ -39,7 +41,7 @@ interface Tile {
   art?: string; // full-bleed background (resume tile)
 }
 
-export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, onProfiles, onStats, onRandom, profile }: Props) {
+export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, onProfiles, onStats, onRandom, profile, settings, onCustomize }: Props) {
   const tiles = useMemo<Tile[]>(() => {
     const live = games.filter((g) => g.mergedInto === null && g.installed && !g.hidden);
     const by = new Map<string, Game[]>();
@@ -51,12 +53,17 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
     const coversOf = (list: Game[], n: number) =>
       [...list].sort((a, b) => b.lastPlayed - a.lastPlayed || b.playtime - a.playtime).filter((g) => g.coverThumb).slice(0, n)
         .map((g) => fileUrl(g.coverFull ?? g.coverThumb, g.updatedAt)!);
+    // Background of a tile: the most recently played game of it that has one.
+    const artOf = (list: Game[]) => {
+      const g = [...list].sort((a, b) => b.lastPlayed - a.lastPlayed || b.playtime - a.playtime).find((x) => x.background);
+      return g ? fileUrl(g.background, g.updatedAt) ?? undefined : undefined;
+    };
     const out: Tile[] = sortGroups([...by.keys()]).map((k) => {
       const info = groupInfo(k);
       const list = by.get(k)!;
-      return { key: k, label: info.label, name: info.name, count: list.length, colors: info.colors, covers: coversOf(list, 3) };
+      return { key: k, label: info.label, name: info.name, count: list.length, colors: info.colors, covers: coversOf(list, 3), art: artOf(list) };
     });
-    out.push({ key: null, label: "ALL", name: "كل الألعاب", count: live.length, colors: ["#5ab0ff", "#0b1a2e"], covers: coversOf(live, 9) });
+    out.push({ key: null, label: "ALL", name: "كل الألعاب", count: live.length, colors: ["#5ab0ff", "#0b1a2e"], covers: coversOf(live, 9), art: artOf(live) });
     // "Continue playing": the last game played, first in the row.
     const last = [...live].filter((g) => g.lastPlayed > 0).sort((a, b) => b.lastPlayed - a.lastPlayed)[0];
     if (last) {
@@ -84,12 +91,14 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
   const vel = useRef(0);
   const target = useRef(idx);
   target.current = idx;
-  const [size, setSize] = useState(measure);
+  const share = settings.homeSize ?? 0.58;
+  const [size, setSize] = useState(() => measure(share));
   useEffect(() => {
-    const r = () => setSize(measure());
+    setSize(measure(share));
+    const r = () => setSize(measure(share));
     window.addEventListener("resize", r);
     return () => window.removeEventListener("resize", r);
-  }, []);
+  }, [share]);
   useLayoutEffect(() => {
     let raf = 0;
     let last = performance.now();
@@ -122,6 +131,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
       case "lt": case "r3": return onRandom();
       case "start": return onMenu();
       case "x": return onSettings();
+      case "l3": return onCustomize();
     }
   });
 
@@ -135,11 +145,17 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
   };
 
   const cur = tiles[idx];
+  const homeArt = settings.homeBg === "default" ? null
+    : settings.homeBg === "image" ? fileUrl(settings.homeBgFile || null, settings.homeBgFile ? 1 : 0)
+    : cur?.art ?? null;
 
   return (
     <div className="home" onWheel={onWheel}>
       <div className="home-glow" style={{ background: `radial-gradient(ellipse at 50% 55%, ${cur?.colors[0]}66, transparent 62%)` }} />
-      {cur?.art && <div className="home-art" key={cur.art} style={{ backgroundImage: `url("${cur.art}")` }} />}
+      {homeArt && (
+        <div className="home-art" key={homeArt}
+          style={{ backgroundImage: `url("${homeArt}")`, backgroundPosition: `${settings.homeBgX ?? 50}% ${settings.homeBgY ?? 40}%`, opacity: 1 - (settings.homeBgDim ?? 0.55) }} />
+      )}
       <div className="home-head" dir="ltr">
         <span className="home-brand">ZERORAF</span>
         {profile && (
@@ -176,6 +192,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
             ["select", "إحصائيات", "select"],
             ["r3", "وش ألعب؟", "r3"],
             ["x", "الإعدادات", "x"],
+            ["l3", "تخصيص", "l3"],
             ["start", "القائمة", "start"],
           ] as const).map(([b, label, act], k) => (
             <button key={k} className="hint" tabIndex={-1} onClick={() => act && fireAction(act)}>
@@ -234,8 +251,8 @@ function TileFace({ t }: { t: Tile }) {
 interface Size { w: number; h: number }
 
 /** Covers fill most of the height (the hints and title sit under them). */
-function measure(): Size {
-  const h = Math.round(Math.max(260, Math.min(window.innerHeight * 0.66, window.innerWidth * 0.55)));
+function measure(share: number): Size {
+  const h = Math.round(Math.max(200, Math.min(window.innerHeight * share, window.innerWidth * share * 0.85)));
   return { w: Math.round(h * 0.66), h };
 }
 

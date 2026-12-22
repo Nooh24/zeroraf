@@ -531,6 +531,34 @@ pub fn save_profile(state: State<'_, AppState>, profile: Profile) -> R<Profile> 
     db::save_profile(&state.db.lock().unwrap(), &profile)
 }
 
+/// Picture for the platform screen background: stored as home_bg.jpg (at most
+/// 2560 px wide). Returns its path; None removes it.
+#[tauri::command]
+pub fn set_home_background(path: Option<String>) -> R<Option<String>> {
+    // A new name each time, so the interface never shows a cached older picture.
+    let dir = crate::paths::data_dir();
+    let old: Vec<_> = std::fs::read_dir(&dir)
+        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| {
+            p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("home_bg") && n.ends_with(".jpg"))
+        }).collect())
+        .unwrap_or_default();
+    let Some(path) = path else {
+        for p in old { let _ = std::fs::remove_file(p); }
+        return Ok(None);
+    };
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let dest = dir.join(format!("home_bg_{stamp}.jpg"));
+    let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
+    let img = image::load_from_memory(&bytes).map_err(|e| format!("الصورة غير صالحة: {e}"))?;
+    let img = if img.width() > 2560 { img.resize(2560, 2560, image::imageops::FilterType::Lanczos3) } else { img };
+    let file = std::fs::File::create(&dest).map_err(|e| e.to_string())?;
+    let mut w = std::io::BufWriter::new(file);
+    let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut w, 90);
+    image::DynamicImage::ImageRgb8(img.to_rgb8()).write_with_encoder(enc).map_err(|e| e.to_string())?;
+    for p in old.into_iter().filter(|p| *p != dest) { let _ = std::fs::remove_file(p); }
+    Ok(Some(dest.to_string_lossy().into_owned()))
+}
+
 /// Set (`path`) or remove (None) a profile picture: cropped to a 320 px square.
 #[tauri::command]
 pub fn set_profile_avatar(id: i64, path: Option<String>) -> R<()> {

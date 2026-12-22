@@ -1,3 +1,4 @@
+import { dateLocale } from "./i18n";
 // Colour helpers. Dominant cover colours are computed in Rust on import and
 // stored in the DB; these helpers only derive fallbacks and glow tints.
 
@@ -32,5 +33,5 @@ export function formatPlaytime(secs: number): string {
 
 export function formatDate(unix: number): string {
   if (!unix) return "أبداً";
-  return new Date(unix * 1000).toLocaleDateString("ar", { year: "numeric", month: "short", day: "numeric" });
+  return new Date(unix * 1000).toLocaleDateString(dateLocale(), { year: "numeric", month: "short", day: "numeric" });
 }

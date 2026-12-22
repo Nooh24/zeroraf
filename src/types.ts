@@ -41,6 +41,8 @@ export interface Game {
   mergedInto: number | null;
   status?: PlayStatus; // per profile
   rating?: number; // 0 = not rated, 1..5
+  bgX?: number; // background focus point, %
+  bgY?: number;
 }
 
 export interface EmulatorProfile {
@@ -85,6 +87,19 @@ export interface Settings {
   askProfile: boolean; // ask who is playing at start-up
   soundPack: SoundPack;
   shelfLayout: ShelfLayout;
+  language: "ar" | "en";
+  fontAr: string;
+  fontEn: string;
+  shelfTop: number; // % of screen height
+  shelfSize: number; // share of screen height
+  focusStyle: "pop" | "flat";
+  homeTop: number;
+  homeSize: number;
+  homeBg: "default" | "image" | "game";
+  homeBgFile: string;
+  homeBgX: number;
+  homeBgY: number;
+  homeBgDim: number;
 }
 
 export type SoundPack = "classic" | "soft" | "retro" | "crystal" | "wood" | "space";
@@ -129,7 +144,7 @@ export type SortMode = "alpha" | "recent" | "playtime" | "added" | "rating";
 export type Action =
   | "up" | "down" | "left" | "right"
   | "a" | "b" | "x" | "y"
-  | "lb" | "rb" | "lt" | "rt" | "r3"
+  | "lb" | "rb" | "lt" | "rt" | "r3" | "l3"
   | "start" | "select" | "guide";
 
 export type PlayStatus = "" | "playing" | "completed" | "backlog" | "dropped";

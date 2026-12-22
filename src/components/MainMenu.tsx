@@ -23,6 +23,7 @@ interface Props {
   onRandom: () => void;
   onStats: () => void;
   onProfiles: () => void;
+  onCustomize: () => void;
   profileName: string;
   scanning: boolean;
 }
@@ -65,6 +66,7 @@ export function MainMenu(p: Props) {
       <div className="menu-list">
         <button data-nav className="menu-btn" onClick={p.onHome}>🏠 شاشة المنصات</button>
         <button data-nav className="menu-btn" onClick={p.onRandom}>🎲 وش ألعب؟ (اختيار عشوائي)</button>
+        <button data-nav className="menu-btn" onClick={p.onCustomize}>🎨 التخصيص</button>
         <button data-nav className="menu-btn" onClick={p.onStats}>📊 إحصائيات اللعب</button>
         <button data-nav className="menu-btn" onClick={p.onProfiles}>👤 الملف الشخصي: {p.profileName}</button>
         <button data-nav className="menu-btn" onClick={() => p.onOpen("search")}>🔍 بحث</button>

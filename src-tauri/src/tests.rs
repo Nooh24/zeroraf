@@ -209,3 +209,53 @@ fn launchbox_live() {
     assert!(!f.is_empty(), "halo");
     println!("{:?}", f.first());
 }
+
+#[test]
+fn art_queue_reads_background_source() {
+    use crate::db;
+    let dir = std::env::temp_dir().join(format!("zeroraf_q_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("q.db");
+    let _ = std::fs::remove_file(&path);
+    let conn = db::open_at(&path).unwrap();
+    // Cover missing, background chosen by the user: only the cover may be fetched.
+    conn.execute("INSERT INTO games (source, source_id, title, installed, cover_source, bg_source, background) VALUES ('steam','9','Q',1,'none','user','x.jpg')", []).unwrap();
+    let q = db::art_queue(&conn, i64::MAX).unwrap();
+    assert_eq!(q.len(), 1);
+    assert!(q[0].1, "needs cover");
+    assert!(!q[0].2, "user background must not be replaced");
+    let g = db::get_game(&conn, q[0].0.id).unwrap();
+    assert_eq!((g.bg_x, g.bg_y), (50.0, 30.0));
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn background_position_round_trip() {
+    use crate::db;
+    use crate::models::ManualGameInput;
+    let dir = std::env::temp_dir().join(format!("zeroraf_bgpos_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("p.db");
+    let _ = std::fs::remove_file(&path);
+    let conn = db::open_at(&path).unwrap();
+    let input = ManualGameInput {
+        title: "Pos".into(), platform: "pc".into(), launch_type: "exe".into(),
+        launch_target: r"C:\G\g.exe".into(), args: String::new(), work_dir: String::new(),
+    };
+    let id = db::insert_manual(&conn, &input, "manual").unwrap();
+    let mut g = db::get_game(&conn, id).unwrap();
+    assert_eq!((g.bg_x, g.bg_y), (50.0, 30.0));
+    g.bg_x = 10.0;
+    g.bg_y = 70.0;
+    let saved = db::update_game_user(&conn, &g).unwrap();
+    assert_eq!((saved.bg_x, saved.bg_y), (10.0, 70.0));
+    let listed = db::list_games(&conn).unwrap();
+    let l = listed.iter().find(|x| x.id == id).unwrap();
+    assert_eq!((l.bg_x, l.bg_y, l.title.as_str()), (10.0, 70.0, "Pos"));
+    // Out-of-range values are clamped.
+    g.bg_x = 140.0;
+    assert_eq!(db::update_game_user(&conn, &g).unwrap().bg_x, 100.0);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}

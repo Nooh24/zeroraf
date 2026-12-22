@@ -2,7 +2,7 @@
 // Online choices (Steam, libretro box scans, SteamGridDB with a key) load as
 // soon as it opens; the user can still drop, pick, paste or type their own.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ArtKind, ArtOption, Game } from "../types";
 import { api, blobToBase64, fileUrl } from "../api";
 import { Dialog, Field } from "./Dialog";
@@ -20,9 +20,22 @@ interface Props {
   toast: (msg: string, error?: boolean) => void;
 }
 
+import { BgPosition } from "./BgPosition";
+
 export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChanged, toast }: Props) {
   const isCover = kind === "cover";
   const isBack = kind === "back";
+  // Background position: shown at once, saved shortly after the last change.
+  const [pos, setPos] = useState({ x: game.bgX ?? 50, y: game.bgY ?? 30 });
+  const posTimer = useRef(0);
+  const movePos = (x: number, y: number) => {
+    setPos({ x, y });
+    onChanged({ ...game, bgX: x, bgY: y });
+    clearTimeout(posTimer.current);
+    posTimer.current = window.setTimeout(() => {
+      api.updateGame({ ...game, bgX: x, bgY: y }).then(onChanged).catch((e) => toast(String(e), true));
+    }, 400);
+  };
   const what = isCover ? "الغلاف" : isBack ? "الغلاف الخلفي" : "الخلفية";
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -131,9 +144,14 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
                 : <GameCase game={game} hi caseStyle={caseStyle} showBand={showBand} />}
             </div>
           ) : (
-            <div className="bg-preview" style={bg ? { backgroundImage: `url("${bg}")` } : undefined}>
-              {!bg && <span className="muted">لا توجد خلفية</span>}
-            </div>
+            bg ? (
+              <>
+                <h3>موضع الخلفية</h3>
+                <BgPosition url={bg} x={pos.x} y={pos.y} onChange={movePos} />
+              </>
+            ) : (
+              <div className="bg-preview"><span className="muted">لا توجد خلفية</span></div>
+            )
           )}
           {busy && <div className="spinner" />}
         </div>

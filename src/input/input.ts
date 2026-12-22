@@ -112,7 +112,7 @@ function detectStyle(id: string): PadStyle {
 // Standard mapping button indices -> actions.
 const BUTTONS: [number, Action][] = [
   [0, "a"], [1, "b"], [2, "x"], [3, "y"], [4, "lb"], [5, "rb"], [6, "lt"], [7, "rt"],
-  [8, "select"], [9, "start"], [11, "r3"], [12, "up"], [13, "down"], [14, "left"], [15, "right"], [16, "guide"],
+  [8, "select"], [9, "start"], [10, "l3"], [11, "r3"], [12, "up"], [13, "down"], [14, "left"], [15, "right"], [16, "guide"],
 ];
 const REPEATABLE = new Set<Action>(["up", "down", "left", "right", "lb", "rb"]);
 const REPEAT_DELAY = 380;
@@ -231,6 +231,7 @@ function keyToAction(e: KeyboardEvent): Action | null {
     case "m": case "tab": return "start";
     case "/": case "f": return "select";
     case "r": return "r3"; // rotate / view the box
+    case "c": return "l3"; // customise
   }
   return null;
 }

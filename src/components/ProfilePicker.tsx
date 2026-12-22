@@ -1,6 +1,7 @@
 // "Who's playing?": pick, add, rename or delete profiles. Each profile keeps
 // its own play time, favourites, play status and ratings.
 
+import { tr } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import type { Profile, Profiles } from "../types";
 import { api } from "../api";
@@ -67,7 +68,7 @@ export function ProfilePicker({ onClose, onSwitched, toast, welcome }: Props) {
   };
 
   const remove = async (p: Profile) => {
-    if (!confirm(`حذف الملف الشخصي "${p.name}" وكل وقت لعبه؟`)) return;
+    if (!confirm(tr(`حذف الملف الشخصي "${p.name}" وكل وقت لعبه؟`))) return;
     try { await api.deleteProfile(p.id); load(); } catch (e) { toast(String(e), true); }
   };
 

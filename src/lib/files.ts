@@ -1,5 +1,6 @@
 // File picking and drag & drop that work both in Tauri and in a plain browser.
 
+import { tr } from "./i18n";
 import { isTauri } from "../api";
 
 export interface PickFilter { name: string; extensions: string[] }
@@ -10,11 +11,11 @@ export const IMAGE_FILTER: PickFilter = { name: "صور", extensions: ["png", "j
 export async function pickFile(filters: PickFilter[], directory = false): Promise<string | File | null> {
   if (isTauri) {
     const { open } = await import("@tauri-apps/plugin-dialog");
-    const r = await open({ multiple: false, directory, filters: directory ? undefined : filters });
+    const r = await open({ multiple: false, directory, filters: directory ? undefined : filters.map((f) => ({ ...f, name: tr(f.name) })) });
     return typeof r === "string" ? r : null;
   }
   if (directory) {
-    const p = prompt("مسار المجلد:");
+    const p = prompt(tr("مسار المجلد:"));
     return p || null;
   }
   return new Promise((resolve) => {
