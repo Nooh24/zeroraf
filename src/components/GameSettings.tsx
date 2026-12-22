@@ -118,6 +118,7 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
             </Field>
             <Toggle label="في المفضلة" checked={g.favorite} onChange={(v) => set("favorite", v)} />
             <Toggle label="إخفاء من الرف" checked={g.hidden} onChange={(v) => set("hidden", v)} />
+            <Toggle label="للكبار فقط (لا تظهر في ملفات الأطفال)" checked={!!g.adult} onChange={(v) => set("adult", v)} />
           </section>
 
           <section>

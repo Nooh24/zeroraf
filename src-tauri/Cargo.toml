@@ -1,9 +1,9 @@
 [package]
 name = "zeroraf"
-version = "0.7.0"
+version = "0.8.0"
 description = "ZERORAF - a controller-first game launcher for Windows"
 edition = "2021"
-authors = ["Nooh24"]
+authors = ["Nooh24", "KIRA7LL"]
 license-file = "../LICENSE"
 repository = "https://github.com/Nooh24/zeroraf"
 publish = false
@@ -20,6 +20,7 @@ tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+tauri-plugin-notification = "2"
 # DualSense / DualShock 4 read directly over HID (USB and Bluetooth).
 hidapi = { version = "2", default-features = false, features = ["windows-native"] }
 serde = { version = "1", features = ["derive"] }
@@ -33,6 +34,8 @@ regex = "1"
 roxmltree = "0.20"
 base64 = "0.22"
 log = "0.4"
+# Backup files (.zip).
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"
@@ -44,6 +47,8 @@ windows-sys = { version = "0.59", features = [
   "Win32_System_LibraryLoader",
   "Win32_System_Performance",
   "Win32_System_Registry",
+  "Win32_System_Power",
+  "Win32_Security",
 ] }
 
 [profile.release]

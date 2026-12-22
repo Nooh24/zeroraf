@@ -145,7 +145,7 @@ fn profiles_keep_their_own_play_data() {
     // Profile 1 plays A for an hour and rates it.
     db::record_session(&conn, 1, 1_000_000, 3600).unwrap();
     conn.execute("UPDATE games SET favorite=1, status='playing', rating=4 WHERE id=1", []).unwrap();
-    let p2 = db::save_profile(&conn, &crate::models::Profile { id: 0, name: "Sara".into(), color: "#fff".into(), avatar: None, avatar_v: 0 }).unwrap();
+    let p2 = db::save_profile(&conn, &crate::models::Profile { id: 0, name: "Sara".into(), color: "#fff".into(), avatar: None, avatar_v: 0, has_pin: false, kids: false, pin: None }).unwrap();
     db::switch_profile(&mut conn, p2.id).unwrap();
     let a = db::get_game(&conn, 1).unwrap();
     assert_eq!((a.playtime, a.favorite, a.status.as_str(), a.rating), (0, false, "", 0));
@@ -285,4 +285,105 @@ fn folder_styles_in_settings() {
     let old: crate::models::Settings = serde_json::from_str("{}").unwrap();
     assert!(old.folders.is_empty());
     assert_eq!(old.music_style, "platform");
+}
+
+#[test]
+fn big_screen_zoom() {
+    use crate::commands::auto_zoom;
+    assert_eq!(auto_zoom(1920.0, 1080.0), 1.0);
+    assert_eq!(auto_zoom(2560.0, 1440.0), 1.35); // 1440p at 100 %
+    assert_eq!(auto_zoom(3840.0, 2160.0), 2.0); // 4K TV at 100 %
+    assert_eq!(auto_zoom(2560.0, 1080.0), 1.0); // ultrawide: height decides
+    assert_eq!(auto_zoom(1280.0, 720.0), 1.0); // small screens are left alone
+    assert_eq!(auto_zoom(7680.0, 4320.0), 3.0);
+}
+
+#[test]
+fn steam_localconfig_playtime() {
+    let text = r#""UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" {
+        "570" { "LastPlayed" "1700000000" "Playtime" "1234" }
+        "730" { "Playtime" "0" }
+        "10" { "playtime" "60" "LastPlayed" "1600000000" }
+    } } } } }"#;
+    let mut m = std::collections::HashMap::new();
+    crate::scanners::steam::merge_playtimes(&mut m, text);
+    assert_eq!(m.get("570"), Some(&(1234, 1700000000)));
+    assert_eq!(m.get("10"), Some(&(60, 1600000000)));
+    assert!(!m.contains_key("730"));
+    // A second user with more time on 570 wins; less time doesn't lower it.
+    crate::scanners::steam::merge_playtimes(&mut m, r#""UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "Apps" { "570" { "Playtime" "2000" } "10" { "Playtime" "5" } } } } } }"#);
+    assert_eq!(m["570"].0, 2000);
+    assert_eq!(m["10"].0, 60);
+
+    let dir = std::env::temp_dir().join(format!("zeroraf_steam_pt_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("s.db");
+    let _ = std::fs::remove_file(&path);
+    let conn = crate::db::open_at(&path).unwrap();
+    conn.execute("INSERT INTO games (source, source_id, title, playtime) VALUES ('steam','570','Dota',600)", []).unwrap();
+    conn.execute("INSERT INTO games (source, source_id, title, playtime) VALUES ('steam','10','CS',999999)", []).unwrap();
+    let n = crate::db::import_steam_playtime(&conn, &m).unwrap();
+    let dota: i64 = conn.query_row("SELECT playtime FROM games WHERE source_id='570'", [], |r| r.get(0)).unwrap();
+    let cs: i64 = conn.query_row("SELECT playtime FROM games WHERE source_id='10'", [], |r| r.get(0)).unwrap();
+    assert_eq!(dota, 2000 * 60);
+    assert_eq!(cs, 999999, "ZERORAF's larger time is kept");
+    assert_eq!(n, 2); // CS still gets its last-played date
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn profile_pin_and_kids() {
+    use crate::models::Profile;
+    let dir = std::env::temp_dir().join(format!("zeroraf_pin_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("p.db");
+    let _ = std::fs::remove_file(&path);
+    let conn = crate::db::open_at(&path).unwrap();
+    let blank = |id, name: &str, kids, pin: Option<&str>| Profile {
+        id, name: name.into(), color: "#fff".into(), avatar: None, avatar_v: 0, has_pin: false, kids, pin: pin.map(String::from),
+    };
+    let dad = crate::db::save_profile(&conn, &blank(1, "Dad", false, Some("1234"))).unwrap();
+    assert!(dad.has_pin && !dad.kids);
+    let kid = crate::db::save_profile(&conn, &blank(0, "Kid", true, None)).unwrap();
+    assert!(kid.kids && !kid.has_pin);
+    assert!(crate::db::check_pin(&conn, 1, "1234"));
+    assert!(!crate::db::check_pin(&conn, 1, "0000"));
+    assert!(crate::db::check_pin(&conn, kid.id, ""), "no PIN: anything goes");
+    assert!(crate::db::check_parent_pin(&conn, "1234"));
+    assert!(!crate::db::check_parent_pin(&conn, "9999"));
+    // The stored value is not the PIN itself.
+    let raw: String = conn.query_row("SELECT pin FROM profiles WHERE id=1", [], |r| r.get(0)).unwrap();
+    assert!(!raw.contains("1234") && !raw.is_empty());
+    // Saving without a PIN keeps it; "" removes it; bad PINs are refused.
+    crate::db::save_profile(&conn, &blank(1, "Dad", false, None)).unwrap();
+    assert!(crate::db::check_pin(&conn, 1, "1234") && !crate::db::check_pin(&conn, 1, "1"));
+    assert!(crate::db::save_profile(&conn, &blank(1, "Dad", false, Some("12"))).is_err());
+    assert!(crate::db::save_profile(&conn, &blank(1, "Dad", false, Some("12ab"))).is_err());
+    crate::db::save_profile(&conn, &blank(1, "Dad", false, Some(""))).unwrap();
+    assert!(crate::db::check_pin(&conn, 1, "anything"));
+    // Under the kids lock a PIN-less kids profile can't be unlocked with any PIN.
+    crate::db::save_profile(&conn, &blank(1, "Dad", false, Some("1234"))).unwrap();
+    let mut c2 = crate::db::open_at(&path).unwrap();
+    crate::db::switch_profile(&mut c2, kid.id).unwrap();
+    drop(c2);
+    assert!(crate::db::kids_locked(&conn));
+    assert!(!crate::db::profile_access(&conn, kid.id, "0000"), "kid's own empty PIN must not count");
+    assert!(!crate::db::profile_access(&conn, kid.id, ""));
+    assert!(!crate::db::profile_access(&conn, 0, "0000"), "no new profiles without a parent");
+    assert!(crate::db::profile_access(&conn, kid.id, "1234"));
+    let mut c3 = crate::db::open_at(&path).unwrap();
+    crate::db::switch_profile(&mut c3, 1).unwrap();
+    drop(c3);
+    assert!(!crate::db::kids_locked(&conn));
+    crate::db::save_profile(&conn, &blank(1, "Dad", false, Some(""))).unwrap();
+    // The adult flag round-trips.
+    conn.execute("INSERT INTO games (source, source_id, title) VALUES ('m','a','A')", []).unwrap();
+    let id = conn.last_insert_rowid();
+    let mut g = crate::db::get_game(&conn, id).unwrap();
+    assert!(!g.adult);
+    g.adult = true;
+    assert!(crate::db::update_game_user(&conn, &g).unwrap().adult);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(&dir);
 }

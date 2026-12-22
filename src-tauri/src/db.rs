@@ -6,7 +6,7 @@
 
 use crate::models::*;
 use rusqlite::{params, Connection, OptionalExtension, Row};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 pub type DbResult<T> = Result<T, String>;
 
@@ -105,6 +105,8 @@ pub fn open_at(path: &std::path::Path) -> DbResult<Connection> {
     // 0.6.0: focus point of the background art (percent).
     let _ = conn.execute("ALTER TABLE games ADD COLUMN bg_x REAL NOT NULL DEFAULT 50", []);
     let _ = conn.execute("ALTER TABLE games ADD COLUMN bg_y REAL NOT NULL DEFAULT 30", []);
+    // 0.8.0: hidden from kids profiles.
+    let _ = conn.execute("ALTER TABLE games ADD COLUMN adult INTEGER NOT NULL DEFAULT 0", []);
     conn.execute_batch(
         r#"
         CREATE TABLE IF NOT EXISTS sessions (
@@ -149,6 +151,9 @@ pub fn open_at(path: &std::path::Path) -> DbResult<Connection> {
         let _ = conn.execute("UPDATE games SET bg_source='' WHERE bg_source='online' AND platform<>'pc'", []);
         let _ = conn.execute("INSERT INTO settings (key, value) VALUES ('art_rev', '2') ON CONFLICT(key) DO UPDATE SET value='2'", []);
     }
+    // 0.8.0: profile PIN and kids profiles.
+    let _ = conn.execute("ALTER TABLE profiles ADD COLUMN pin TEXT NOT NULL DEFAULT ''", []);
+    let _ = conn.execute("ALTER TABLE profiles ADD COLUMN kids INTEGER NOT NULL DEFAULT 0", []);
     let have: i64 = conn.query_row("SELECT COUNT(*) FROM profiles", [], |r| r.get(0)).map_err(e)?;
     if have == 0 {
         conn.execute("INSERT INTO profiles (id, name, color, created) VALUES (1, 'اللاعب 1', '#5ab0ff', ?1)", [now()]).map_err(e)?;
@@ -162,7 +167,7 @@ pub fn open_at(path: &std::path::Path) -> DbResult<Connection> {
 const GAME_COLS: &str = "id, source, source_id, title, platform, launch_type, launch_target, args, work_dir, \
     run_as_admin, pre_script, post_script, install_dir, install_size, region, serial, tags, badges, favorite, \
     hidden, installed, cover_full, cover_thumb, cover_source, background, colors, emulator_id, core, rom_path, \
-    playtime, last_played, added_at, updated_at, merged_into, status, rating, bg_x, bg_y";
+    playtime, last_played, added_at, updated_at, merged_into, status, rating, bg_x, bg_y, adult";
 /// Number of columns in GAME_COLS (queries that select more read after them).
 fn game_col_count() -> usize {
     GAME_COLS.split(',').count()
@@ -216,6 +221,7 @@ fn row_to_game(r: &Row) -> rusqlite::Result<Game> {
         rating: r.get(35)?,
         bg_x: r.get(36)?,
         bg_y: r.get(37)?,
+        adult: r.get::<_, i64>(38)? != 0,
     })
 }
 
@@ -242,7 +248,7 @@ pub fn update_game_user(conn: &Connection, g: &Game) -> DbResult<Game> {
     conn.execute(
         "UPDATE games SET title=?2, platform=?3, launch_target=?4, args=?5, work_dir=?6, run_as_admin=?7,
             pre_script=?8, post_script=?9, tags=?10, favorite=?11, hidden=?12, emulator_id=?13, core=?14,
-            rom_path=?15, playtime=?16, updated_at=?17, status=?21, rating=?22, bg_x=?23, bg_y=?24,
+            rom_path=?15, playtime=?16, updated_at=?17, status=?21, rating=?22, bg_x=?23, bg_y=?24, adult=?25,
             title_locked = title_locked OR ?18, platform_locked = platform_locked OR ?19,
             launch_locked = launch_locked OR ?20
          WHERE id=?1",
@@ -251,7 +257,7 @@ pub fn update_game_user(conn: &Connection, g: &Game) -> DbResult<Game> {
             g.pre_script, g.post_script, to_json(&g.tags), g.favorite as i64, g.hidden as i64,
             g.emulator_id, g.core, g.rom_path, g.playtime.max(0), now(),
             title_locked, platform_locked, launch_locked, g.status, g.rating.clamp(0, 5),
-            g.bg_x.clamp(0.0, 100.0), g.bg_y.clamp(0.0, 100.0)
+            g.bg_x.clamp(0.0, 100.0), g.bg_y.clamp(0.0, 100.0), g.adult as i64
         ],
     )
     .map_err(e)?;
@@ -551,6 +557,23 @@ pub fn clear_auto_merge(conn: &Connection, id: i64) -> DbResult<()> {
 // ---------------------------------------------------------------------------
 // Settings (one JSON document)
 
+/// Steam's own play time for Steam games (active profile). Only raises:
+/// time already counted in ZERORAF is kept when it is larger.
+/// Returns how many games changed.
+pub fn import_steam_playtime(conn: &Connection, times: &HashMap<String, (i64, i64)>) -> DbResult<usize> {
+    let mut n = 0;
+    for (appid, (mins, last)) in times {
+        n += conn
+            .execute(
+                "UPDATE games SET playtime = MAX(playtime, ?2), last_played = MAX(last_played, ?3)
+                 WHERE source = 'steam' AND source_id = ?1 AND merged_into IS NULL AND (playtime < ?2 OR last_played < ?3)",
+                params![appid, mins * 60, last],
+            )
+            .map_err(e)?;
+    }
+    Ok(n)
+}
+
 pub fn get_settings(conn: &Connection) -> Settings {
     conn.query_row("SELECT value FROM settings WHERE key='app'", [], |r| r.get::<_, String>(0))
         .ok()
@@ -662,12 +685,21 @@ pub fn active_profile(conn: &Connection) -> i64 {
 }
 
 pub fn list_profiles(conn: &Connection) -> DbResult<Vec<Profile>> {
-    let mut st = conn.prepare("SELECT id, name, color FROM profiles ORDER BY id").map_err(e)?;
+    let mut st = conn.prepare("SELECT id, name, color, pin <> '', kids FROM profiles ORDER BY id").map_err(e)?;
     let rows = st
         .query_map([], |r| {
             let id: i64 = r.get(0)?;
             let (avatar, avatar_v) = crate::paths::avatar(id);
-            Ok(Profile { id, name: r.get(1)?, color: r.get(2)?, avatar, avatar_v })
+            Ok(Profile {
+                id,
+                name: r.get(1)?,
+                color: r.get(2)?,
+                avatar,
+                avatar_v,
+                has_pin: r.get(3)?,
+                kids: r.get::<_, i64>(4)? != 0,
+                pin: None,
+            })
         })
         .map_err(e)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(e)
@@ -678,16 +710,28 @@ pub fn save_profile(conn: &Connection, p: &Profile) -> DbResult<Profile> {
     if name.is_empty() {
         return Err("اكتب اسماً للملف الشخصي".into());
     }
+    if let Some(pin) = &p.pin {
+        if !pin.is_empty() && !(4..=8).contains(&pin.len()) || !pin.chars().all(|c| c.is_ascii_digit()) {
+            return Err("رمز PIN من 4 إلى 8 أرقام".into());
+        }
+    }
     let id = if p.id > 0 {
-        conn.execute("UPDATE profiles SET name=?2, color=?3 WHERE id=?1", params![p.id, name, p.color]).map_err(e)?;
+        conn.execute("UPDATE profiles SET name=?2, color=?3, kids=?4 WHERE id=?1", params![p.id, name, p.color, p.kids as i64])
+            .map_err(e)?;
         p.id
     } else {
-        conn.execute("INSERT INTO profiles (name, color, created) VALUES (?1, ?2, ?3)", params![name, p.color, now()])
-            .map_err(e)?;
+        conn.execute(
+            "INSERT INTO profiles (name, color, created, kids) VALUES (?1, ?2, ?3, ?4)",
+            params![name, p.color, now(), p.kids as i64],
+        )
+        .map_err(e)?;
         conn.last_insert_rowid()
     };
-    let (avatar, avatar_v) = crate::paths::avatar(id);
-    Ok(Profile { id, name: name.to_string(), color: p.color.clone(), avatar, avatar_v })
+    // None keeps the PIN; "" removes it.
+    if let Some(pin) = &p.pin {
+        conn.execute("UPDATE profiles SET pin=?2 WHERE id=?1", params![id, pin_hash(id, pin)]).map_err(e)?;
+    }
+    Ok(list_profiles(conn)?.into_iter().find(|x| x.id == id).ok_or("profile not found")?)
 }
 
 pub fn delete_profile(conn: &Connection, id: i64) -> DbResult<()> {
@@ -704,6 +748,55 @@ pub fn delete_profile(conn: &Connection, id: i64) -> DbResult<()> {
     let _ = std::fs::remove_file(crate::paths::avatars_dir().join(format!("{id}.jpg")));
     let _ = std::fs::remove_file(crate::paths::avatars_dir().join(format!("{id}_src.jpg")));
     Ok(())
+}
+
+/// PINs are kept hashed (salted with the profile id), never sent to the UI.
+fn pin_hash(id: i64, pin: &str) -> String {
+    if pin.is_empty() {
+        return String::new();
+    }
+    // FNV-1a, 64-bit, iterated: enough to keep a PIN from being read off the
+    // database at a glance; this is a lock for children, not encryption.
+    let mut h: u64 = 0xcbf29ce484222325;
+    for round in 0..2000u32 {
+        for b in format!("zeroraf:{id}:{round}:{pin}").bytes() {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x100000001b3);
+        }
+    }
+    format!("{h:016x}")
+}
+
+/// Is `pin` right for profile `id`? A profile without a PIN accepts anything.
+pub fn check_pin(conn: &Connection, id: i64, pin: &str) -> bool {
+    let stored: String = conn.query_row("SELECT pin FROM profiles WHERE id=?1", [id], |r| r.get(0)).unwrap_or_default();
+    stored.is_empty() || stored == pin_hash(id, pin)
+}
+
+/// The PIN of any grown-up profile (not a kids one) that has a PIN.
+pub fn check_parent_pin(conn: &Connection, pin: &str) -> bool {
+    let Ok(mut st) = conn.prepare("SELECT id FROM profiles WHERE kids=0 AND pin<>''") else { return false };
+    let ids: Vec<i64> = st.query_map([], |r| r.get(0)).map(|rows| rows.flatten().collect()).unwrap_or_default();
+    ids.into_iter().any(|id| check_pin(conn, id, pin))
+}
+
+/// Is a kids profile active while some grown-up profile has a PIN? Then
+/// profile changes need a grown-up's PIN.
+pub fn kids_locked(conn: &Connection) -> bool {
+    let active = active_profile(conn);
+    let kids: bool = conn.query_row("SELECT kids FROM profiles WHERE id=?1", [active], |r| r.get::<_, i64>(0)).map(|k| k != 0).unwrap_or(false);
+    let parent_pin: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM profiles WHERE kids=0 AND pin<>'')", [], |r| r.get(0)).unwrap_or(false);
+    kids && parent_pin
+}
+
+/// May `pin` add (target 0), change or delete profile `target`? Under the
+/// kids lock only a grown-up's PIN; otherwise the profile's own PIN (none
+/// needed if it has none) or a grown-up's.
+pub fn profile_access(conn: &Connection, target: i64, pin: &str) -> bool {
+    if kids_locked(conn) {
+        return check_parent_pin(conn, pin);
+    }
+    target <= 0 || check_pin(conn, target, pin) || check_parent_pin(conn, pin)
 }
 
 pub fn switch_profile(conn: &mut Connection, to: i64) -> DbResult<()> {

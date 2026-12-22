@@ -29,6 +29,45 @@ const GUIDE: u16 = 0x0400;
 
 type GetStateEx = unsafe extern "system" fn(u32, *mut XInputStateEx) -> u32;
 
+#[repr(C)]
+#[derive(Default, Clone, Copy)]
+struct BatteryInfo {
+    kind: u8,  // 0 disconnected, 1 wired, 2 alkaline, 3 NiMH, 0xFF unknown
+    level: u8, // 0 empty, 1 low, 2 medium, 3 full
+}
+type GetBattery = unsafe extern "system" fn(u32, u8, *mut BatteryInfo) -> u32;
+
+/// XInput reports four steps; shown as a percentage.
+fn battery_percent(b: BatteryInfo) -> Option<u8> {
+    match b.kind {
+        2 | 3 => Some([5, 30, 65, 100][b.level.min(3) as usize]),
+        _ => None, // wired or unknown: no battery to show
+    }
+}
+
+#[cfg(windows)]
+fn load_battery() -> Option<GetBattery> {
+    use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+    for dll in ["xinput1_4.dll", "xinput1_3.dll"] {
+        let name: Vec<u16> = dll.encode_utf16().chain(std::iter::once(0)).collect();
+        unsafe {
+            let h = LoadLibraryW(name.as_ptr());
+            if h.is_null() {
+                continue;
+            }
+            if let Some(f) = GetProcAddress(h, c"XInputGetBatteryInformation".as_ptr() as *const u8) {
+                return Some(std::mem::transmute::<_, GetBattery>(f));
+            }
+        }
+    }
+    None
+}
+
+#[cfg(not(windows))]
+fn load_battery() -> Option<GetBattery> {
+    None
+}
+
 #[cfg(windows)]
 fn load() -> Option<GetStateEx> {
     use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
@@ -59,8 +98,12 @@ pub fn spawn(app: AppHandle) {
             log::warn!("XInputGetStateEx unavailable; Guide button only works while focused");
             return;
         };
+        let get_battery = load_battery();
         let mut was_down = [false; 4];
+        let mut last_battery: Option<Option<crate::dualsense::PadBattery>> = None;
+        let mut battery_check = std::time::Instant::now() - Duration::from_secs(60);
         loop {
+            let mut first_pad: Option<u32> = None;
             let mut any_connected = false;
             for (i, prev) in was_down.iter_mut().enumerate() {
                 let mut st = XInputStateEx::default();
@@ -70,12 +113,34 @@ pub fn spawn(app: AppHandle) {
                     continue;
                 }
                 any_connected = true;
+                first_pad.get_or_insert(i as u32);
                 let down = st.buttons & GUIDE != 0;
                 if down && !*prev {
                     crate::show_main_window(&app);
                     let _ = app.emit("guide-pressed", ());
                 }
                 *prev = down;
+            }
+            // Battery of the first Xbox pad, every 20 s (and when pads come and go).
+            if let Some(get_battery) = get_battery {
+                let changed = last_battery.as_ref().is_some_and(|b| b.is_some() != first_pad.is_some());
+                if changed || battery_check.elapsed() > Duration::from_secs(20) {
+                    battery_check = std::time::Instant::now();
+                    let now = first_pad.map(|i| {
+                        let mut b = BatteryInfo::default();
+                        // 0 = BATTERY_DEVTYPE_GAMEPAD
+                        let ok = unsafe { get_battery(i, 0, &mut b) } == 0;
+                        let percent = if ok { battery_percent(b) } else { None };
+                        crate::dualsense::PadBattery { kind: "xbox", percent, charging: false }
+                    });
+                    if last_battery.as_ref() != Some(&now) {
+                        // A PlayStation pad sends its own; only clear when an Xbox pad was shown.
+                        if now.is_some() || last_battery.as_ref().is_some_and(|b| b.is_some()) {
+                            let _ = app.emit("pad-battery", &now);
+                        }
+                        last_battery = Some(now);
+                    }
+                }
             }
             // Poll slowly when no controller is connected.
             std::thread::sleep(Duration::from_millis(if any_connected { 60 } else { 1500 }));

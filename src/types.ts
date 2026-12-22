@@ -44,6 +44,7 @@ export interface Game {
   rating?: number; // 0 = not rated, 1..5
   bgX?: number; // background focus point, %
   bgY?: number;
+  adult?: boolean; // hidden from kids profiles
 }
 
 export interface EmulatorProfile {
@@ -92,6 +93,10 @@ export interface Settings {
   musicStyle: MusicStyle;
   /** Per platform folder on the platform screen, keyed by group. */
   folders: Record<string, FolderStyle>;
+  uiScale: number; // 0 = automatic
+  themes: SavedTheme[];
+  breakMinutes: number; // break reminder, 0 = off
+  tvMargin: number; // % of the screen kept clear at the edges
   fontAr: string;
   fontEn: string;
   shelfTop: number; // % of screen height
@@ -164,7 +169,7 @@ export type Action =
 
 export type PlayStatus = "" | "playing" | "completed" | "backlog" | "dropped";
 
-export interface Profile { id: number; name: string; color: string; avatar?: string | null; avatarV?: number }
+export interface Profile { id: number; name: string; color: string; avatar?: string | null; avatarV?: number; hasPin?: boolean; kids?: boolean; /** only when saving: "" removes */ pin?: string | null }
 export interface Profiles { profiles: Profile[]; active: number }
 
 export interface Stats {
@@ -177,3 +182,4 @@ export interface Stats {
   topGames: { id: number; title: string; platform: string; secs: number }[];
   topPlatforms: { platform: string; secs: number }[];
 }
+export interface SavedTheme { name: string; look: Partial<Settings> }

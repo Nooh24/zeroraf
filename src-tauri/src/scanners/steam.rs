@@ -130,3 +130,38 @@ pub fn scan() -> Result<Vec<ScannedGame>, String> {
     }
     Ok(out)
 }
+
+/// Play time Steam recorded for each app, from every Steam user on this PC
+/// (userdata/<user>/config/localconfig.vdf): app id -> (minutes, last played).
+/// With several users the larger value wins.
+pub fn playtimes() -> std::collections::HashMap<String, (i64, i64)> {
+    let mut out = std::collections::HashMap::new();
+    let Some(root) = steam_root() else { return out };
+    let Ok(users) = std::fs::read_dir(root.join("userdata")) else { return out };
+    for u in users.flatten() {
+        let Ok(text) = std::fs::read_to_string(u.path().join("config").join("localconfig.vdf")) else { continue };
+        merge_playtimes(&mut out, &text);
+    }
+    out
+}
+
+pub fn merge_playtimes(out: &mut std::collections::HashMap<String, (i64, i64)>, text: &str) {
+    let v = vdf::parse(text);
+    let apps = v
+        .get("UserLocalConfigStore")
+        .and_then(|x| x.get("Software"))
+        .and_then(|x| x.get("Valve"))
+        .and_then(|x| x.get("Steam"))
+        .and_then(|x| x.get("apps"));
+    let Some(apps) = apps else { return };
+    for (id, app) in apps.entries() {
+        let mins: i64 = app.str("Playtime").and_then(|s| s.parse().ok()).unwrap_or(0);
+        let last: i64 = app.str("LastPlayed").and_then(|s| s.parse().ok()).unwrap_or(0);
+        if mins <= 0 && last <= 0 {
+            continue;
+        }
+        let e = out.entry(id.clone()).or_insert((0, 0));
+        e.0 = e.0.max(mins);
+        e.1 = e.1.max(last);
+    }
+}

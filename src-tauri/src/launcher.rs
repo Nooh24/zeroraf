@@ -273,6 +273,34 @@ fn run_script(script: &str, dir: &str) -> Result<(), String> {
 // Tracking
 
 /// Watch the game's processes; record play time and restore the window after exit.
+/// "Time for a break" over the game, as a Windows notification.
+fn break_reminder(app: &AppHandle, title: &str, played: Duration) {
+    use tauri_plugin_notification::NotificationExt;
+    let mins = played.as_secs() / 60;
+    let en = db::get_settings(&app.state::<AppState>().db.lock().unwrap()).language == "en";
+    let time = if en {
+        match (mins / 60, mins % 60) {
+            (0, m) => format!("{m} min"),
+            (h, 0) => format!("{h} h"),
+            (h, m) => format!("{h} h {m} min"),
+        }
+    } else {
+        match (mins / 60, mins % 60) {
+            (0, m) => format!("{m} دقيقة"),
+            (h, 0) => format!("{h} ساعة"),
+            (h, m) => format!("{h} ساعة و{m} دقيقة"),
+        }
+    };
+    let (head, body) = if en {
+        ("Time for a break".to_string(), format!("You've been playing {title} for {time}. Rest your eyes and stretch a little."))
+    } else {
+        ("وقت الراحة".to_string(), format!("صار لك {time} تلعب {title}. ريّح عيونك وتحرّك شوي."))
+    };
+    if let Err(e) = app.notification().builder().title(head).body(body).show() {
+        log::warn!("break reminder: {e}");
+    }
+}
+
 fn track(app: &AppHandle, game: &Game, root_pid: Option<u32>) {
     let state = app.state::<AppState>();
     let install_dir = [&game.install_dir, &game.work_dir]
@@ -292,6 +320,12 @@ fn track(app: &AppHandle, game: &Game, root_pid: Option<u32>) {
     let mut first_seen: Option<Instant> = None;
     let mut last_seen = Instant::now();
     let mut misses = 0;
+    // Break reminder: a Windows notification every `break_minutes` of play.
+    let break_every = {
+        let m = db::get_settings(&state.db.lock().unwrap()).break_minutes;
+        (m > 0).then(|| Duration::from_secs(m as u64 * 60))
+    };
+    let mut reminders = 0u32;
 
     loop {
         std::thread::sleep(poll);
@@ -329,6 +363,13 @@ fn track(app: &AppHandle, game: &Game, root_pid: Option<u32>) {
             }
             last_seen = Instant::now();
             misses = 0;
+            if let (Some(every), Some(f)) = (break_every, first_seen) {
+                let played = f.elapsed();
+                if played >= every * (reminders + 1) {
+                    reminders += 1;
+                    break_reminder(app, &game.title, played);
+                }
+            }
         } else if first_seen.is_some() {
             misses += 1;
             // Two consecutive misses (~3 s): some games restart themselves once.
@@ -343,6 +384,23 @@ fn track(app: &AppHandle, game: &Game, root_pid: Option<u32>) {
         }
         if state.stop_tracking.lock().unwrap().remove(&game.id) {
             break;
+        }
+        // "Close the game" from the Guide menu: end its processes; the loop
+        // then sees it gone and records the session as usual.
+        if state.close_requests.lock().unwrap().remove(&game.id) {
+            let me = std::process::id();
+            for (pid, p) in sys.processes() {
+                if pid.as_u32() == me {
+                    continue;
+                }
+                let in_tree = use_tree && tree.contains(pid);
+                let in_folder = install_dir.as_ref().is_some_and(|dir| {
+                    p.exe().is_some_and(|e| e.to_string_lossy().to_ascii_lowercase().starts_with(dir.as_str()))
+                });
+                if in_tree || in_folder {
+                    p.kill();
+                }
+            }
         }
     }
 

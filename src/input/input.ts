@@ -242,6 +242,7 @@ function keyToAction(e: KeyboardEvent): Action | null {
     case "/": case "f": return "select";
     case "r": return "r3"; // rotate / view the box
     case "c": return "l3"; // customise
+    case "h": return "guide"; // quick menu (power, running game)
   }
   return null;
 }

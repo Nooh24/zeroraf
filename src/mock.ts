@@ -86,10 +86,16 @@ let settings: Settings = {
   fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
   intro: true, homeScreen: true, updateUrl: "",
-  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc", language: (location.search.includes("lang=en") ? "en" : "ar") as "ar" | "en", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {},
+  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc", language: (location.search.includes("lang=en") ? "en" : "ar") as "ar" | "en", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0,
 };
 let emulators: EmulatorProfile[] = [];
 let profiles: Profile[] = [{ id: 1, name: "اللاعب 1", color: "#5ab0ff" }];
+const pins = new Map<number, string>(); // mock only: PINs in memory
+const pinOk = (id: number, pin: unknown) => !pins.get(id) || pins.get(id) === pin;
+const parentOk = (pin: unknown) => profiles.some((p) => !p.kids && pins.get(p.id) && pins.get(p.id) === pin);
+const kidsLocked = () => !!profiles.find((p) => p.id === activeProfile)?.kids && profiles.some((p) => !p.kids && pins.get(p.id));
+const accessOk = (id: number, pin: unknown) => (kidsLocked() ? parentOk(pin) : id <= 0 || pinOk(id, pin) || parentOk(pin));
+const withPin = (p: Profile): Profile => { const { pin: _pin, ...rest } = p; return { ...rest, hasPin: !!pins.get(p.id) }; };
 let activeProfile = 1;
 const stash = new Map<number, Pick<Game, "id" | "playtime" | "lastPlayed" | "favorite" | "status" | "rating">[]>();
 
@@ -163,20 +169,34 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
     case "set_back_from_url": { const g = byId(args.id); g.coverBack = args.url as string; g.updatedAt++; return { ...g }; }
     case "set_back_from_bytes": { const g = byId(args.id); g.coverBack = `data:image/png;base64,${args.data}`; g.updatedAt++; return { ...g }; }
     case "open_url": window.open(args.url as string, "_blank"); return null;
-    case "list_profiles": return { profiles: profiles.map((p) => ({ ...p })), active: activeProfile };
+    case "list_profiles": return { profiles: profiles.map(withPin), active: activeProfile };
     case "save_profile": {
       const p = args.profile as Profile;
-      if (p.id > 0) profiles = profiles.map((x) => (x.id === p.id ? { ...p } : x));
-      else profiles.push({ ...p, id: Math.max(...profiles.map((x) => x.id)) + 1 });
-      return profiles.find((x) => x.name === p.name);
+      if (!accessOk(p.id, args.currentPin)) throw "رمز PIN غير صحيح";
+      if (p.pin && !/^[0-9]{4,8}$/.test(p.pin)) throw "رمز PIN من 4 إلى 8 أرقام";
+      let id = p.id;
+      if (p.id > 0) profiles = profiles.map((x) => (x.id === p.id ? withPin(p) : x));
+      else { id = Math.max(...profiles.map((x) => x.id)) + 1; profiles.push(withPin({ ...p, id })); }
+      if (p.pin != null) pins.set(id, p.pin);
+      return withPin(profiles.find((x) => x.id === id)!);
     }
+    case "check_profile_pin": return accessOk(args.id as number, args.pin);
+    case "check_parent_pin": return parentOk(args.pin);
     case "set_home_background": return (args.path as string | null) ?? null;
     case "avatar_source": return null;
+    case "minimize_window": case "close_game": case "power": return null;
+    case "import_steam_playtime": return 3;
+    case "backup_create": return 12_400_000;
+    case "backup_restore": return null;
+    case "apply_ui_scale": { const z = (args.scale as number) || 1; document.body.style.zoom = String(z); return z; }
     case "save_picture": return (args.path as string | null) ?? null;
     case "set_profile_avatar": profiles = profiles.map((x) => x.id === args.id ? { ...x, avatar: (args.path as string | null) ?? null, avatarV: Date.now() } : x); return null;
-    case "delete_profile": profiles = profiles.filter((x) => x.id !== args.id); return null;
+    case "delete_profile":
+      if (!accessOk(args.id as number, args.pin)) throw "رمز PIN غير صحيح";
+      profiles = profiles.filter((x) => x.id !== args.id); return null;
     case "switch_profile": {
       const to = args.id as number;
+      if (!pinOk(to, args.pin)) throw "رمز PIN غير صحيح";
       stash.set(activeProfile, games.map((g) => ({ id: g.id, playtime: g.playtime, lastPlayed: g.lastPlayed, favorite: g.favorite, status: g.status, rating: g.rating })));
       const saved = stash.get(to);
       games = games.map((g) => {

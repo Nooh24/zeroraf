@@ -1,0 +1,90 @@
+# ZERORAF
+
+[العربية](README.md) · **English**
+
+![The platform screen](docs/screenshots/home.jpg)
+
+A console-style game launcher for Windows, made to be used with a controller first. It shows every installed game (Steam, Epic, GOG, Xbox, EA, Ubisoft, Battle.net, Amazon, Riot, itch.io, emulators and standalone games) as 3D game boxes on a shelf, launches them and tracks play time. The interface is in Arabic and English.
+
+**Built with:** Tauri 2 (Rust), React, TypeScript and Vite. The shelf uses CSS 3D transforms, data lives in SQLite (rusqlite), and controllers come through the Web Gamepad API, an XInput thread for the Guide button, and direct reading of DualSense / DualShock 4 pads.
+
+## Download
+
+Get the latest `ZERORAF_x.y.z_x64-setup.exe` from [Releases](https://github.com/Nooh24/zeroraf/releases/latest). After that, updates arrive inside the app.
+
+## Screenshots
+
+| The shelf | Themes |
+|---|---|
+| ![The shelf](docs/screenshots/shelf.jpg) | ![Themes](docs/screenshots/themes.jpg) |
+| **Quick menu (Guide button)** | **Help** |
+| ![Quick menu](docs/screenshots/quick-menu.jpg) | ![Help](docs/screenshots/help.jpg) |
+
+## New in 0.8.0
+
+- **Quick menu on the Guide or PS button:** back to the game, close it, browse ZERORAF while it runs, or sleep, restart or shut down the PC (with a confirmation).
+- **Controller battery** next to the clock: Xbox pads through Windows, PS4 and PS5 pads from the pad itself.
+- **Big screens and TVs:** automatic interface size (enlarged on 4K screens), a TV safe margin, the mouse cursor hidden while you play with a controller, and the button hints raised off the screen edge.
+- **Themes:** five ready-made themes; save your current look under a name and switch in one press.
+- **Profile PINs** and a **kids profile** that hides games marked "Adults only"; settings need a grown-up's PIN.
+- **Backup and restore:** one file with everything, which also works on a new PC.
+- **Play time from Steam.**
+- **Break reminder:** a Windows notification after a time you choose (with Do Not Disturb on during games, it goes to the notification centre).
+- **Help pages** in Settings, in Arabic and English.
+
+## Features
+
+- **3D shelf** with real box shapes for each platform; turn a box around with the right stick to see its back and spine.
+- **Platform screen** (PC, Xbox, PS1 to PS5, Switch and more) with a start-up animation for each platform and a **Continue** card for your last game.
+- **Automatic covers and backgrounds** from Steam, LaunchBox, libretro and SteamGridDB (front, back and background), with loose name matching; all can be changed by hand.
+- **Three shelf styles:** 3D arc, big boxes or classic cover flow.
+- **Arabic and English**, with three licensed fonts each (Cairo, Tajawal, IBM Plex Sans Arabic; Inter, Poppins, Rajdhani) built in. See [THIRD_PARTY_FONTS.md](THIRD_PARTY_FONTS.md).
+- **Customising (C or L3):** shelf height and box size, the platform screen's size and background, and each platform folder's name, colour, picture, background, or hiding it.
+- **Background position** per game and for the platform screen.
+- **Eight background music styles** and **six sound sets**, all generated in the app.
+- **Play status and ratings**, with filters and sorting.
+- **Profiles** with their own play time, favourites and ratings, and a picture you can crop.
+- **Stats:** hours this week and month, the last 14 days, top games and platforms.
+- **"What to play?"**: the shelf spins and picks a game for you.
+- **Discord** "Playing" status.
+- **Controller rumble** and **PS4 / PS5 pads over cable or Bluetooth** with no extra software.
+- **In-app updates**, signed.
+
+## Controls
+
+| Action | Xbox | PlayStation | Keyboard |
+|---|---|---|---|
+| Play / open | A | ✕ | Enter |
+| Back | B | ○ | Esc |
+| Game settings (settings on the platform screen) | X | □ | E |
+| Details (profiles on the platform screen) | Y | △ | I |
+| Search (stats on the platform screen) | View | Create | F |
+| Menu | Menu | Options | M |
+| Jump by letter | LB / RB | L1 / R1 | Q / W |
+| Turn the box / "What to play?" | R3 | R3 | R |
+| Customise | L3 | L3 | C |
+| Quick menu | Guide | PS | H |
+
+## Building
+
+Needs Node.js 20+, Rust (stable, MSVC) and Visual Studio 2022 Build Tools with "Desktop development with C++".
+
+```powershell
+npm install
+npm run tauri dev      # development
+npm run tauri build    # release build and NSIS installer (signed updates: see UPDATES.md)
+npm run dev            # interface only, in a browser at http://localhost:1420, with sample data
+cd src-tauri; cargo test --lib
+```
+
+Your data is kept in `%APPDATA%\GameShelf`.
+
+## Copyright and licence
+
+© 2026 [Nooh24](https://github.com/Nooh24) and KIRA7LL. All rights reserved.
+
+Developers: Nooh24 · KIRA7LL
+
+ZERORAF is proprietary, not open source. The code is published to be read. Personal use is free; copying, modifying, republishing, selling it or using its name needs written permission. See [LICENSE](LICENSE).
+
+Game and platform names and their covers belong to their owners. ZERORAF is not affiliated with Sony, Microsoft, Nintendo or any other company.

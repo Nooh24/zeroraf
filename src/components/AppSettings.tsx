@@ -14,8 +14,10 @@ import { SOUND_PACKS, previewPack } from "../lib/sound";
 import type { ShelfLayout, SoundPack } from "../types";
 import { FONTS_AR, FONTS_EN } from "../lib/fonts";
 import { MUSIC_STYLES, configureMusic, playMusic } from "../lib/music";
+import { HelpPages } from "./Help";
+import { BUILT_IN, applyLook, isActive, lookOf } from "../lib/themes";
 
-const TABS = ["عام", "الشكل والصوت", "المنصات", "المجلدات", "المحاكيات", "الأغلفة", "التحديثات"] as const;
+const TABS = ["عام", "الشكل والصوت", "المنصات", "المجلدات", "المحاكيات", "الأغلفة", "البيانات", "التحديثات", "التعليمات"] as const;
 type Tab = (typeof TABS)[number];
 
 const SCANNERS: [string, string][] = [
@@ -38,7 +40,11 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
   const [tab, setTab] = useState<Tab>("عام");
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((x) => ({ ...x, [k]: v }));
   // A music style tried here but not saved goes back to the saved one.
-  useEffect(() => () => configureMusic(settings.music, settings.musicVolume, settings.musicStyle ?? "platform"), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => {
+    configureMusic(settings.music, settings.musicVolume, settings.musicStyle ?? "platform");
+    api.applyUiScale(settings.uiScale ?? 0).catch(() => {});
+    document.documentElement.style.setProperty("--safe", `${settings.tvMargin ?? 0}vmin`);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
     try {
@@ -97,6 +103,12 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
           </Field>
           <Toggle label="إظهار مؤشرات الأداء (المعالج، كرت الشاشة، الرام)" checked={s.showPerf} onChange={(v) => set("showPerf", v)} />
           <Toggle label="التشغيل مع بدء ويندوز" checked={s.autostart} onChange={(v) => set("autostart", v)} />
+          <Field label="تذكير الراحة" hint="إشعار من Windows بعد هذه المدة من اللعب، ويتكرر بنفس المدة. إذا كان «عدم الإزعاج» مفعّلاً في Windows أثناء الألعاب، يُحفظ الإشعار في مركز الإشعارات بدل ظهوره.">
+            <select data-nav value={s.breakMinutes ?? 0} onChange={(e) => set("breakMinutes", Number(e.target.value))}>
+              <option value={0}>بدون تذكير</option>
+              {[30, 45, 60, 90, 120, 180].map((m) => <option key={m} value={m}>{m < 60 ? `كل ${m} دقيقة` : m % 60 ? `كل ${m / 60} ساعة` : m === 60 ? "كل ساعة" : m === 120 ? "كل ساعتين" : `كل ${m / 60} ساعات`}</option>)}
+            </select>
+          </Field>
           <Toggle label="التشغيل بملء الشاشة" checked={s.fullscreen} onChange={(v) => set("fullscreen", v)} />
           <Toggle label="فحص الألعاب عند تشغيل البرنامج" checked={s.scanOnStart} onChange={(v) => set("scanOnStart", v)} />
           <Toggle label="شاشة المنصات عند التشغيل (PC، Xbox، PS1…PS5…)" checked={s.homeScreen} onChange={(v) => set("homeScreen", v)} />
@@ -116,11 +128,25 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
 
       {tab === "الشكل والصوت" && (
         <section>
+          <Themes s={s} onApply={async (next) => {
+            try { const saved = await api.saveSettings(next); setS(saved); onSaved(saved); configureMusic(saved.music, saved.musicVolume, saved.musicStyle); }
+            catch (e) { toast(`تعذّر الحفظ: ${e}`, true); }
+          }} toast={toast} />
           <Field label="شكل العلب">
             <select data-nav data-autofocus value={s.caseStyle} onChange={(e) => set("caseStyle", e.target.value as Settings["caseStyle"])}>
               <option value="physical">علب حقيقية (مقاس علبة كل منصة: DVD، Blu-ray، CD…)</option>
               <option value="digital">أغلفة رقمية (2:3 مثل Steam)</option>
             </select>
+          </Field>
+          <Field label="حجم الواجهة" hint="«تلقائي» يكبّر الواجهة في الشاشات الكبيرة (مثل تلفزيون 4K) لتبدو كما في شاشة 1080p.">
+            <select data-nav value={s.uiScale ?? 0} onChange={(e) => { const v = Number(e.target.value); set("uiScale", v); api.applyUiScale(v).catch(() => {}); }}>
+              <option value={0}>تلقائي</option>
+              {[1, 1.25, 1.5, 1.75, 2, 2.5].map((z) => <option key={z} value={z}>{Math.round(z * 100)}%</option>)}
+            </select>
+          </Field>
+          <Field label={`هامش التلفزيون (${s.tvMargin ?? 0})`} hint="إذا كانت أطراف الواجهة مقصوصة في التلفزيون، كبّر الهامش حتى تظهر كاملة.">
+            <input data-nav type="range" min={0} max={6} step={0.5} value={s.tvMargin ?? 0}
+              onChange={(e) => { const v = Number(e.target.value); set("tvMargin", v); document.documentElement.style.setProperty("--safe", `${v}vmin`); }} />
           </Field>
           <Field label="شكل الرف">
             <select data-nav value={s.shelfLayout} onChange={(e) => set("shelfLayout", e.target.value as ShelfLayout)}>
@@ -161,6 +187,8 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
         </section>
       )}
 
+      {tab === "البيانات" && <DataTab toast={toast} />}
+      {tab === "التعليمات" && <HelpPages />}
       {tab === "التحديثات" && <UpdateTab url={s.updateUrl} onUrl={(v) => set("updateUrl", v)} toast={toast} />}
 
       {tab === "المنصات" && (
@@ -351,15 +379,122 @@ function UpdateTab({ url, onUrl, toast }: { url: string; onUrl: (v: string) => v
       </Field>
       <div className="about">
         <h3 dir="ltr">ZERORAF</h3>
-        <p dir="ltr" className="muted">© 2026 Nooh24. All rights reserved. · جميع الحقوق محفوظة</p>
+        <p dir="ltr" className="muted">© 2026 Nooh24 & KIRA7LL. All rights reserved. · جميع الحقوق محفوظة</p>
+        <p dir="ltr" className="muted" data-no-tr>Developed by Nooh24 · KIRA7LL</p>
         <div dir="ltr" className="muted font-credits" data-no-tr>
           <p>Fonts, licensed under the SIL Open Font License 1.1 (openfontlicense.org):</p>
           <p>Cairo © 2009 The Cairo Project Authors · Tajawal © Google Inc. · IBM Plex Sans Arabic © 2019 IBM Corp.</p>
           <p>Inter © 2016 The Inter Project Authors · Poppins © 2020 The Poppins Project Authors · Rajdhani © 2014 Indian Type Foundry</p>
         </div>
-        <p className="muted">برنامج مملوك لصاحبه. يُمنع نسخه أو تعديله أو إعادة توزيعه أو بيعه بدون إذن كتابي. اسم ZERORAF وشعاره علامتان لصاحب البرنامج. أسماء المنصات والألعاب والأغلفة ملك لأصحابها.</p>
+        <p className="muted">برنامج مملوك لمطوّريه. يُمنع نسخه أو تعديله أو إعادة توزيعه أو بيعه بدون إذن كتابي. اسم ZERORAF وشعاره علامتان لمطوّري البرنامج. أسماء المنصات والألعاب والأغلفة ملك لأصحابها.</p>
         <p dir="ltr" className="muted">github.com/Nooh24/zeroraf</p>
       </div>
     </section>
+  );
+}
+
+/** Backup / restore, and Steam's play time. */
+function DataTab({ toast }: { toast: (msg: string, error?: boolean) => void }) {
+  const [busy, setBusy] = useState("");
+  const [confirmRestore, setConfirmRestore] = useState<string | null>(null);
+
+  const backup = async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    let dest: string | null = null;
+    try {
+      const { save } = await import("@tauri-apps/plugin-dialog");
+      dest = await save({ defaultPath: `ZERORAF-backup-${day}.zip`, filters: [{ name: "ZIP", extensions: ["zip"] }] });
+    } catch { dest = null; }
+    if (!dest) return;
+    setBusy("backup");
+    try {
+      const bytes = await api.backupCreate(dest);
+      toast(`تم حفظ النسخة الاحتياطية (${(bytes / 1024 ** 2).toFixed(1)} MB)`);
+    } catch (e) { toast(`تعذّر حفظ النسخة: ${e}`, true); }
+    setBusy("");
+  };
+  const chooseRestore = async () => {
+    const r = await pickFile([{ name: "ZIP", extensions: ["zip"] }]);
+    if (typeof r === "string") setConfirmRestore(r);
+  };
+  const restore = async () => {
+    if (!confirmRestore) return;
+    setBusy("restore");
+    try { await api.backupRestore(confirmRestore); } // ZERORAF restarts
+    catch (e) { toast(String(e), true); setBusy(""); setConfirmRestore(null); }
+  };
+  const steam = async () => {
+    setBusy("steam");
+    try {
+      const n = await api.importSteamPlaytime();
+      toast(n ? `تم تحديث وقت لعب ${gamesCount(n)} من Steam` : "وقت اللعب محدّث، لا يوجد جديد من Steam");
+    } catch (e) { toast(String(e), true); }
+    setBusy("");
+  };
+
+  return (
+    <section>
+      <h3>النسخ الاحتياطي</h3>
+      <p className="muted">ملف واحد فيه المكتبة والإعدادات والملفات الشخصية ووقت اللعب والأغلفة والخلفيات والصور. احفظه خارج الجهاز، واستعده بعد الفرمتة أو في جهاز جديد.</p>
+      <div className="btn-row">
+        <button data-nav data-nav-row="bk" className="btn" disabled={!!busy} onClick={backup}>{busy === "backup" ? "جارٍ الحفظ…" : "💾 حفظ نسخة احتياطية"}</button>
+        <button data-nav data-nav-row="bk" className="btn" disabled={!!busy} onClick={chooseRestore}>♻ استعادة نسخة</button>
+      </div>
+      {confirmRestore && (
+        <div className="confirm-box">
+          <p>ستُستبدل كل بيانات ZERORAF الحالية بما في النسخة، ثم يُعاد تشغيل البرنامج. متأكد؟</p>
+          <div className="btn-row">
+            <button data-nav data-nav-row="rc" className="btn danger" disabled={busy === "restore"} onClick={restore}>نعم، استعد النسخة</button>
+            <button data-nav data-nav-row="rc" className="btn" onClick={() => setConfirmRestore(null)}>إلغاء</button>
+          </div>
+        </div>
+      )}
+      <h3>وقت اللعب من Steam</h3>
+      <p className="muted">يأخذ الساعات التي سجّلها Steam لألعابك ويضيفها للملف الشخصي الحالي. إذا كان الوقت في ZERORAF أكبر يبقى كما هو.</p>
+      <button data-nav className="btn" disabled={!!busy} onClick={steam}>{busy === "steam" ? "جارٍ القراءة…" : "⏱ سحب وقت اللعب من Steam"}</button>
+    </section>
+  );
+}
+
+/** Saved looks: apply in one press, save the current look, delete. */
+function Themes({ s, onApply, toast }: { s: Settings; onApply: (next: Settings) => void; toast: (msg: string, error?: boolean) => void }) {
+  const [name, setName] = useState("");
+  const mine = s.themes ?? [];
+  const saveCurrent = () => {
+    const n = name.trim();
+    if (!n) { toast("اكتب اسماً للثيم", true); return; }
+    const themes = [...mine.filter((t) => t.name !== n), { name: n, look: lookOf(s) }];
+    onApply({ ...s, themes });
+    setName("");
+    toast(`تم حفظ الثيم «${n}»`);
+  };
+  return (
+    <div className="themes">
+      <h3>الثيمات</h3>
+      <div className="chip-row">
+        {BUILT_IN.map((t) => (
+          <button key={t.name} data-nav data-nav-row="th1" className={`chip theme-chip ${isActive(s, t) ? "on" : ""}`}
+            style={{ ["--c" as string]: t.look.accentColor }} onClick={() => onApply(applyLook(s, t.look))}>{t.name}</button>
+        ))}
+      </div>
+      {mine.length > 0 && (
+        <div className="chip-row">
+          {mine.map((t) => (
+            <span key={t.name} className="theme-mine">
+              <button data-nav data-nav-row="th2" className={`chip theme-chip ${isActive(s, t) ? "on" : ""}`}
+                style={{ ["--c" as string]: t.look.accentColor }} onClick={() => onApply(applyLook(s, t.look))}>{t.name}</button>
+              <button data-nav data-nav-row="th2" className="chip theme-del" aria-label={`حذف ${t.name}`}
+                onClick={() => onApply({ ...s, themes: mine.filter((x) => x.name !== t.name) })}>✕</button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="btn-row">
+        <input data-nav data-nav-row="th3" className="theme-name" placeholder="اسم الثيم الجديد" value={name} maxLength={30}
+          onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") saveCurrent(); }} />
+        <button data-nav data-nav-row="th3" className="btn" onClick={saveCurrent}>💾 حفظ الشكل الحالي كثيم</button>
+      </div>
+      <p className="muted">الثيم يحفظ اللون والخط والأصوات والموسيقى وشكل الرف وشاشة المنصات وتخصيص المجلدات.</p>
+    </div>
   );
 }

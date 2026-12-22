@@ -10,6 +10,7 @@ mod discord;
 mod launchbox;
 mod dualsense;
 mod guide;
+mod backup;
 mod icons;
 mod launcher;
 mod models;
@@ -31,6 +32,8 @@ pub struct AppState {
     pub running: Mutex<HashSet<i64>>,
     /// Ids whose tracker should stop early.
     pub stop_tracking: Mutex<HashSet<i64>>,
+    /// Ids whose game the user asked to close (from the Guide menu).
+    pub close_requests: Mutex<HashSet<i64>>,
     /// Serialises library scans.
     pub scan_lock: Mutex<()>,
     /// One online-art run at a time.
@@ -87,17 +90,22 @@ pub fn run() {
     if let Err(e) = paths::ensure_dirs() {
         eprintln!("ZERORAF: cannot create data folder: {e}");
     }
+    // A backup chosen in "restore" is swapped in before the database opens.
+    backup::apply_pending(&paths::data_dir());
     let conn = db::open().expect("failed to open the ZERORAF database");
+    backup::fix_paths(&conn, &paths::data_dir());
     let settings = db::get_settings(&conn);
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(AppState {
             db: Mutex::new(conn),
             running: Mutex::new(HashSet::new()),
             stop_tracking: Mutex::new(HashSet::new()),
+            close_requests: Mutex::new(HashSet::new()),
             scan_lock: Mutex::new(()),
             art_lock: Mutex::new(()),
             perf: Mutex::new(None),
@@ -159,6 +167,15 @@ pub fn run() {
             commands::open_data_dir,
             commands::set_fullscreen,
             commands::show_window,
+            commands::minimize_window,
+            commands::apply_ui_scale,
+            commands::check_parent_pin,
+            commands::check_profile_pin,
+            commands::import_steam_playtime,
+            commands::backup_create,
+            commands::backup_restore,
+            commands::close_game,
+            commands::power,
             commands::check_update,
             commands::install_update,
             commands::app_version,

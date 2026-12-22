@@ -81,6 +81,42 @@ fn parse(model: Model, report: &[u8]) -> Option<(Vec<&'static str>, bool)> {
 static RUMBLE: Mutex<Option<(u8, u8, Duration)>> = Mutex::new(None);
 
 /// Vibrate a PlayStation pad read over HID (strong/weak 0..255).
+/// Battery from a full input report: (percent, charging). The short
+/// Bluetooth reports carry no battery.
+fn battery(model: Model, report: &[u8]) -> Option<(u8, bool)> {
+    let at = match (model, report.first()?) {
+        (Model::DualSense, 0x01) if report.len() >= 64 => 53,
+        (Model::DualSense, 0x31) => 54,
+        (Model::DualShock4, 0x01) if report.len() >= 64 => 30,
+        (Model::DualShock4, 0x11) => 32,
+        _ => return None,
+    };
+    let b = *report.get(at)?;
+    match model {
+        // Low nibble: 0..10 (tenths); high nibble: 0 = on battery, 1 = charging, 2 = full.
+        Model::DualSense => {
+            let status = b >> 4;
+            let pct = if status == 2 { 100 } else { ((b & 0x0f).min(10) * 10).max(5) };
+            Some((pct, status == 1))
+        }
+        // Low nibble: 0..10 on battery, 0..11 on the cable; bit 4 = cable.
+        Model::DualShock4 => {
+            let cable = b & 0x10 != 0;
+            let lvl = b & 0x0f;
+            let pct = if cable { (lvl.min(11) as u16 * 100 / 11) as u8 } else { lvl.min(10) * 10 };
+            Some((pct.max(5), cable && lvl < 11))
+        }
+    }
+}
+
+/// Sent to the UI as "pad-battery".
+#[derive(Clone, serde::Serialize, PartialEq)]
+pub struct PadBattery {
+    pub kind: &'static str, // "playstation" | "xbox"
+    pub percent: Option<u8>, // None = on a cable without a battery reading
+    pub charging: bool,
+}
+
 pub fn rumble(strong: u8, weak: u8, ms: u64) {
     *RUMBLE.lock().unwrap() = Some((strong, weak, Duration::from_millis(ms.min(2000))));
 }
@@ -180,6 +216,7 @@ pub fn spawn(app: AppHandle) {
             let mut last_report = Instant::now();
             let mut bluetooth = false;
             let mut rumble_off: Option<Instant> = None;
+            let mut last_battery: Option<(u8, bool)> = None;
             *RUMBLE.lock().unwrap() = None;
             loop {
                 if let Some((s, w, len)) = RUMBLE.lock().unwrap().take() {
@@ -200,6 +237,12 @@ pub fn spawn(app: AppHandle) {
                     Ok(n) => {
                         last_report = Instant::now();
                         bluetooth = n < 64 || buf[0] == 0x31 || buf[0] == 0x11;
+                        if let Some(b) = battery(model, &buf[..n]) {
+                            if last_battery != Some(b) {
+                                last_battery = Some(b);
+                                let _ = app.emit("pad-battery", PadBattery { kind: "playstation", percent: Some(b.0), charging: b.1 });
+                            }
+                        }
                         let Some((pressed, ps)) = parse(model, &buf[..n]) else { continue };
                         if ps && !ps_was {
                             crate::show_main_window(&app);
@@ -215,6 +258,7 @@ pub fn spawn(app: AppHandle) {
                 }
             }
             let _ = app.emit("ps-pad", Vec::<&str>::new());
+            let _ = app.emit("pad-battery", Option::<PadBattery>::None);
             log::info!("PlayStation controller disconnected");
             std::thread::sleep(Duration::from_millis(500));
         }
@@ -261,5 +305,25 @@ mod tests {
         r[6] = 0x20; // options
         let (p, _) = parse(Model::DualShock4, &r).unwrap();
         assert_eq!(p, vec!["start", "y"]);
+    }
+
+    #[test]
+    fn battery_levels() {
+        let mut r = [0u8; 64];
+        r[0] = 0x01;
+        r[53] = 0x07; // DualSense on battery, 70 %
+        assert_eq!(battery(Model::DualSense, &r), Some((70, false)));
+        r[53] = 0x13; // charging, 30 %
+        assert_eq!(battery(Model::DualSense, &r), Some((30, true)));
+        r[53] = 0x20; // full
+        assert_eq!(battery(Model::DualSense, &r), Some((100, false)));
+        let mut d = [0u8; 64];
+        d[0] = 0x01;
+        d[30] = 0x05; // DualShock 4 on battery, 50 %
+        assert_eq!(battery(Model::DualShock4, &d), Some((50, false)));
+        d[30] = 0x1b; // cable, full
+        assert_eq!(battery(Model::DualShock4, &d), Some((100, false)));
+        // Short Bluetooth report: no battery.
+        assert_eq!(battery(Model::DualSense, &r[..10]), None);
     }
 }

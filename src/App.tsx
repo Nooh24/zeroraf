@@ -2,7 +2,7 @@
 // or to whichever overlay is open, and reacts to backend events.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ArtKind, EmulatorProfile, Game, Profile, Settings, SortMode } from "./types";
+import type { ArtKind, EmulatorProfile, Game, Profile, Profiles, Settings, SortMode } from "./types";
 import { StatsScreen } from "./components/StatsScreen";
 import { ProfilePicker } from "./components/ProfilePicker";
 import { configureMusic, playMusic, stopMusic } from "./lib/music";
@@ -10,6 +10,8 @@ import { configureRumble, rumble } from "./lib/rumble";
 import { setLanguage } from "./lib/i18n";
 import { applyFont } from "./lib/fonts";
 import { CustomizePanel } from "./components/CustomizePanel";
+import { PinPad } from "./components/PinPad";
+import { GuideMenu } from "./components/GuideMenu";
 import { api, fileUrl, onEvent, ready } from "./api";
 import { IGNORED, setNativePad, useActions } from "./input/input";
 import { Home } from "./components/Home";
@@ -32,7 +34,8 @@ import { glowColor } from "./lib/color";
 import { listenDrop, pickFile } from "./lib/files";
 import { gamesCount, jumpIndex, jumpLabel, visibleGames } from "./lib/library";
 
-type Overlay = null | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize";
+const LOCKED_OVERLAYS = new Set<string>(["game", "cover", "app", "add", "indie", "customize"]);
+type Overlay = null | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "guide";
 type View = "loading" | "intro" | "home" | "boot" | "shelf";
 interface Toast { id: number; msg: string; error?: boolean }
 
@@ -43,7 +46,7 @@ const DEFAULT_SETTINGS: Settings = {
   intro: true, homeScreen: true, updateUrl: "",
   music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc",
   language: "ar", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop",
-  homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {},
+  homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0,
 };
 
 // UI state that survives restarts (view choices only; library data lives in SQLite).
@@ -64,10 +67,27 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(initial.selected);
-  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [overlay, setOverlayRaw] = useState<Overlay>(null);
+  // Kids profile: these screens need a grown-up's PIN (once per 10 minutes).
+  const [kidsLock, setKidsLock] = useState(false);
+  const [kidsMode, setKidsMode] = useState(false);
+  const [pinFor, setPinFor] = useState<(() => void) | null>(null);
+  const unlockedUntil = useRef(0);
+  const guard = useCallback((fn: () => void) => {
+    if (!kidsLock || Date.now() < unlockedUntil.current) fn();
+    else setPinFor(() => fn);
+  }, [kidsLock]);
+  const setOverlay = useCallback((o: Overlay) => {
+    if (o && LOCKED_OVERLAYS.has(o)) guard(() => setOverlayRaw(o));
+    else setOverlayRaw(o);
+  }, [guard]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [scanning, setScanning] = useState(false);
   const [running, setRunning] = useState<number | null>(null);
+  // "Browse ZERORAF while the game runs": hide the running screen but keep
+  // the game, so the quick menu can still go back to it or close it.
+  const [browsing, setBrowsing] = useState(false);
+  useEffect(() => { if (running === null) setBrowsing(false); }, [running]);
   const [loaded, setLoaded] = useState(false);
   const [jumpHint, setJumpHint] = useState("");
   const [view, setView] = useState<View>("loading");
@@ -77,6 +97,12 @@ export default function App() {
   const [update, setUpdate] = useState<{ version: string; notes: string } | null>(null);
   const [updating, setUpdating] = useState<number | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const applyProfiles = useCallback((p: Profiles) => {
+    const me = p.profiles.find((x) => x.id === p.active) ?? null;
+    setProfile(me);
+    setKidsMode(!!me?.kids);
+    setKidsLock(!!me?.kids && p.profiles.some((x) => !x.kids && x.hasPin));
+  }, []);
   const [askWho, setAskWho] = useState(false);
   const [spinning, setSpinning] = useState(false);
 
@@ -154,7 +180,7 @@ export default function App() {
       configureMusic(s.music, s.musicVolume, s.musicStyle ?? "platform");
       configureRumble(s.rumble);
       api.listProfiles().then((p) => {
-        setProfile(p.profiles.find((x) => x.id === p.active) ?? null);
+        applyProfiles(p);
         if (s.askProfile && p.profiles.length > 1) setAskWho(true);
       }).catch(() => {});
       setView(s.intro ? "intro" : s.homeScreen ? "home" : "shelf");
@@ -177,12 +203,19 @@ export default function App() {
       }),
       onEvent<{ id: number; message: string }>("launch-error", ({ message }) => { setRunning(null); toast(message, true); }),
       onEvent("library-changed", () => reload()),
-      onEvent("guide-pressed", () => { setOverlay(null); setRunning(null); }),
+      // Guide / Home: the quick menu (back to the game, close it, power).
+      onEvent("guide-pressed", () => setOverlay("guide")),
       onEvent<string[]>("ps-pad", (p) => setNativePad(p)),
       onEvent<number>("update-progress", (p) => setUpdating(p)),
     ];
     return () => { subs.forEach((p) => p.then((u) => u())); };
   }, [reload, toast]);
+
+  useEffect(() => {
+    const open = () => setOverlay("guide");
+    window.addEventListener("zeroraf-guide", open);
+    return () => window.removeEventListener("zeroraf-guide", open);
+  }, []);
 
   // Accent colour as a CSS variable.
   useEffect(() => {
@@ -195,6 +228,11 @@ export default function App() {
   useEffect(() => configureMusic(settings.music, settings.musicVolume, settings.musicStyle ?? "platform"), [settings.music, settings.musicVolume, settings.musicStyle]);
   useEffect(() => setLanguage(settings.language === "en" ? "en" : "ar"), [settings.language]);
   useEffect(() => applyFont(settings.language === "en" ? "en" : "ar", settings.fontAr, settings.fontEn), [settings.language, settings.fontAr, settings.fontEn]);
+  // Big screens and TVs: interface size and a safe margin at the edges.
+  useEffect(() => { api.applyUiScale(settings.uiScale ?? 0).catch(() => {}); }, [settings.uiScale]);
+  useEffect(() => {
+    document.documentElement.style.setProperty("--safe", `${settings.tvMargin ?? 0}vmin`);
+  }, [settings.tvMargin]);
   useEffect(() => {
     const r = document.documentElement.style;
     r.setProperty("--shelf-top", `${settings.shelfTop ?? 24}vh`);
@@ -210,13 +248,15 @@ export default function App() {
   // Background music follows the screen: calm theme on the platform screen,
   // the platform family's theme on a shelf, silence while a game runs.
   useEffect(() => {
-    if (running !== null || view === "intro" || view === "boot" || view === "loading") { stopMusic(); return; }
+    if ((running !== null && !browsing) || view === "intro" || view === "boot" || view === "loading") { stopMusic(); return; }
     if (view === "home") { playMusic("home"); return; }
     playMusic(filter.startsWith("group:") ? groupInfo(filter.slice(6)).family : "home");
-  }, [view, running, filter, settings.music]);
+  }, [view, running, browsing, filter, settings.music]);
 
   const onProfileSwitched = useCallback(async (p: Profile) => {
     setProfile(p);
+    unlockedUntil.current = 0;
+    api.listProfiles().then(applyProfiles).catch(() => {});
     await reload();
     toast(`مرحباً ${p.name}`);
   }, [reload, toast]);
@@ -236,7 +276,9 @@ export default function App() {
     catch (e) { setUpdating(null); toast(`تعذّر التحديث: ${e}`, true); }
   };
 
-  const list = useMemo(() => visibleGames(games, filter, sort, showHidden, query), [games, filter, sort, showHidden, query]);
+  // Kids profile: games marked "adults only" are left out everywhere.
+  const shown = useMemo(() => (kidsMode ? games.filter((g) => !g.adult) : games), [games, kidsMode]);
+  const list = useMemo(() => visibleGames(shown, filter, sort, showHidden && !kidsMode, query), [shown, filter, sort, showHidden, kidsMode, query]);
   const index = Math.max(0, list.findIndex((g) => g.id === selectedId));
   const game = list[index] as Game | undefined;
 
@@ -335,7 +377,7 @@ export default function App() {
         jumpTimer.current = window.setTimeout(() => setJumpHint(""), 700);
         return;
       }
-      case "guide": api.showWindow(); return;
+      case "guide": return setOverlay("guide");
       default: return IGNORED;
     }
   }, view === "shelf" && !spinning);
@@ -364,7 +406,7 @@ export default function App() {
       )}
 
       {homeVisible && (
-        <Home games={games} lastGroup={filter.startsWith("group:") ? filter.slice(6) : null} onEnter={enterGroup}
+        <Home games={shown} lastGroup={filter.startsWith("group:") ? filter.slice(6) : null} onEnter={enterGroup}
           onMenu={() => setOverlay("menu")} onSettings={() => setOverlay("app")} onLaunch={launch}
           onProfiles={() => setOverlay("profiles")} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile}
           settings={settings} onCustomize={(f) => { setCustomFolder(f); setOverlay("customize"); }} />
@@ -427,7 +469,7 @@ export default function App() {
           onCustomize={() => { setCustomFolder(null); setOverlay("customize"); }}
           profileName={profile?.name ?? ""}
           onRescan={() => { setOverlay(null); rescan(); }}
-          onAddFolder={() => { setOverlay(null); addFolder(); }}
+          onAddFolder={() => { setOverlay(null); guard(addFolder); }}
           onOpen={(s) => {
             if (s === "search") { setOverlay(null); setSearchOpen(true); }
             else setOverlay(s === "settings" ? "app" : s);
@@ -456,7 +498,7 @@ export default function App() {
         <ProfilePicker welcome={overlay === "whoplays"} onClose={() => {
           setOverlay(null);
           // Name or picture may have changed.
-          api.listProfiles().then((p) => setProfile(p.profiles.find((x) => x.id === p.active) ?? null)).catch(() => {});
+          api.listProfiles().then(applyProfiles).catch(() => {});
         }} onSwitched={onProfileSwitched} toast={toast} />
       )}
       {overlay === "viewer" && game && (
@@ -474,7 +516,7 @@ export default function App() {
           onOpenSettings={() => setOverlay("app")} toast={toast} />
       )}
 
-      {runningGame && (
+      {runningGame && !browsing && (
         <div className="running">
           <div className="running-card">
             <div className="pulse" />
@@ -482,6 +524,23 @@ export default function App() {
             <small>سيعود ZERORAF تلقائياً بعد إغلاق اللعبة، أو اضغط زر Guide / Home</small>
           </div>
         </div>
+      )}
+
+      {pinFor && (
+        <PinPad title="رمز ولي الأمر" hint="هذا ملف أطفال: الإعدادات تحتاج رمز ملف أحد الكبار."
+          onCancel={() => setPinFor(null)}
+          onSubmit={async (pin) => {
+            if (!(await api.checkParentPin(pin))) return false;
+            unlockedUntil.current = Date.now() + 10 * 60_000;
+            const fn = pinFor;
+            setPinFor(null);
+            fn();
+            return true;
+          }} />
+      )}
+      {overlay === "guide" && (
+        <GuideMenu game={runningGame} toast={toast} onClose={() => setOverlay(null)}
+          onOpenZeroraf={() => { setOverlay(null); setBrowsing(true); }} />
       )}
 
       <OnScreenKeyboard />

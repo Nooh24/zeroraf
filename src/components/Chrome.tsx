@@ -1,6 +1,7 @@
 // Fixed screen furniture around the shelf: top bar (title, clock, perf),
 // game info under the focused case, and the bottom hint bar.
 
+import { PadBatteryIcon } from "./PadBattery";
 import { useEffect, useState } from "react";
 import type { Action, Game, PerfStats } from "../types";
 import { api } from "../api";
@@ -43,6 +44,7 @@ export function TopBar({ showPerf, subtitle }: { showPerf: boolean; subtitle: st
             <PerfMeter label="RAM" value={(perf.ramUsed / perf.ramTotal) * 100} detail={`${(perf.ramUsed / 1024 ** 3).toFixed(1)} GB`} />
           </div>
         )}
+        <PadBatteryIcon />
         <div className="clock">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
       </div>
     </header>

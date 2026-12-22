@@ -14,6 +14,7 @@ import { play } from "../lib/sound";
 import { fileUrl } from "../api";
 import { ButtonGlyph } from "./ButtonGlyph";
 import { Avatar } from "./Avatar";
+import { PadBatteryIcon } from "./PadBattery";
 
 interface Props {
   games: Game[];
@@ -110,13 +111,14 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
   const target = useRef(idx);
   target.current = idx;
   const share = settings.homeSize ?? 0.58;
-  const [size, setSize] = useState(() => measure(share));
+  const top = settings.homeTop ?? 20;
+  const [size, setSize] = useState(() => measure(share, top));
   useEffect(() => {
-    setSize(measure(share));
-    const r = () => setSize(measure(share));
+    setSize(measure(share, top));
+    const r = () => setSize(measure(share, top));
     window.addEventListener("resize", r);
     return () => window.removeEventListener("resize", r);
-  }, [share]);
+  }, [share, top]);
   useLayoutEffect(() => {
     let raf = 0;
     let last = performance.now();
@@ -147,6 +149,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
       case "r3": return onRandom();
       case "start": return onMenu();
       case "x": return onSettings();
+      case "guide": return fireGuide();
       case "l3": return onCustomize(tiles[idx] ? (tiles[idx].resume ? null : tiles[idx].key ?? "all") : null);
       default: return IGNORED;
     }
@@ -173,6 +176,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
         <div className="home-art" key={homeArt}
           style={{ backgroundImage: `url("${homeArt}")`, backgroundPosition: settings.homeBg === "game" && cur?.bgPos ? `${cur.bgPos[0]}% ${cur.bgPos[1]}%` : `${settings.homeBgX ?? 50}% ${settings.homeBgY ?? 40}%`, opacity: 1 - (settings.homeBgDim ?? 0.55) }} />
       )}
+      <div className="home-battery"><PadBatteryIcon /></div>
       <div className="home-head" dir="ltr">
         <span className="home-brand">ZERORAF</span>
         {profile && (
@@ -222,6 +226,11 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
   );
 }
 
+/** Guide on the platform screen: the same quick menu as from a game. */
+function fireGuide() {
+  window.dispatchEvent(new CustomEvent("zeroraf-guide"));
+}
+
 /** What is drawn on one platform cover. */
 function TileFace({ t }: { t: Tile }) {
   if (t.resume) {
@@ -261,8 +270,12 @@ function TileFace({ t }: { t: Tile }) {
 interface Size { w: number; h: number }
 
 /** Covers fill most of the height (the hints and title sit under them). */
-function measure(share: number): Size {
-  const h = Math.round(Math.max(200, Math.min(window.innerHeight * share, window.innerWidth * share * 0.85)));
+function measure(share: number, topVh = 20): Size {
+  const vh = window.innerHeight;
+  // Room left under the tiles for the name and the button hints (short
+  // screens such as 720p, or TV mode with a margin).
+  const room = vh * (1 - topVh / 100 - 0.05) - 175;
+  const h = Math.round(Math.max(200, Math.min(vh * share, window.innerWidth * share * 0.85, room)));
   return { w: Math.round(h * 0.66), h };
 }
 

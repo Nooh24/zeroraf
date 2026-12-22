@@ -58,6 +58,9 @@ pub struct Game {
     pub bg_x: f64,
     #[serde(default = "third")]
     pub bg_y: f64,
+    /// Hidden from kids profiles.
+    #[serde(default)]
+    pub adult: bool,
 }
 
 fn half() -> f64 {
@@ -189,6 +192,14 @@ pub struct Settings {
     pub music_style: String,
     /// Customisation of each platform folder, keyed by group.
     pub folders: HashMap<String, FolderStyle>,
+    /// Interface size: 0 = automatic (enlarged on big screens), else a zoom.
+    pub ui_scale: f64,
+    /// Saved looks: { name, look: {...settings subset} }, kept as the UI wrote them.
+    pub themes: Vec<serde_json::Value>,
+    /// Break reminder after this many minutes of play (0 = off).
+    pub break_minutes: i64,
+    /// TV mode: keep everything this far (% of the screen) from the edges.
+    pub tv_margin: f64,
 }
 
 /// One platform folder's look on the platform screen. Empty = default.
@@ -250,6 +261,10 @@ impl Default for Settings {
             home_bg_dim: 0.55,
             music_style: "platform".into(),
             folders: HashMap::new(),
+            ui_scale: 0.0,
+            themes: Vec::new(),
+            break_minutes: 0,
+            tv_margin: 0.0,
             scanners: HashMap::new(),
             indie_folders: vec![],
             accent_color: "#5ab0ff".into(),
@@ -367,6 +382,14 @@ pub struct Profile {
     /// Picture change time, so the UI reloads a replaced picture.
     #[serde(default)]
     pub avatar_v: i64,
+    #[serde(default)]
+    pub has_pin: bool,
+    /// Kids profile: "adult" games are hidden and settings need a parent's PIN.
+    #[serde(default)]
+    pub kids: bool,
+    /// Only from the UI when saving: None keeps the PIN, "" removes it.
+    #[serde(default, skip_serializing)]
+    pub pin: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

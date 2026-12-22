@@ -446,6 +446,119 @@ pub fn set_fullscreen(app: AppHandle, on: bool) -> R<()> {
     Ok(())
 }
 
+/// Interface size for big screens. `scale` 0 = automatic: on a screen wider
+/// than 1920 logical pixels (a 4K TV at 100 % scaling, say) everything is
+/// enlarged to look as it does on a 1080p screen. Returns the zoom applied.
+#[tauri::command]
+pub fn apply_ui_scale(app: AppHandle, scale: f64) -> R<f64> {
+    let Some(w) = app.get_webview_window("main") else { return Ok(1.0) };
+    let zoom = if scale > 0.0 {
+        scale.clamp(0.75, 3.0)
+    } else {
+        let mon = w.current_monitor().ok().flatten().or_else(|| w.primary_monitor().ok().flatten());
+        match mon {
+            Some(m) => {
+                let f = m.scale_factor().max(0.5);
+                let lw = m.size().width as f64 / f;
+                let lh = m.size().height as f64 / f;
+                auto_zoom(lw, lh)
+            }
+            None => 1.0,
+        }
+    };
+    w.set_zoom(zoom).map_err(|e| e.to_string())?;
+    Ok(zoom)
+}
+
+/// Zoom that makes a `w`×`h` logical-pixel screen look like 1920×1080.
+pub fn auto_zoom(w: f64, h: f64) -> f64 {
+    let z = (w / 1920.0).min(h / 1080.0);
+    if z < 1.15 { 1.0 } else { (z * 20.0).round() / 20.0 }.min(3.0)
+}
+
+/// Steam's recorded play time into the library (active profile).
+#[tauri::command]
+pub fn import_steam_playtime(app: AppHandle, state: State<'_, AppState>) -> R<usize> {
+    let times = crate::scanners::steam::playtimes();
+    if times.is_empty() {
+        return Err("لم يُعثر على وقت لعب في Steam على هذا الجهاز".into());
+    }
+    let n = db::import_steam_playtime(&state.db.lock().unwrap(), &times)?;
+    let _ = app.emit("library-changed", ());
+    Ok(n)
+}
+
+/// Save a backup (.zip) of the library, settings, profiles and pictures.
+/// Runs off the main thread; the database is locked only for the snapshot.
+#[tauri::command(async)]
+pub fn backup_create(state: State<'_, AppState>, dest: String) -> R<u64> {
+    let tmp = crate::backup::snapshot(&state.db.lock().unwrap())?;
+    crate::backup::pack(&tmp, &crate::paths::data_dir(), std::path::Path::new(&dest))
+}
+
+/// Check a backup and restart ZERORAF to swap it in.
+#[tauri::command(async)]
+pub fn backup_restore(app: AppHandle, src: String) -> R<()> {
+    crate::backup::stage(&crate::paths::data_dir(), std::path::Path::new(&src))?;
+    app.restart();
+}
+
+/// Hide ZERORAF behind the running game again.
+#[tauri::command]
+pub fn minimize_window(app: AppHandle) -> R<()> {
+    if let Some(w) = app.get_webview_window("main") {
+        w.minimize().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Ask the tracker of a running game to end it.
+#[tauri::command]
+pub fn close_game(state: State<'_, AppState>, id: i64) -> R<()> {
+    if !state.running.lock().unwrap().contains(&id) {
+        return Err("اللعبة ليست قيد التشغيل".into());
+    }
+    state.close_requests.lock().unwrap().insert(id);
+    Ok(())
+}
+
+/// Sleep, restart or shut down the PC (the UI asks for confirmation first).
+#[tauri::command]
+pub fn power(action: String) -> R<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const NO_WINDOW: u32 = 0x0800_0000;
+        match action.as_str() {
+            "sleep" => {
+                // SetSuspendState needs SE_SHUTDOWN_NAME enabled on our token.
+                enable_shutdown_privilege();
+                // SetSuspendState(hibernate = false, force = false, disable wake events = false)
+                let ok = unsafe { windows_sys::Win32::System::Power::SetSuspendState(0, 0, 0) };
+                if ok == 0 {
+                    return Err("تعذّر وضع الجهاز في وضع السكون".into());
+                }
+                Ok(())
+            }
+            "restart" | "shutdown" => {
+                let flag = if action == "restart" { "/r" } else { "/s" };
+                std::process::Command::new("shutdown.exe")
+                    .args([flag, "/t", "0"])
+                    .creation_flags(NO_WINDOW)
+                    .spawn()
+                    .map(|_| ())
+                    .map_err(|e| e.to_string())
+            }
+            _ => Err("bad action".into()),
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = action;
+        Err("Windows only".into())
+    }
+}
+
 #[tauri::command]
 pub fn show_window(app: AppHandle) -> R<()> {
     crate::show_main_window(&app);
@@ -526,9 +639,28 @@ pub fn list_profiles(state: State<'_, AppState>) -> R<Profiles> {
     Ok(Profiles { profiles: db::list_profiles(&conn)?, active: db::active_profile(&conn) })
 }
 
+/// Changing a profile that has a PIN (or its PIN) needs that PIN, or a
+/// parent's PIN for a kids profile.
 #[tauri::command]
-pub fn save_profile(state: State<'_, AppState>, profile: Profile) -> R<Profile> {
-    db::save_profile(&state.db.lock().unwrap(), &profile)
+pub fn save_profile(state: State<'_, AppState>, profile: Profile, current_pin: Option<String>) -> R<Profile> {
+    let conn = state.db.lock().unwrap();
+    if !db::profile_access(&conn, profile.id, current_pin.as_deref().unwrap_or("")) {
+        return Err("رمز PIN غير صحيح".into());
+    }
+    db::save_profile(&conn, &profile)
+}
+
+/// Before editing or deleting a profile: its own PIN, or a parent's.
+#[tauri::command]
+pub fn check_profile_pin(state: State<'_, AppState>, id: i64, pin: String) -> R<bool> {
+    let conn = state.db.lock().unwrap();
+    Ok(db::profile_access(&conn, id, &pin))
+}
+
+/// A kids profile opening settings: does this PIN belong to a grown-up profile?
+#[tauri::command]
+pub fn check_parent_pin(state: State<'_, AppState>, pin: String) -> R<bool> {
+    Ok(db::check_parent_pin(&state.db.lock().unwrap(), &pin))
 }
 
 /// Store a picture the user chose for part of the interface (the platform
@@ -536,7 +668,13 @@ pub fn save_profile(state: State<'_, AppState>, profile: Profile) -> R<Profile> 
 /// at most 2560 px wide, and return its path; None removes the slot's picture.
 /// A new name each time keeps the interface from showing a cached old one.
 #[tauri::command]
-pub fn save_picture(slot: String, path: Option<String>) -> R<Option<String>> {
+pub fn save_picture(state: State<'_, AppState>, slot: String, path: Option<String>) -> R<Option<String>> {
+    // Pictures a saved theme still uses are kept when replaced.
+    let themes = serde_json::to_string(&db::get_settings(&state.db.lock().unwrap()).themes).unwrap_or_default();
+    let in_theme = |p: &std::path::Path| {
+        let quoted = serde_json::to_string(&p.to_string_lossy()).unwrap_or_default();
+        themes.contains(&quoted)
+    };
     if slot.is_empty() || !slot.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
         return Err("bad slot".into());
     }
@@ -555,6 +693,7 @@ pub fn save_picture(slot: String, path: Option<String>) -> R<Option<String>> {
                 .collect()
         })
         .unwrap_or_default();
+    let old: Vec<std::path::PathBuf> = old.into_iter().filter(|p: &std::path::PathBuf| !in_theme(p)).collect();
     let Some(path) = path else {
         for p in old {
             let _ = std::fs::remove_file(p);
@@ -579,8 +718,8 @@ pub fn save_picture(slot: String, path: Option<String>) -> R<Option<String>> {
 
 /// 0.6.0 name for the platform-screen picture.
 #[tauri::command]
-pub fn set_home_background(path: Option<String>) -> R<Option<String>> {
-    save_picture("home".into(), path)
+pub fn set_home_background(state: State<'_, AppState>, path: Option<String>) -> R<Option<String>> {
+    save_picture(state, "home".into(), path)
 }
 
 /// Part of a picture kept as a profile picture: the top-left corner as a
@@ -646,17 +785,25 @@ pub fn avatar_source(id: i64) -> Option<String> {
 }
 
 #[tauri::command]
-pub fn delete_profile(state: State<'_, AppState>, id: i64) -> R<()> {
-    db::delete_profile(&state.db.lock().unwrap(), id)
+pub fn delete_profile(state: State<'_, AppState>, id: i64, pin: Option<String>) -> R<()> {
+    let conn = state.db.lock().unwrap();
+    let pin = pin.unwrap_or_default();
+    if !db::profile_access(&conn, id, &pin) {
+        return Err("رمز PIN غير صحيح".into());
+    }
+    db::delete_profile(&conn, id)
 }
 
 /// Make `id` the active profile; the UI reloads the library afterwards.
 #[tauri::command]
-pub fn switch_profile(state: State<'_, AppState>, id: i64) -> R<()> {
+pub fn switch_profile(state: State<'_, AppState>, id: i64, pin: Option<String>) -> R<()> {
     if !state.running.lock().unwrap().is_empty() {
         return Err("أغلق اللعبة المفتوحة أولاً".into());
     }
     let mut conn = state.db.lock().unwrap();
+    if !db::check_pin(&conn, id, pin.as_deref().unwrap_or("")) {
+        return Err("رمز PIN غير صحيح".into());
+    }
     db::switch_profile(&mut conn, id)
 }
 
@@ -670,4 +817,30 @@ pub fn get_stats(state: State<'_, AppState>, today_start: i64) -> R<Stats> {
 #[tauri::command]
 pub fn rumble(strong: u8, weak: u8, ms: u64) {
     crate::dualsense::rumble(strong, weak, ms);
+}
+/// Turn on SeShutdownPrivilege for this process (users have it, disabled).
+#[cfg(windows)]
+fn enable_shutdown_privilege() {
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, LUID};
+    use windows_sys::Win32::Security::{
+        AdjustTokenPrivileges, LookupPrivilegeValueW, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES,
+        TOKEN_PRIVILEGES, TOKEN_QUERY,
+    };
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    let name: Vec<u16> = "SeShutdownPrivilege".encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        let mut token: HANDLE = std::ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut token) == 0 {
+            return;
+        }
+        let mut luid = LUID { LowPart: 0, HighPart: 0 };
+        if LookupPrivilegeValueW(std::ptr::null(), name.as_ptr(), &mut luid) != 0 {
+            let tp = TOKEN_PRIVILEGES {
+                PrivilegeCount: 1,
+                Privileges: [LUID_AND_ATTRIBUTES { Luid: luid, Attributes: SE_PRIVILEGE_ENABLED }],
+            };
+            AdjustTokenPrivileges(token, 0, &tp, 0, std::ptr::null_mut(), std::ptr::null_mut());
+        }
+        CloseHandle(token);
+    }
 }
