@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.9.2",
+    ar: ["صفحة الإعدادات والثيمات وصفحة الساعات والإنجازات صارت أكبر وأوضح، والحقوق أكبر."],
+    en: ["The settings and themes page and the hours and achievements page are bigger and clearer, with bigger credits."],
+  },
+  {
     version: "0.9.1",
     ar: [
       "شاشة «قيد التشغيل» صار فيها أزرار: A أو B للرجوع للعبة، Start للقائمة السريعة، Y لتصفح ZERORAF. ما تعلق بعد الآن لو برنامج ثاني (Steam أو شريط ألعاب Windows) أخذ زر اليد.",

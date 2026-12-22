@@ -107,7 +107,7 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
             <div className="more-pads">{pads.map((b, n) => <PadBatteryOne key={b.id ?? n} b={b} n={pads.length > 1 ? n + 1 : undefined} />)}</div>
           ) : <p className="muted">لا توجد يد متصلة.</p>}
         </div>
-        <div className="more-box">
+        <div className="more-box more-themes-box">
           <h3>الثيمات</h3>
           <div className="more-themes">
             {themes.map((t, n) => (

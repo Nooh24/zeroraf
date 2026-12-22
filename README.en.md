@@ -20,15 +20,12 @@ Get the latest `ZERORAF_x.y.z_x64-setup.exe` from [Releases](https://github.com/
 | **Quick menu (Guide button)** | **Help** |
 | ![Quick menu](docs/screenshots/quick-menu.jpg) | ![Help](docs/screenshots/help.jpg) |
 
-## New in 0.9.1
+## New in 0.9
 
 - **No more stuck Now playing screen:** buttons to go back to the game or open the quick menu, and a switch that stops the Windows Game Bar taking the Xbox button.
 - **Your own logo and intro for each folder:** a picture, a GIF or a video.
 - **Changeable keyboard keys**, with defaults every keyboard has.
 - Custom emulators go to their console's folder, bigger button hints and credits, and your profile and a music switch under the platform screen.
-
-## New in 0.9.0
-
 - **Pages under pages:** press down. Under the shelf is a page with the game's hours and achievements; under the platform screen, the settings, controllers and themes. The whole screen slides, nothing shrinks, and a strip under the app name shows which level you are on.
 - **Hours and achievements from the official launchers:** Steam and GOG Galaxy play time, and Steam achievements with their pictures, read from this PC with no sign-in.
 - **Every controller** shows with its own battery, and several PlayStation pads work at once.

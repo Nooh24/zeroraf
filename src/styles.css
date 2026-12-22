@@ -1004,3 +1004,55 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .keybind { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 10px;
   background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); color: inherit; font: inherit; font-size: 14px; cursor: pointer; text-align: start; }
 .keybind.waiting { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+/* ---------- 0.9.2: bigger lower pages ---------- */
+.level-tabs button { font-size: clamp(13px, 1.1vw, 16px); padding: 5px 14px; }
+.level-tabs button i { width: 7px; height: 7px; }
+.home-more { inset: 150px 4vw 100px; gap: 26px; grid-template-columns: minmax(300px, 1fr) minmax(340px, 1.25fr); }
+.more-box { padding: clamp(14px, 2vh, 22px) clamp(16px, 1.6vw, 26px); border-radius: 20px; }
+.more-box h3 { font-size: clamp(17px, 1.5vw, 22px); margin-bottom: clamp(8px, 1.4vh, 14px); }
+.more-item, .more-theme { font-size: clamp(16px, 2.5vh, 22px); padding: clamp(5px, 1.05vh, 12px) 14px; gap: 14px; }
+.more-icon { width: 28px; font-size: 1.05em; }
+.more-theme i { width: 15px; height: 15px; }
+.more-themes { max-height: 30vh; }
+.more-profile-text small { font-size: clamp(12px, 1.8vh, 15px); }
+.more-profile-text b { font-size: clamp(17px, 2.6vh, 22px); }
+.more-switch { width: 46px; height: 24px; }
+.more-switch i { width: 20px; height: 20px; }
+.more-switch.on i { inset-inline-start: 24px; }
+.more-pads .pad-battery { transform: scale(1.2); transform-origin: right center; margin-inline-start: 8px; }
+.more-credits { font-size: clamp(17px, 1.6vw, 22px); letter-spacing: .4px; padding-top: 8px; }
+.extras-inner { width: min(1300px, 92vw); }
+.extras-title { font-size: clamp(32px, 3.6vw, 52px); }
+.extras-stat { padding: 18px 20px; }
+.extras-stat span { font-size: clamp(14px, 1.15vw, 17px); }
+.extras-stat b { font-size: clamp(22px, 2vw, 30px); }
+.ach-progress { height: 16px; }
+.ach-progress span { font-size: 15px; top: 20px; }
+.extras-h { font-size: clamp(18px, 1.5vw, 22px); margin: 26px 0 12px; }
+.ach-grid { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
+.ach { padding: 12px 14px; gap: 14px; }
+.ach img, .ach-img-blank { width: 72px; height: 72px; }
+.ach-text b { font-size: clamp(16px, 1.3vw, 19px); }
+.ach-text span { font-size: clamp(14px, 1.1vw, 16px); }
+.ach-text small { font-size: 13px; }
+.extras-note { font-size: 15px; }
+.level-peek { font-size: 15px; padding: 8px 18px 7px; }
+@media (max-height: 760px) { .home-more { inset: 132px 3vw 92px; } }
+.home-more { align-items: stretch; }
+.more-settings { max-height: none; height: fit-content; }
+.more-side { min-height: 0; height: 100%; }
+.more-side > .more-box { flex: none; }
+.more-side > .more-box.more-themes-box { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.more-themes-box .more-themes { max-height: none; flex: 1; min-height: 0; }
+.more-credits { flex: none; }
+/* The shelf has more hints than the platform screen. */
+.bottombar:not(.home-hints) .hints { gap: clamp(7px, 1vw, 20px); }
+.bottombar:not(.home-hints) .hint { font-size: clamp(12px, 1.08vw, 19px); }
+.bottombar:not(.home-hints) .hint .glyph, .bottombar:not(.home-hints) .hint kbd { transform: scale(1.05); }
+.brand .app-credits { font-size: 14px; }
+@media (max-width: 1150px) {
+  .bottombar:not(.home-hints) .hints { gap: 6px; }
+  .bottombar:not(.home-hints) .hint { font-size: 11px; gap: 4px; }
+  .bottombar:not(.home-hints) .hint .glyph, .bottombar:not(.home-hints) .hint kbd { transform: scale(0.9); }
+}
