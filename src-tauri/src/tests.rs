@@ -259,3 +259,30 @@ fn background_position_round_trip() {
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn avatar_crop_rect() {
+    use crate::commands::{crop_rect, AvatarCrop};
+    // No crop: centred square.
+    assert_eq!(crop_rect(400, 200, None), (100, 0, 200));
+    // Half the shorter side, from the top-left.
+    assert_eq!(crop_rect(400, 200, Some(AvatarCrop { x: 0.0, y: 0.0, size: 0.5 })), (0, 0, 100));
+    // Pushed past the right / bottom edge: clamped inside.
+    assert_eq!(crop_rect(400, 200, Some(AvatarCrop { x: 0.9, y: 0.9, size: 0.5 })), (300, 100, 100));
+    // Too big: the whole shorter side.
+    assert_eq!(crop_rect(300, 300, Some(AvatarCrop { x: 0.2, y: 0.1, size: 3.0 })), (0, 0, 300));
+}
+
+#[test]
+fn folder_styles_in_settings() {
+    let json = r##"{"folders":{"pc":{"name":"ألعابي","color":"#ff0000","hidden":true}},"musicStyle":"lofi"}"##;
+    let s: crate::models::Settings = serde_json::from_str(json).unwrap();
+    let pc = &s.folders["pc"];
+    assert_eq!(pc.name.as_deref(), Some("ألعابي"));
+    assert!(pc.hidden);
+    assert_eq!(s.music_style, "lofi");
+    // Older settings files without the new fields still load.
+    let old: crate::models::Settings = serde_json::from_str("{}").unwrap();
+    assert!(old.folders.is_empty());
+    assert_eq!(old.music_style, "platform");
+}

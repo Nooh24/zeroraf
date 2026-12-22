@@ -9,7 +9,7 @@
 // Any button skips.
 
 import { useEffect, useRef, useState } from "react";
-import { useActions } from "../input/input";
+import { IGNORED, useActions } from "../input/input";
 import { chord, play } from "../lib/sound";
 import type { Family } from "../lib/platforms";
 
@@ -49,6 +49,7 @@ export function Boot({ variant, title, subtitle, colors, onDone }: Props) {
   // Swallow every input while booting; any button skips.
   useActions((a) => {
     if (["a", "b", "start", "select", "x", "y"].includes(a)) finish();
+    else return IGNORED;
   });
 
   useEffect(() => {

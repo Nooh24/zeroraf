@@ -7,7 +7,7 @@
 
 import { RefObject, useCallback, useEffect, useRef } from "react";
 import type { Action } from "../types";
-import { useActions } from "./input";
+import { IGNORED, useActions } from "./input";
 
 export interface FocusNavOptions {
   onBack?: () => void;
@@ -47,7 +47,7 @@ export function useFocusNav(ref: RefObject<HTMLElement>, active: boolean, opts: 
 
   useActions((a) => {
     const root = ref.current;
-    if (!root) return;
+    if (!root) return IGNORED;
     if (optsRef.current.onAction?.(a)) return;
     const list = stops(root);
     const cur = document.activeElement as HTMLElement | null;
@@ -106,6 +106,7 @@ export function useFocusNav(ref: RefObject<HTMLElement>, active: boolean, opts: 
         return;
       }
       case "b": optsRef.current.onBack?.(); return;
+      default: return IGNORED;
     }
   }, active);
 }

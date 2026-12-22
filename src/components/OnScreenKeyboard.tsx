@@ -2,7 +2,7 @@
 // for any text input; it writes back into the input so React state updates.
 
 import { useRef, useState, useSyncExternalStore } from "react";
-import { useActions } from "../input/input";
+import { IGNORED, useActions } from "../input/input";
 import { setNativeValue } from "../input/focusNav";
 import { ButtonGlyph } from "./ButtonGlyph";
 
@@ -87,6 +87,7 @@ function Keyboard({ req }: { req: OskRequest }) {
       case "lb": press("lang"); break;
       case "rb": press("⇧"); break;
       case "b": case "start": close(); break;
+      default: return IGNORED;
     }
   });
 

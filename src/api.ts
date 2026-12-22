@@ -28,6 +28,9 @@ let convert: ((p: string) => string) | null = null;
 if (isTauri) {
   import("@tauri-apps/api/core").then((m) => (convert = m.convertFileSrc));
 }
+/** Square kept from a picture: top-left as fractions of width/height, side as a fraction of the shorter side. */
+export interface AvatarCrop { x: number; y: number; size: number }
+
 export function fileUrl(path: string | null, version?: number): string | null {
   if (!path) return null;
   if (!isTauri || /^(https?:|data:|blob:)/.test(path)) return path;
@@ -82,7 +85,9 @@ export const api = {
   saveProfile: (profile: Profile) => call<Profile>("save_profile", { profile }),
   deleteProfile: (id: number) => call<void>("delete_profile", { id }),
   setHomeBackground: (path: string | null) => call<string | null>("set_home_background", { path }),
-  setProfileAvatar: (id: number, path: string | null) => call<void>("set_profile_avatar", { id, path }),
+  savePicture: (slot: string, path: string | null) => call<string | null>("save_picture", { slot, path }),
+  setProfileAvatar: (id: number, path: string | null, crop?: AvatarCrop) => call<void>("set_profile_avatar", { id, path, crop: crop ?? null }),
+  avatarSource: (id: number) => call<string | null>("avatar_source", { id }),
   switchProfile: (id: number) => call<void>("switch_profile", { id }),
   getStats: (todayStart: number) => call<Stats>("get_stats", { todayStart }),
   rumble: (strong: number, weak: number, ms: number) => call<void>("rumble", { strong, weak, ms }),

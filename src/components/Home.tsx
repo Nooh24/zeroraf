@@ -6,7 +6,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Game, Profile, Settings } from "../types";
-import { fireAction, useActions } from "../input/input";
+import { IGNORED, fireAction, useActions } from "../input/input";
 import { groupInfo, platformGroup, sortGroups } from "../lib/platforms";
 import { gamesCount } from "../lib/library";
 import { formatPlaytime } from "../lib/color";
@@ -27,7 +27,8 @@ interface Props {
   onRandom: () => void;
   profile: Profile | null;
   settings: Settings;
-  onCustomize: () => void;
+  /** Open the platform-screen customise panel, for the selected folder. */
+  onCustomize: (folder: string | null) => void;
 }
 
 interface Tile {
@@ -39,9 +40,12 @@ interface Tile {
   covers: string[];
   resume?: Game;
   art?: string; // full-bleed background (resume tile)
+  image?: string; // folder picture chosen by the user
+  bgPos?: [number, number];
 }
 
 export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, onProfiles, onStats, onRandom, profile, settings, onCustomize }: Props) {
+  const folders = settings.folders ?? {};
   const tiles = useMemo<Tile[]>(() => {
     const live = games.filter((g) => g.mergedInto === null && g.installed && !g.hidden);
     const by = new Map<string, Game[]>();
@@ -58,12 +62,26 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
       const g = [...list].sort((a, b) => b.lastPlayed - a.lastPlayed || b.playtime - a.playtime).find((x) => x.background);
       return g ? fileUrl(g.background, g.updatedAt) ?? undefined : undefined;
     };
-    const out: Tile[] = sortGroups([...by.keys()]).map((k) => {
+    // Folder customisation: name, colour, own picture, background, hidden.
+    const styled = (t: Tile): Tile => {
+      const f = folders[t.key ?? "all"];
+      if (!f) return t;
+      return {
+        ...t,
+        name: f.name?.trim() || t.name,
+        label: f.name?.trim() || t.label,
+        colors: f.color ? [f.color, t.colors[1]] : t.colors,
+        image: f.image ? fileUrl(f.image, 1) ?? undefined : undefined,
+        art: f.background ? fileUrl(f.background, 1) ?? t.art : t.art,
+        bgPos: f.background && f.bgX !== undefined ? [f.bgX, f.bgY ?? 50] : undefined,
+      };
+    };
+    const out: Tile[] = sortGroups([...by.keys()]).filter((k) => !folders[k]?.hidden).map((k) => {
       const info = groupInfo(k);
       const list = by.get(k)!;
-      return { key: k, label: info.label, name: info.name, count: list.length, colors: info.colors, covers: coversOf(list, 3), art: artOf(list) };
+      return styled({ key: k, label: info.label, name: info.name, count: list.length, colors: info.colors, covers: coversOf(list, 9), art: artOf(list) });
     });
-    out.push({ key: null, label: "ALL", name: "كل الألعاب", count: live.length, colors: ["#5ab0ff", "#0b1a2e"], covers: coversOf(live, 9), art: artOf(live) });
+    if (!folders.all?.hidden) out.push(styled({ key: null, label: "ALL", name: "كل الألعاب", count: live.length, colors: ["#5ab0ff", "#0b1a2e"], covers: coversOf(live, 9), art: artOf(live) }));
     // "Continue playing": the last game played, first in the row.
     const last = [...live].filter((g) => g.lastPlayed > 0).sort((a, b) => b.lastPlayed - a.lastPlayed)[0];
     if (last) {
@@ -75,7 +93,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
       });
     }
     return out;
-  }, [games]);
+  }, [games, folders]);
 
   const [i, setI] = useState(() => (tiles[0]?.resume ? 0 : Math.max(0, tiles.findIndex((t) => t.key === lastGroup))));
   const idx = Math.min(i, tiles.length - 1);
@@ -123,15 +141,14 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
     switch (a) {
       case "left": return go(idx - 1);
       case "right": return go(idx + 1);
-      case "lb": return go(0);
-      case "rb": case "rt": return go(tiles.length - 1);
       case "a": return tiles[idx] && open(tiles[idx]);
       case "y": return onProfiles();
       case "select": return onStats();
-      case "lt": case "r3": return onRandom();
+      case "r3": return onRandom();
       case "start": return onMenu();
       case "x": return onSettings();
-      case "l3": return onCustomize();
+      case "l3": return onCustomize(tiles[idx] ? (tiles[idx].resume ? null : tiles[idx].key ?? "all") : null);
+      default: return IGNORED;
     }
   });
 
@@ -154,7 +171,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
       <div className="home-glow" style={{ background: `radial-gradient(ellipse at 50% 55%, ${cur?.colors[0]}66, transparent 62%)` }} />
       {homeArt && (
         <div className="home-art" key={homeArt}
-          style={{ backgroundImage: `url("${homeArt}")`, backgroundPosition: `${settings.homeBgX ?? 50}% ${settings.homeBgY ?? 40}%`, opacity: 1 - (settings.homeBgDim ?? 0.55) }} />
+          style={{ backgroundImage: `url("${homeArt}")`, backgroundPosition: settings.homeBg === "game" && cur?.bgPos ? `${cur.bgPos[0]}% ${cur.bgPos[1]}%` : `${settings.homeBgX ?? 50}% ${settings.homeBgY ?? 40}%`, opacity: 1 - (settings.homeBgDim ?? 0.55) }} />
       )}
       <div className="home-head" dir="ltr">
         <span className="home-brand">ZERORAF</span>
@@ -217,33 +234,26 @@ function TileFace({ t }: { t: Tile }) {
       </div>
     );
   }
-  if (t.key === null) {
-    // All games: a mosaic of the library behind a "library" emblem.
-    return (
-      <div className="tile-face">
+  // Every folder (and All games) has the same face: a mosaic of its games
+  // (or the user's own picture) behind the library emblem, and its name.
+  return (
+    <div className="tile-face">
+      {t.image ? <div className="tile-art" style={{ backgroundImage: `url("${t.image}")` }} /> : (
         <div className="tile-mosaic">
           {Array.from({ length: 9 }, (_, k) => t.covers[k % Math.max(1, t.covers.length)]).map((c, k) =>
             c ? <img key={k} src={c} alt="" draggable={false} /> : <i key={k} />)}
         </div>
-        <div className="tile-shade" />
+      )}
+      <div className="tile-shade" />
+      {!t.image && (
         <svg className="tile-emblem" viewBox="0 0 64 64" aria-hidden>
           <rect x="6" y="14" width="14" height="40" rx="2.5" />
           <rect x="24" y="10" width="14" height="44" rx="2.5" />
           <rect x="43" y="15" width="13" height="39" rx="2.5" transform="rotate(12 49 34)" />
           <path d="M4 58h56" strokeWidth="3" strokeLinecap="round" />
         </svg>
-        <div className="tile-label">كل الألعاب</div>
-      </div>
-    );
-  }
-  return (
-    <div className="tile-face">
-      <div className="tile-pattern" />
-      <div className="tile-fan">
-        {t.covers.map((c, k) => <img key={k} src={c} alt="" draggable={false} style={{ "--k": k, "--n": t.covers.length } as React.CSSProperties} />)}
-      </div>
-      <div className="tile-shade" />
-      <div className="tile-label">{t.label}</div>
+      )}
+      <div className="tile-label">{t.key === null && t.label === "ALL" ? "كل الألعاب" : t.label}</div>
     </div>
   );
 }

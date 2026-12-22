@@ -1,30 +1,35 @@
-// "Customise": a side panel over the live screen (platform screen or shelf).
-// Every change shows at once behind the panel; settings are saved on close.
+// "Customise": a side panel over the live screen. The platform screen and the
+// games shelf each have their own panel; on the platform screen it also
+// customises the selected folder. Changes show at once and are saved on close.
 
 import { useRef } from "react";
-import type { Settings, ShelfLayout } from "../types";
+import type { FolderStyle, Settings, ShelfLayout } from "../types";
 import { api, fileUrl } from "../api";
 import { Dialog, Field, Toggle } from "./Dialog";
 import { IMAGE_FILTER, pickFile } from "../lib/files";
 import { BgPosition } from "./BgPosition";
+import { groupInfo } from "../lib/platforms";
 
 interface Props {
   settings: Settings;
   onChange: (s: Settings) => void;
   onClose: () => void;
   toast: (msg: string, error?: boolean) => void;
-  /** Which part to show first. */
+  /** Which screen is being customised. */
   focus: "home" | "shelf";
+  /** Platform screen: the selected folder ("all" = All games), null = none. */
+  folder: string | null;
   /** Picture of the last game played, for the position preview. */
   art: string | null;
 }
 
-const DEFAULTS: Partial<Settings> = {
-  shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", shelfLayout: "arc",
-  homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55,
-};
+const SHELF_DEFAULTS: Partial<Settings> = { shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", shelfLayout: "arc" };
+const HOME_DEFAULTS: Partial<Settings> = { homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55 };
 
-export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, art }: Props) {
+const folderName = (k: string) => (k === "all" ? "كل الألعاب" : groupInfo(k).name);
+const slotOf = (k: string, part: string) => `folder-${k.replace(/[^a-z0-9]/gi, "-")}-${part}`;
+
+export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, folder, art }: Props) {
   const latest = useRef(s);
   latest.current = s;
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => onChange({ ...latest.current, [k]: v });
@@ -42,6 +47,26 @@ export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, a
       const stored = await api.setHomeBackground(path);
       onChange({ ...latest.current, homeBg: "image", homeBgFile: stored ?? "" });
     } catch (e) { toast(String(e), true); }
+  };
+
+  const folders = s.folders ?? {};
+  const setFolder = (k: string, patch: Partial<FolderStyle>) => {
+    const cur = latest.current.folders ?? {};
+    const next: FolderStyle = { ...cur[k], ...patch };
+    onChange({ ...latest.current, folders: { ...cur, [k]: next } });
+  };
+  const folderPicture = async (k: string, part: "image" | "background") => {
+    const r = await pickFile([IMAGE_FILTER]);
+    const path = typeof r === "string" ? r : r ? URL.createObjectURL(r) : null;
+    if (!path) return;
+    try {
+      const stored = await api.savePicture(slotOf(k, part), path);
+      setFolder(k, part === "image" ? { image: stored ?? undefined } : { background: stored ?? undefined, bgX: 50, bgY: 50 });
+    } catch (e) { toast(String(e), true); }
+  };
+  const clearFolderPicture = (k: string, part: "image" | "background") => {
+    api.savePicture(slotOf(k, part), null).catch(() => {});
+    setFolder(k, part === "image" ? { image: undefined } : { background: undefined, bgX: undefined, bgY: undefined });
   };
 
   const range = (label: string, k: keyof Settings, min: number, max: number, step: number, fmt: (v: number) => string) => (
@@ -67,7 +92,7 @@ export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, a
       </Field>
       <Field label="اللعبة المختارة">
         <div className="chip-row">
-          <button data-nav data-nav-row="fs" className={`chip ${s.focusStyle !== "flat" ? "on" : ""}`} onClick={() => set("focusStyle", "pop")}>بارزة مع فراغ حولها</button>
+          <button data-nav data-nav-row="fs" className={`chip ${s.focusStyle !== "flat" ? "on" : ""}`} onClick={() => set("focusStyle", "pop")}>بارزة للأمام</button>
           <button data-nav data-nav-row="fs" className={`chip ${s.focusStyle === "flat" ? "on" : ""}`} onClick={() => set("focusStyle", "flat")}>في صف واحد مع الباقي</button>
         </div>
       </Field>
@@ -98,13 +123,62 @@ export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, a
     </section>
   );
 
+  const f = folder ? folders[folder] ?? {} : null;
+  const folderSection = folder && f && (
+    <section key="folder">
+      <h3>المجلد: {folderName(folder)}</h3>
+      <Field label="الاسم">
+        <input data-nav value={f.name ?? ""} placeholder={folderName(folder)} onChange={(e) => setFolder(folder, { name: e.target.value || undefined })} />
+      </Field>
+      <Field label="اللون">
+        <div className="inline">
+          <input data-nav data-nav-row="fc" type="color" value={f.color ?? groupColor(folder)} onChange={(e) => setFolder(folder, { color: e.target.value })} />
+          {f.color && <button data-nav data-nav-row="fc" className="btn small" onClick={() => setFolder(folder, { color: undefined })}>اللون الأصلي</button>}
+        </div>
+      </Field>
+      <Field label="صورة المجلد">
+        <div className="btn-row">
+          <button data-nav data-nav-row="fi" className="btn" onClick={() => folderPicture(folder, "image")}>📂 اختيار صورة</button>
+          {f.image && <button data-nav data-nav-row="fi" className="btn" onClick={() => clearFolderPicture(folder, "image")}>أغلفة الألعاب</button>}
+        </div>
+      </Field>
+      <Field label="خلفية المجلد">
+        <div className="btn-row">
+          <button data-nav data-nav-row="fb" className="btn" onClick={() => folderPicture(folder, "background")}>📂 اختيار صورة</button>
+          {f.background && <button data-nav data-nav-row="fb" className="btn" onClick={() => clearFolderPicture(folder, "background")}>إزالة الخلفية</button>}
+        </div>
+      </Field>
+      {f.background && (
+        <BgPosition row="fp" url={fileUrl(f.background, 1)} x={f.bgX ?? 50} y={f.bgY ?? 50} onChange={(x, y) => setFolder(folder, { bgX: x, bgY: y })} />
+      )}
+      {f.background && s.homeBg !== "game" && <p className="muted">تظهر خلفية المجلد عندما تكون «خلفية شاشة المنصات» على «صورة آخر لعبة لعبتها».</p>}
+      <Toggle label="إخفاء هذا المجلد" checked={!!f.hidden} onChange={(v) => setFolder(folder, { hidden: v })} />
+    </section>
+  );
+  const hidden = Object.entries(folders).filter(([, v]) => v.hidden).map(([k]) => k);
+  const hiddenSection = hidden.length > 0 && (
+    <section key="hidden">
+      <h3>المجلدات المخفية</h3>
+      <div className="chip-row">
+        {hidden.map((k) => (
+          <button key={k} data-nav data-nav-row="hf" className="chip" onClick={() => setFolder(k, { hidden: false })}>إظهار {folders[k].name || folderName(k)}</button>
+        ))}
+      </div>
+    </section>
+  );
+
   return (
-    <Dialog title="التخصيص" onClose={close} className="side">
+    <Dialog title={focus === "home" ? "تخصيص شاشة المنصات" : "تخصيص رف الألعاب"} onClose={close} className="side">
       <p className="muted">تُطبَّق التغييرات مباشرة، وتُحفظ عند الإغلاق.</p>
       <div className="customize-body">
-        {focus === "home" ? [home, shelf] : [shelf, home]}
-        <button data-nav className="btn" onClick={() => onChange({ ...latest.current, ...DEFAULTS })}>إعادة الافتراضي</button>
+        {focus === "home" ? [folderSection, home, hiddenSection] : shelf}
+        <button data-nav className="btn" onClick={() => onChange({ ...latest.current, ...(focus === "home" ? HOME_DEFAULTS : SHELF_DEFAULTS) })}>إعادة الافتراضي</button>
       </div>
     </Dialog>
   );
+}
+
+function groupColor(k: string): string {
+  const c = k === "all" ? "#2a6fd6" : groupInfo(k).colors[0];
+  return /^#[0-9a-f]{6}$/i.test(c) ? c : "#5ab0ff";
 }

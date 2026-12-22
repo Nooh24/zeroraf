@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Game } from "../types";
 import { BackCase, GameCase } from "./GameCase";
 import { ButtonGlyph } from "./ButtonGlyph";
-import { fireAction, getRightStick, useActions } from "../input/input";
+import { IGNORED, fireAction, getRightStick, useActions } from "../input/input";
 import { caseBand, caseRatio } from "../lib/platforms";
 import { fallbackColors } from "../lib/color";
 import { fileUrl } from "../api";
@@ -80,6 +80,7 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
       case "rb": target.current.z = clamp(target.current.z + 0.12, 0.6, 1.5); return;
       case "x": return onChangeBack();
       case "b": case "r3": return onClose();
+      default: return IGNORED;
     }
   });
 

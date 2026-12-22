@@ -185,6 +185,29 @@ pub struct Settings {
     pub home_bg_y: f64,
     /// How dark the platform screen's picture is drawn (0..1).
     pub home_bg_dim: f64,
+    /// Background music: "platform" (a tune per platform) or one style everywhere.
+    pub music_style: String,
+    /// Customisation of each platform folder, keyed by group.
+    pub folders: HashMap<String, FolderStyle>,
+}
+
+/// One platform folder's look on the platform screen. Empty = default.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FolderStyle {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub background: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bg_x: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bg_y: Option<f64>,
+    pub hidden: bool,
 }
 
 /// Where ZERORAF looks for updates when the setting is left empty: the
@@ -225,6 +248,8 @@ impl Default for Settings {
             home_bg_x: 50.0,
             home_bg_y: 40.0,
             home_bg_dim: 0.55,
+            music_style: "platform".into(),
+            folders: HashMap::new(),
             scanners: HashMap::new(),
             indie_folders: vec![],
             accent_color: "#5ab0ff".into(),

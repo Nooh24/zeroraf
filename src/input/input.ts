@@ -13,6 +13,12 @@ export type PadStyle = "xbox" | "playstation" | "keyboard";
 /** Return `false` to let the action fall through to the handler below. */
 type Handler = (a: Action) => unknown;
 
+/**
+ * Return this from a handler for a button that has no job on that screen:
+ * it is swallowed without sound, rumble or any movement.
+ */
+export const IGNORED = Symbol("ignored");
+
 // ---------------------------------------------------------------------------
 // Handler stack
 
@@ -49,13 +55,17 @@ function leavePadMode() {
 
 function dispatch(action: Action, fromPad = false) {
   if (fromPad) enterPadMode();
-  const sfx = SOUND[action];
-  if (sfx) play(sfx);
-  const buzz = BUZZ[action];
-  if (fromPad && buzz) rumble(buzz);
-  // Top of stack first; a handler may return false to let it fall through.
+  // Top of stack first; a handler may return false to let it fall through,
+  // or IGNORED for a button that does nothing there.
   for (let i = stack.length - 1; i >= 0; i--) {
-    if (stack[i].handler.current(action) !== false) return;
+    const r = stack[i].handler.current(action);
+    if (r === false) continue;
+    if (r === IGNORED) return;
+    const sfx = SOUND[action];
+    if (sfx) play(sfx);
+    const buzz = BUZZ[action];
+    if (fromPad && buzz) rumble(buzz);
+    return;
   }
 }
 

@@ -86,7 +86,7 @@ let settings: Settings = {
   fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
   intro: true, homeScreen: true, updateUrl: "",
-  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc", language: (location.search.includes("lang=en") ? "en" : "ar") as "ar" | "en", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55,
+  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc", language: (location.search.includes("lang=en") ? "en" : "ar") as "ar" | "en", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {},
 };
 let emulators: EmulatorProfile[] = [];
 let profiles: Profile[] = [{ id: 1, name: "اللاعب 1", color: "#5ab0ff" }];
@@ -171,6 +171,8 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
       return profiles.find((x) => x.name === p.name);
     }
     case "set_home_background": return (args.path as string | null) ?? null;
+    case "avatar_source": return null;
+    case "save_picture": return (args.path as string | null) ?? null;
     case "set_profile_avatar": profiles = profiles.map((x) => x.id === args.id ? { ...x, avatar: (args.path as string | null) ?? null, avatarV: Date.now() } : x); return null;
     case "delete_profile": profiles = profiles.filter((x) => x.id !== args.id); return null;
     case "switch_profile": {

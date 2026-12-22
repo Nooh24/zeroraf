@@ -531,50 +531,118 @@ pub fn save_profile(state: State<'_, AppState>, profile: Profile) -> R<Profile> 
     db::save_profile(&state.db.lock().unwrap(), &profile)
 }
 
-/// Picture for the platform screen background: stored as home_bg.jpg (at most
-/// 2560 px wide). Returns its path; None removes it.
+/// Store a picture the user chose for part of the interface (the platform
+/// screen, a folder's tile or background) under `pictures/<slot>_<time>.jpg`,
+/// at most 2560 px wide, and return its path; None removes the slot's picture.
+/// A new name each time keeps the interface from showing a cached old one.
 #[tauri::command]
-pub fn set_home_background(path: Option<String>) -> R<Option<String>> {
-    // A new name each time, so the interface never shows a cached older picture.
-    let dir = crate::paths::data_dir();
+pub fn save_picture(slot: String, path: Option<String>) -> R<Option<String>> {
+    if slot.is_empty() || !slot.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return Err("bad slot".into());
+    }
+    let dir = crate::paths::data_dir().join("pictures");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let prefix = format!("{slot}_");
     let old: Vec<_> = std::fs::read_dir(&dir)
-        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| {
-            p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("home_bg") && n.ends_with(".jpg"))
-        }).collect())
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| {
+                    p.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+                        n.strip_prefix(&prefix).and_then(|r| r.strip_suffix(".jpg")).is_some_and(|t| t.chars().all(|c| c.is_ascii_digit()))
+                    })
+                })
+                .collect()
+        })
         .unwrap_or_default();
     let Some(path) = path else {
-        for p in old { let _ = std::fs::remove_file(p); }
+        for p in old {
+            let _ = std::fs::remove_file(p);
+        }
         return Ok(None);
     };
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    let dest = dir.join(format!("home_bg_{stamp}.jpg"));
     let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
     let img = image::load_from_memory(&bytes).map_err(|e| format!("الصورة غير صالحة: {e}"))?;
     let img = if img.width() > 2560 { img.resize(2560, 2560, image::imageops::FilterType::Lanczos3) } else { img };
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let dest = dir.join(format!("{slot}_{stamp}.jpg"));
     let file = std::fs::File::create(&dest).map_err(|e| e.to_string())?;
     let mut w = std::io::BufWriter::new(file);
     let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut w, 90);
     image::DynamicImage::ImageRgb8(img.to_rgb8()).write_with_encoder(enc).map_err(|e| e.to_string())?;
-    for p in old.into_iter().filter(|p| *p != dest) { let _ = std::fs::remove_file(p); }
+    drop(w);
+    for p in old {
+        let _ = std::fs::remove_file(p);
+    }
     Ok(Some(dest.to_string_lossy().into_owned()))
 }
 
-/// Set (`path`) or remove (None) a profile picture: cropped to a 320 px square.
+/// 0.6.0 name for the platform-screen picture.
 #[tauri::command]
-pub fn set_profile_avatar(id: i64, path: Option<String>) -> R<()> {
-    let dest = crate::paths::avatars_dir().join(format!("{id}.jpg"));
+pub fn set_home_background(path: Option<String>) -> R<Option<String>> {
+    save_picture("home".into(), path)
+}
+
+/// Part of a picture kept as a profile picture: the top-left corner as a
+/// fraction of the width and height, and the side of the square as a fraction
+/// of the picture's shorter side. Out-of-range values are clamped.
+#[derive(Debug, Clone, Copy, serde::Deserialize)]
+pub struct AvatarCrop {
+    pub x: f64,
+    pub y: f64,
+    pub size: f64,
+}
+
+/// Square in pixels for `crop` inside a `w`×`h` picture (None = the centre).
+pub fn crop_rect(w: u32, h: u32, crop: Option<AvatarCrop>) -> (u32, u32, u32) {
+    let m = w.min(h).max(1) as f64;
+    let Some(c) = crop else {
+        let side = m as u32;
+        return ((w - side) / 2, (h - side) / 2, side);
+    };
+    let side = (c.size.clamp(0.05, 1.0) * m).round().max(1.0);
+    let x = (c.x * w as f64).round().clamp(0.0, w as f64 - side);
+    let y = (c.y * h as f64).round().clamp(0.0, h as f64 - side);
+    (x as u32, y as u32, side as u32)
+}
+
+/// Set (`path`) or remove (None) a profile picture. The full picture is kept
+/// as `<id>_src.jpg` so its borders can be adjusted again later; `crop` picks
+/// the square that is shown (None = the centre).
+#[tauri::command]
+pub fn set_profile_avatar(id: i64, path: Option<String>, crop: Option<AvatarCrop>) -> R<()> {
+    let dir = crate::paths::avatars_dir();
+    let dest = dir.join(format!("{id}.jpg"));
+    let src = dir.join(format!("{id}_src.jpg"));
     let Some(path) = path else {
         let _ = std::fs::remove_file(&dest);
+        let _ = std::fs::remove_file(&src);
         return Ok(());
     };
     let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
     let img = image::load_from_memory(&bytes).map_err(|e| format!("الصورة غير صالحة: {e}"))?;
-    let img = img.resize_to_fill(320, 320, image::imageops::FilterType::Lanczos3);
-    std::fs::create_dir_all(crate::paths::avatars_dir()).map_err(|e| e.to_string())?;
-    let file = std::fs::File::create(&dest).map_err(|e| e.to_string())?;
-    let mut w = std::io::BufWriter::new(file);
-    let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut w, 90);
-    image::DynamicImage::ImageRgb8(img.to_rgb8()).write_with_encoder(enc).map_err(|e| e.to_string())
+    let img = if img.width().max(img.height()) > 1600 { img.resize(1600, 1600, image::imageops::FilterType::Lanczos3) } else { img };
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let write = |p: &std::path::Path, im: &image::DynamicImage| -> R<()> {
+        let file = std::fs::File::create(p).map_err(|e| e.to_string())?;
+        let mut w = std::io::BufWriter::new(file);
+        let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut w, 90);
+        image::DynamicImage::ImageRgb8(im.to_rgb8()).write_with_encoder(enc).map_err(|e| e.to_string())
+    };
+    write(&src, &img)?;
+    let (x, y, side) = crop_rect(img.width(), img.height(), crop);
+    let face = img.crop_imm(x, y, side, side).resize_exact(320, 320, image::imageops::FilterType::Lanczos3);
+    write(&dest, &face)
+}
+
+/// The full picture behind a profile picture, for adjusting its borders.
+#[tauri::command]
+pub fn avatar_source(id: i64) -> Option<String> {
+    let dir = crate::paths::avatars_dir();
+    [dir.join(format!("{id}_src.jpg")), dir.join(format!("{id}.jpg"))]
+        .into_iter()
+        .find(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned())
 }
 
 #[tauri::command]

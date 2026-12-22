@@ -155,11 +155,6 @@ function placeOne(el: HTMLDivElement, d: number, { w, vw, layout, pop }: Size) {
     x = Math.sin(a) * radius;
     z = (Math.cos(a) - 1) * radius - t * w * 0.2;
     rot = -a * 57.3 * 0.9; // faces turn away with the curve: the sides of the boxes show
-  } else if (!pop) {
-    // In line: every case keeps the same spacing and depth.
-    x = d * w * (layout === "big" ? 0.78 : 0.66);
-    rot = -s * t * 24;
-    z = -t * w * 0.2;
   } else if (layout === "big") {
     // One big case in front, the next ones slightly turned at the sides.
     x = s * (t * w * 1.2 + Math.max(ad - 1, 0) * w * 0.62);
@@ -172,11 +167,8 @@ function placeOne(el: HTMLDivElement, d: number, { w, vw, layout, pop }: Size) {
     rot = -s * t * 52;
     z = -t * w * 0.6 - Math.max(ad - 1, 0) * 14;
   }
-  if (pop) {
-    // The selected game steps forward with room on both sides.
-    x += s * t * w * 0.24;
-    z += (1 - t) * w * 0.32;
-  }
+  // "pop": the selected game steps forward; the cases stay side by side.
+  if (pop) z += (1 - t) * w * 0.22;
   const half = vw / 2;
   // Fade out toward the screen edges.
   const fade = Math.max(0, Math.min(1, (half * 0.98 - Math.abs(x)) / (half * 0.38)));

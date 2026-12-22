@@ -11,7 +11,7 @@ import { setLanguage } from "./lib/i18n";
 import { applyFont } from "./lib/fonts";
 import { CustomizePanel } from "./components/CustomizePanel";
 import { api, fileUrl, onEvent, ready } from "./api";
-import { setNativePad, useActions } from "./input/input";
+import { IGNORED, setNativePad, useActions } from "./input/input";
 import { Home } from "./components/Home";
 import { Boot } from "./components/Boot";
 import { configureSound, play } from "./lib/sound";
@@ -43,7 +43,7 @@ const DEFAULT_SETTINGS: Settings = {
   intro: true, homeScreen: true, updateUrl: "",
   music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc",
   language: "ar", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop",
-  homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55,
+  homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {},
 };
 
 // UI state that survives restarts (view choices only; library data lives in SQLite).
@@ -151,7 +151,7 @@ export default function App() {
       setSettings(s);
       configureSound(s.sounds, s.soundVolume, s.soundPack);
       setLanguage(s.language === "en" ? "en" : "ar");
-      configureMusic(s.music, s.musicVolume);
+      configureMusic(s.music, s.musicVolume, s.musicStyle ?? "platform");
       configureRumble(s.rumble);
       api.listProfiles().then((p) => {
         setProfile(p.profiles.find((x) => x.id === p.active) ?? null);
@@ -192,7 +192,7 @@ export default function App() {
     document.documentElement.style.setProperty("--bg-strength", String(settings.bgStrength));
   }, [settings.bgStrength]);
   useEffect(() => configureSound(settings.sounds, settings.soundVolume, settings.soundPack), [settings.sounds, settings.soundVolume, settings.soundPack]);
-  useEffect(() => configureMusic(settings.music, settings.musicVolume), [settings.music, settings.musicVolume]);
+  useEffect(() => configureMusic(settings.music, settings.musicVolume, settings.musicStyle ?? "platform"), [settings.music, settings.musicVolume, settings.musicStyle]);
   useEffect(() => setLanguage(settings.language === "en" ? "en" : "ar"), [settings.language]);
   useEffect(() => applyFont(settings.language === "en" ? "en" : "ar", settings.fontAr, settings.fontEn), [settings.language, settings.fontAr, settings.fontEn]);
   useEffect(() => {
@@ -309,6 +309,7 @@ export default function App() {
   };
 
   // Shelf input (bottom of the handler stack).
+  const [customFolder, setCustomFolder] = useState<string | null>(null);
   const jumpTimer = useRef<number>();
   useActions((a) => {
     switch (a) {
@@ -319,15 +320,13 @@ export default function App() {
       case "x": return game && setOverlay("game");
       case "y": return game && setOverlay("details");
       case "r3": return game && setOverlay("viewer");
-      case "l3": return setOverlay("customize");
+      case "l3": setCustomFolder(null); return setOverlay("customize");
       case "start": return setOverlay("menu");
       case "select": return setSearchOpen(true);
       case "b":
         if (query) setQuery("");
         else if (settings.homeScreen) setView("home");
         return;
-      case "lt": return select(0);
-      case "rt": return select(list.length - 1);
       case "lb": case "rb": {
         const i = jumpIndex(list, index, a === "rb" ? 1 : -1);
         select(i);
@@ -337,6 +336,7 @@ export default function App() {
         return;
       }
       case "guide": api.showWindow(); return;
+      default: return IGNORED;
     }
   }, view === "shelf" && !spinning);
 
@@ -367,7 +367,7 @@ export default function App() {
         <Home games={games} lastGroup={filter.startsWith("group:") ? filter.slice(6) : null} onEnter={enterGroup}
           onMenu={() => setOverlay("menu")} onSettings={() => setOverlay("app")} onLaunch={launch}
           onProfiles={() => setOverlay("profiles")} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile}
-          settings={settings} onCustomize={() => setOverlay("customize")} />
+          settings={settings} onCustomize={(f) => { setCustomFolder(f); setOverlay("customize"); }} />
       )}
 
       {update && view !== "intro" && view !== "boot" && (
@@ -424,7 +424,7 @@ export default function App() {
           onFilter={(f) => { setFilter(f); if (view === "home") setView("shelf"); }} onSort={setSort}
           onHome={goHome} onShowHidden={setShowHidden} onClose={() => setOverlay(null)}
           onRandom={randomPick} onStats={() => setOverlay("stats")} onProfiles={() => setOverlay("profiles")}
-          onCustomize={() => setOverlay("customize")}
+          onCustomize={() => { setCustomFolder(null); setOverlay("customize"); }}
           profileName={profile?.name ?? ""}
           onRescan={() => { setOverlay(null); rescan(); }}
           onAddFolder={() => { setOverlay(null); addFolder(); }}
@@ -448,7 +448,7 @@ export default function App() {
         <CoverPicker game={game} kind={artKind} caseStyle={settings.caseStyle} showBand={settings.showBand} onClose={() => setOverlay(pickerReturn)} onChanged={patchGame} toast={toast} />
       )}
       {overlay === "customize" && (
-        <CustomizePanel settings={settings} onChange={setSettings} onClose={() => setOverlay(null)} toast={toast} focus={view === "home" ? "home" : "shelf"}
+        <CustomizePanel settings={settings} onChange={setSettings} onClose={() => setOverlay(null)} toast={toast} focus={view === "home" ? "home" : "shelf"} folder={view === "home" ? customFolder : null}
           art={(() => { const g = [...games].filter((x) => x.background).sort((a, b) => b.lastPlayed - a.lastPlayed)[0]; return g ? fileUrl(g.background, g.updatedAt) : null; })()} />
       )}
       {overlay === "stats" && <StatsScreen profileName={profile?.name ?? ""} onClose={() => setOverlay(null)} />}

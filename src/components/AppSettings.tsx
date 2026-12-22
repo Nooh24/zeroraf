@@ -13,6 +13,7 @@ import { ButtonGlyph } from "./ButtonGlyph";
 import { SOUND_PACKS, previewPack } from "../lib/sound";
 import type { ShelfLayout, SoundPack } from "../types";
 import { FONTS_AR, FONTS_EN } from "../lib/fonts";
+import { MUSIC_STYLES, configureMusic, playMusic } from "../lib/music";
 
 const TABS = ["عام", "الشكل والصوت", "المنصات", "المجلدات", "المحاكيات", "الأغلفة", "التحديثات"] as const;
 type Tab = (typeof TABS)[number];
@@ -36,6 +37,8 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
   const [s, setS] = useState<Settings>(settings);
   const [tab, setTab] = useState<Tab>("عام");
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((x) => ({ ...x, [k]: v }));
+  // A music style tried here but not saved goes back to the saved one.
+  useEffect(() => () => configureMusic(settings.music, settings.musicVolume, settings.musicStyle ?? "platform"), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
     try {
@@ -142,7 +145,15 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
           <Field label={`مستوى الصوت (${Math.round(s.soundVolume * 100)}%)`}>
             <input data-nav type="range" min={0} max={1} step={0.05} value={s.soundVolume} onChange={(e) => set("soundVolume", Number(e.target.value))} />
           </Field>
-          <Toggle label="موسيقى خلفية هادئة (لكل منصة لحنها)" checked={s.music} onChange={(v) => set("music", v)} />
+          <Toggle label="موسيقى الخلفية" checked={s.music} onChange={(v) => set("music", v)} />
+          <Field label="نوع الموسيقى" hint="اختر نوعاً وستسمعه مباشرة.">
+            <div className="chip-row">
+              {MUSIC_STYLES.map((m) => (
+                <button key={m.id} data-nav data-nav-row="ms" className={`chip ${(s.musicStyle ?? "platform") === m.id ? "on" : ""}`}
+                  onClick={() => { set("musicStyle", m.id); configureMusic(true, s.musicVolume, m.id); playMusic("home"); }}>{m.name}</button>
+              ))}
+            </div>
+          </Field>
           <Field label={`مستوى الموسيقى (${Math.round(s.musicVolume * 100)}%)`}>
             <input data-nav type="range" min={0} max={1} step={0.05} value={s.musicVolume} onChange={(e) => set("musicVolume", Number(e.target.value))} />
           </Field>

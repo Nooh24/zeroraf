@@ -1,3 +1,4 @@
+import type { MusicStyle } from "./lib/music";
 // Shared data shapes. These mirror the Rust structs in src-tauri/src/models.rs
 // (serde serialises them in camelCase).
 
@@ -88,6 +89,9 @@ export interface Settings {
   soundPack: SoundPack;
   shelfLayout: ShelfLayout;
   language: "ar" | "en";
+  musicStyle: MusicStyle;
+  /** Per platform folder on the platform screen, keyed by group. */
+  folders: Record<string, FolderStyle>;
   fontAr: string;
   fontEn: string;
   shelfTop: number; // % of screen height
@@ -141,6 +145,17 @@ export interface ScanReport {
 export type SortMode = "alpha" | "recent" | "playtime" | "added" | "rating";
 
 /** Logical input actions produced by the gamepad / keyboard layer. */
+/** Customisation of one platform folder; empty values keep the default. */
+export interface FolderStyle {
+  name?: string;
+  color?: string;
+  image?: string; // picture on the tile instead of the covers
+  background?: string; // platform-screen background while it is selected
+  bgX?: number;
+  bgY?: number;
+  hidden?: boolean;
+}
+
 export type Action =
   | "up" | "down" | "left" | "right"
   | "a" | "b" | "x" | "y"

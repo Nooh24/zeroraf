@@ -702,6 +702,7 @@ pub fn delete_profile(conn: &Connection, id: i64) -> DbResult<()> {
     conn.execute("DELETE FROM sessions WHERE profile_id=?1", [id]).map_err(e)?;
     conn.execute("DELETE FROM profiles WHERE id=?1", [id]).map_err(e)?;
     let _ = std::fs::remove_file(crate::paths::avatars_dir().join(format!("{id}.jpg")));
+    let _ = std::fs::remove_file(crate::paths::avatars_dir().join(format!("{id}_src.jpg")));
     Ok(())
 }
 

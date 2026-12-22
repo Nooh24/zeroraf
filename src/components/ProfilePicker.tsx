@@ -4,7 +4,8 @@
 import { tr } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import type { Profile, Profiles } from "../types";
-import { api } from "../api";
+import { api, fileUrl, type AvatarCrop as AvatarCropRect } from "../api";
+import { AvatarCrop } from "./AvatarCrop";
 import { Dialog, Field } from "./Dialog";
 import { Avatar } from "./Avatar";
 import { IMAGE_FILTER, pickFile } from "../lib/files";
@@ -38,16 +39,17 @@ export function ProfilePicker({ onClose, onSwitched, toast, welcome }: Props) {
     if (!edit) return;
     try {
       const saved = await api.saveProfile(edit);
-      if (pendingPic) await api.setProfileAvatar(saved.id, pendingPic);
+      if (pendingPic) await api.setProfileAvatar(saved.id, pendingPic.path, pendingPic.crop);
       setPendingPic(undefined);
       setEdit(null);
       load();
     } catch (e) { toast(String(e), true); }
   };
 
-  // Picture: chosen from a file; saved right away for an existing profile,
-  // after "save" for a new one.
-  const [pendingPic, setPendingPic] = useState<string | null | undefined>(undefined);
+  // Picture: chosen from a file, then its borders adjusted in the crop
+  // screen. Saved right away for an existing profile, after "save" for a new one.
+  const [pendingPic, setPendingPic] = useState<{ path: string; crop?: AvatarCropRect } | undefined>(undefined);
+  const [cropping, setCropping] = useState<string | null>(null); // picture path being cropped
   const choosePicture = async () => {
     if (!edit) return;
     const r = await pickFile([IMAGE_FILTER]);
@@ -55,10 +57,24 @@ export function ProfilePicker({ onClose, onSwitched, toast, welcome }: Props) {
     if (typeof r === "string") path = r;
     else if (r) path = URL.createObjectURL(r); // browser preview only
     if (!path) return;
+    try {
+      // A copy inside ZERORAF's folder, so the crop screen can show it.
+      setCropping((await api.savePicture("avatar-pick", path)) ?? path);
+    } catch (e) { toast(String(e), true); }
+  };
+  const adjustPicture = async () => {
+    if (!edit) return;
+    const src = edit.id > 0 ? await api.avatarSource(edit.id).catch(() => null) : pendingPic?.path;
+    if (src) setCropping(src);
+  };
+  const applyCrop = async (crop: AvatarCropRect) => {
+    if (!edit || !cropping) return;
+    const path = cropping;
+    setCropping(null);
     if (edit.id > 0) {
-      try { await api.setProfileAvatar(edit.id, path); load(); setEdit({ ...edit, avatar: path, avatarV: Date.now() }); }
+      try { await api.setProfileAvatar(edit.id, path, crop); load(); setEdit({ ...edit, avatar: edit.avatar ?? path, avatarV: Date.now() }); }
       catch (e) { toast(String(e), true); }
-    } else { setPendingPic(path); setEdit({ ...edit, avatar: path, avatarV: Date.now() }); }
+    } else { setPendingPic({ path, crop }); setEdit({ ...edit, avatar: path, avatarV: Date.now() }); }
   };
   const removePicture = async () => {
     if (!edit) return;
@@ -73,6 +89,7 @@ export function ProfilePicker({ onClose, onSwitched, toast, welcome }: Props) {
   };
 
   return (
+    <>
     <Dialog title={welcome ? "من يلعب؟" : "الملفات الشخصية"} onClose={onClose} wide>
       {edit ? (
         <div className="profile-edit">
@@ -84,6 +101,7 @@ export function ProfilePicker({ onClose, onSwitched, toast, welcome }: Props) {
             <div className="avatar-edit">
               <Avatar profile={edit} />
               <button data-nav data-nav-row="pic" className="btn" onClick={choosePicture}>📷 اختيار صورة</button>
+              {edit.avatar && <button data-nav data-nav-row="pic" className="btn" onClick={adjustPicture}>✂ تعديل الحدود</button>}
               {edit.avatar && <button data-nav data-nav-row="pic" className="btn" onClick={removePicture}>إزالة الصورة</button>}
             </div>
           </Field>
@@ -129,5 +147,7 @@ export function ProfilePicker({ onClose, onSwitched, toast, welcome }: Props) {
         </>
       )}
     </Dialog>
+    {cropping && <AvatarCrop src={fileUrl(cropping, edit?.avatarV || 1) ?? cropping} onDone={applyCrop} onCancel={() => setCropping(null)} />}
+    </>
   );
 }
