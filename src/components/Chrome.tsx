@@ -2,6 +2,7 @@
 // game info under the focused case, and the bottom hint bar.
 
 import { PadBatteryIcon } from "./PadBattery";
+import logoMark from "../assets/logo-mark.svg";
 import { useEffect, useState } from "react";
 import type { Action, Game, PerfStats } from "../types";
 import { api } from "../api";
@@ -32,7 +33,8 @@ export function TopBar({ showPerf, subtitle }: { showPerf: boolean; subtitle: st
   return (
     <header className="topbar">
       <div className="brand" dir="ltr">
-        <div className="brand-name">ZERORAF</div>
+        <div className="brand-name"><img className="brand-mark small" src={logoMark} alt="" draggable={false} />ZERORAF</div>
+        <div className="app-credits" data-no-tr>by Nooh24 · KIRA</div>
         <div className="brand-tagline" dir="rtl">كل ألعابك على رف واحد</div>
         <div className="brand-sub" dir="rtl">{subtitle}</div>
       </div>

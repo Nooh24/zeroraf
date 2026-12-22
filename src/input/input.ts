@@ -108,7 +108,7 @@ export function usePadStyle(): PadStyle {
 }
 
 /** Sony vendor id 054c, or the names DualSense / DualShock / "Wireless Controller". */
-function detectStyle(id: string): PadStyle {
+export function detectStyle(id: string): PadStyle {
   const s = id.toLowerCase();
   if (s.includes("054c") || s.includes("dualsense") || s.includes("dualshock") || s.includes("wireless controller") || s.includes("playstation")) {
     return "playstation";
@@ -184,6 +184,16 @@ export function getRightStick(): { x: number; y: number } {
   return { x: dz(x), y: dz(y) };
 }
 
+// How the quick menu opens from a pad: "combo" = Select + Start (View + Menu,
+// Share/Create + Options) held together; "button" = the Xbox / PS button;
+// "both". With the combo on, Select and Start act when released, so pressing
+// the pair never also opens search or the menu.
+export type GuideMode = "combo" | "button" | "both";
+let guideMode: GuideMode = "combo";
+export function setGuideMode(m: GuideMode) { guideMode = m; }
+let comboLatch = false;
+const deferred = new Set<Action>();
+
 function poll(t: number) {
   const pads = navigator.getGamepads?.() ?? [];
   const now = new Set<Action>();
@@ -199,6 +209,24 @@ function poll(t: number) {
     acts.forEach((a) => now.add(a));
   }
   if (document.hasFocus()) nativePad.forEach((a) => now.add(a));
+  if (guideMode === "combo") now.delete("guide");
+  if (guideMode !== "button") {
+    const sel = now.has("select"), st = now.has("start");
+    if (sel && st) comboLatch = true;
+    if (comboLatch) {
+      if (sel && st) now.add("guide");
+      if (!sel && !st) comboLatch = false;
+      deferred.clear();
+      now.delete("select");
+      now.delete("start");
+    } else {
+      // Select / Start alone: act on release.
+      for (const a of ["select", "start"] as Action[]) {
+        if (now.has(a)) { deferred.add(a); now.delete(a); }
+        else if (deferred.has(a)) { deferred.delete(a); dispatch(a, true); }
+      }
+    }
+  }
   if (fromApi) setRumblePath(false);
   else if (nativePad.size && !sonySeen) setRumblePath(true);
   // Releases

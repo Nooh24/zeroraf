@@ -2,11 +2,13 @@
 // pads from their own reports (see guide.rs and dualsense.rs).
 //
 // A PlayStation pad can show up in XInput too (Steam Input, DS4Windows) as a
-// wired pad with no battery reading; its own report wins. Wired pads with no
-// battery show nothing.
+// wired pad with no battery reading; its own report wins. A connected pad
+// always shows; the battery only when its level is known (Windows gives none
+// for wired pads or Xbox pads on Bluetooth).
 
 import { useSyncExternalStore } from "react";
 import { onEvent } from "../api";
+import { detectStyle } from "../input/input";
 
 export interface Battery { kind: "xbox" | "playstation"; percent: number | null; charging: boolean }
 
@@ -14,9 +16,20 @@ const sources: { xbox: Battery | null; playstation: Battery | null } = { xbox: n
 let current: Battery | null = null;
 const listeners = new Set<() => void>();
 
+/** A pad the webview itself sees (covers pads the backend can't read). */
+let seen: Battery | null = null;
+function scan() {
+  let found: Battery | null = null;
+  for (const p of navigator.getGamepads?.() ?? []) {
+    if (p && p.connected) { found = { kind: detectStyle(p.id) === "playstation" ? "playstation" : "xbox", percent: null, charging: false }; break; }
+  }
+  if (JSON.stringify(found) !== JSON.stringify(seen)) { seen = found; update(); }
+}
+
 function update() {
   const ps = sources.playstation, xb = sources.xbox;
-  const pick = ps && ps.percent !== null ? ps : xb && xb.percent !== null ? xb : null;
+  const known = (b: Battery | null) => b && b.percent !== null;
+  const pick = known(ps) ? ps : known(xb) ? xb : ps ?? xb ?? seen;
   if (JSON.stringify(pick) === JSON.stringify(current)) return;
   current = pick;
   listeners.forEach((l) => l());
@@ -36,6 +49,10 @@ function start() {
   started = true;
   onEvent<Battery | null>("pad-battery", (b) => receive(b));
   onEvent<string>("pad-battery-gone", (kind) => receive(null, kind as Battery["kind"]));
+  window.addEventListener("gamepadconnected", scan);
+  window.addEventListener("gamepaddisconnected", scan);
+  setInterval(scan, 3000);
+  scan();
   // Development: window.__padBattery({ kind: "xbox", percent: 40, charging: false })
   (window as unknown as { __padBattery: (b: Battery | null, kind?: Battery["kind"]) => void }).__padBattery = receive;
 }
@@ -77,8 +94,15 @@ function PadShape({ kind }: { kind: Battery["kind"] }) {
 
 export function PadBatteryIcon() {
   const b = usePadBattery();
-  if (!b || b.percent === null) return null;
+  if (!b) return null;
   const pct = b.percent;
+  if (pct === null) {
+    return (
+      <div className="pad-battery" title="يد التحكم متصلة" aria-label="يد التحكم متصلة">
+        <PadShape kind={b.kind} />
+      </div>
+    );
+  }
   const low = pct <= 20 && !b.charging;
   const title = `بطارية يد التحكم: ${pct}%${b.charging ? " (يشحن)" : ""}`;
   return (

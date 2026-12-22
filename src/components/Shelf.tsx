@@ -9,7 +9,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Game, ShelfLayout } from "../types";
-import { GameCase } from "./GameCase";
+import { BackCase, GameCase } from "./GameCase";
+import { getRightStick } from "../input/input";
 import { DIGITAL_RATIO, PHYSICAL_MAX_RATIO } from "../lib/platforms";
 
 const WINDOW = 9; // cases mounted on each side of the selection
@@ -27,9 +28,11 @@ interface Props {
   sizeShare: number;
   /** "pop": space around the selected game and brought forward; "flat": in line with the rest. */
   focusStyle: "pop" | "flat";
+  /** Right stick turns the focused box in place (off while a dialog is open). */
+  spinActive?: boolean;
 }
 
-export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, showBand, layout, sizeShare, focusStyle }: Props) {
+export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, showBand, layout, sizeShare, focusStyle, spinActive = true }: Props) {
   const nodes = useRef(new Map<number, HTMLDivElement>());
   const pos = useRef(index);
   const vel = useRef(0);
@@ -86,6 +89,45 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
     return () => cancelAnimationFrame(raf);
   }, [size]);
 
+  // Right stick: the focused box turns in place among the others (free turn
+  // left / right, a little tilt up / down); let go and it settles back to its
+  // front after a moment.
+  const spin = useRef<HTMLDivElement | null>(null);
+  const spinOn = useRef(spinActive);
+  spinOn.current = spinActive;
+  const turn = useRef({ cur: { y: 0, x: 0 }, goal: { y: 0, x: 0 } });
+  // A newly focused box starts from its front.
+  useEffect(() => { turn.current = { cur: { y: 0, x: 0 }, goal: { y: 0, x: 0 } }; }, [index]);
+  useEffect(() => {
+    let raf = 0, last = performance.now(), idle = 0;
+    const tick = (t: number) => {
+      const dt = Math.min(50, t - last) / 1000;
+      last = t;
+      const { cur, goal } = turn.current;
+      const s = spinOn.current ? getRightStick() : { x: 0, y: 0 };
+      if (s.x || s.y) {
+        idle = 0;
+        goal.y += s.x * 240 * dt;
+        goal.x = Math.max(-30, Math.min(30, goal.x - s.y * 140 * dt));
+      } else if ((idle += dt) > 1.2) {
+        goal.y = Math.round(goal.y / 360) * 360; // back to the front, the short way
+        goal.x = 0;
+      }
+      const k = 1 - Math.pow(0.002, dt);
+      cur.y += (goal.y - cur.y) * k;
+      cur.x += (goal.x - cur.x) * k;
+      const el = spin.current;
+      if (el) {
+        const turning = Math.abs(cur.y % 360) > 0.5 || Math.abs(cur.x) > 0.5;
+        el.style.transform = turning ? `rotateX(${cur.x.toFixed(2)}deg) rotateY(${cur.y.toFixed(2)}deg)` : "";
+        el.parentElement?.classList.toggle("spinning", turning);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
   // Mouse wheel scrolls the shelf.
   const wheelLock = useRef(0);
   const onWheel = (e: React.WheelEvent) => {
@@ -118,7 +160,14 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
             }}
             onClick={() => (i === index ? onLaunch(i) : onSelect(i))}
           >
-            <GameCase game={games[i]} hi={Math.abs(i - index) <= 1} caseStyle={caseStyle} showBand={showBand} />
+            {i === index ? (
+              <div className="case-spin" ref={spin}>
+                <GameCase game={games[i]} hi caseStyle={caseStyle} showBand={showBand} />
+                <div className="spin-back"><BackCase game={games[i]} caseStyle={caseStyle} showBand={showBand} /></div>
+              </div>
+            ) : (
+              <GameCase game={games[i]} hi={Math.abs(i - index) <= 1} caseStyle={caseStyle} showBand={showBand} />
+            )}
           </div>
         ))}
       </div>

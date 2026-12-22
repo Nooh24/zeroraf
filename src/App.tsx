@@ -15,7 +15,7 @@ import { WhatsNew } from "./components/WhatsNew";
 import { APP_VERSION, CHANGELOG, changesSince, type Release } from "./lib/changelog";
 import { GuideMenu } from "./components/GuideMenu";
 import { api, fileUrl, onEvent, ready } from "./api";
-import { IGNORED, getRightStick, setNativePad, setNativeStick, useActions } from "./input/input";
+import { IGNORED, setGuideMode, setNativePad, setNativeStick, useActions } from "./input/input";
 import { Home } from "./components/Home";
 import { Boot } from "./components/Boot";
 import { configureSound, play } from "./lib/sound";
@@ -48,7 +48,7 @@ const DEFAULT_SETTINGS: Settings = {
   intro: true, homeScreen: true, updateUrl: "",
   music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc",
   language: "ar", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop",
-  homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "",
+  homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo",
 };
 
 // UI state that survives restarts (view choices only; library data lives in SQLite).
@@ -231,6 +231,8 @@ export default function App() {
     return () => window.removeEventListener("zeroraf-guide", open);
   }, []);
 
+  useEffect(() => { setGuideMode(settings.guideMode ?? "combo"); }, [settings.guideMode]);
+
   // Accent colour as a CSS variable.
   useEffect(() => {
     document.documentElement.style.setProperty("--accent", settings.accentColor);
@@ -405,24 +407,6 @@ export default function App() {
     }
   }, view === "shelf" && !spinning);
 
-  // Moving the right stick on the shelf turns the box straight away: the 3D
-  // view opens and follows the stick (no R3 needed).
-  const stickOpens = view === "shelf" && !overlay && !spinning && !searchOpen && !!game && !pinFor && !news;
-  useEffect(() => {
-    if (!stickOpens) return;
-    let raf = 0;
-    let armed = false; // the stick must be let go first (e.g. right after closing the view)
-    const tick = () => {
-      const s = getRightStick();
-      const m = Math.hypot(s.x, s.y);
-      if (m < 0.25) armed = true;
-      else if (armed && m > 0.5) { setOverlay("viewer"); return; }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [stickOpens, setOverlay]);
-
   // Home screen keys (B / Guide there do nothing harmful).
   const homeVisible = view === "home";
 
@@ -487,6 +471,7 @@ export default function App() {
       {list.length > 0 ? (
         <>
           <Shelf games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand} layout={settings.shelfLayout ?? "arc"} sizeShare={settings.shelfSize ?? 0.48} focusStyle={settings.focusStyle ?? "pop"}
+            spinActive={!overlay && !searchOpen && !spinning}
             onSelect={select} onLaunch={(i) => launch(list[i])} />
           <GameInfo game={game} />
         </>

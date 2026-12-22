@@ -1,9 +1,9 @@
 [package]
 name = "zeroraf"
-version = "0.8.1"
+version = "0.8.2"
 description = "ZERORAF - a controller-first game launcher for Windows"
 edition = "2021"
-authors = ["Nooh24", "KIRA7LL"]
+authors = ["Nooh24", "KIRA"]
 license-file = "../LICENSE"
 repository = "https://github.com/Nooh24/zeroraf"
 publish = false

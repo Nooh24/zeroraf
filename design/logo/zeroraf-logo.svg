@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 220" width="880" height="220">
+  <!-- ZERORAF horizontal logo for dark backgrounds (transparent). Letters are hand-built paths, no font needed. -->
+  <defs>
+    <linearGradient id="zl-z" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8fd0ff"/>
+      <stop offset="0.55" stop-color="#4ea6ff"/>
+      <stop offset="1" stop-color="#2a6cff"/>
+    </linearGradient>
+    <linearGradient id="zl-raf" gradientUnits="userSpaceOnUse" x1="360" y1="0" x2="612" y2="100">
+      <stop offset="0" stop-color="#6bb8ff"/>
+      <stop offset="1" stop-color="#3a86ff"/>
+    </linearGradient>
+    <linearGradient id="zl-case" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d6e6ff"/>
+    </linearGradient>
+    <clipPath id="zl-cap"><rect x="-10" y="0" width="660" height="100"/></clipPath>
+  </defs>
+
+  <!-- symbol (same geometry as zeroraf-mark.svg) -->
+  <g transform="translate(-14 -5) scale(0.46)">
+    <g transform="translate(0 10)">
+      <g fill="url(#zl-case)">
+        <rect x="128" y="88" width="46" height="100" rx="8"/>
+        <rect x="186" y="112" width="46" height="76" rx="8"/>
+        <rect x="244" y="96" width="46" height="92" rx="8" transform="rotate(16 244 188)"/>
+      </g>
+      <g fill="#0b1830" opacity="0.32">
+        <rect x="139" y="104" width="24" height="9" rx="3"/>
+        <rect x="197" y="128" width="24" height="9" rx="3"/>
+        <rect x="255" y="112" width="24" height="9" rx="3" transform="rotate(16 244 188)"/>
+      </g>
+      <path fill="url(#zl-z)" stroke="url(#zl-z)" stroke-width="8" stroke-linejoin="round"
+            d="M118 206 H394 V240 L206 354 H394 V394 H118 V360 L306 246 H118 Z"/>
+    </g>
+  </g>
+
+  <!-- divider -->
+  <rect x="200" y="62" width="3" height="104" rx="1.5" fill="#ffffff" opacity="0.14"/>
+
+  <!-- wordmark: cap height 100, letter width 72, advance 90 -->
+  <g transform="translate(228 64)" clip-path="url(#zl-cap)" fill="none" stroke-width="18" stroke-linejoin="miter">
+    <!-- ZERO -->
+    <g stroke="#f2f6ff">
+      <path fill="#f2f6ff" stroke="none" d="M0 0 H72 V18 L26 82 H72 V100 H0 V82 L46 18 H0 Z"/>
+      <path transform="translate(90 0)" d="M72 9 H9 V91 H72 M9 50 H62"/>
+      <path transform="translate(180 0)" d="M9 100 V9 H45 A18 18 0 0 1 63 27 V40 A18 18 0 0 1 45 58 H9 M40 58 L70 100"/>
+      <rect transform="translate(270 0)" x="9" y="9" width="54" height="82" rx="20"/>
+    </g>
+    <!-- RAF -->
+    <g stroke="url(#zl-raf)">
+      <path transform="translate(360 0)" d="M9 100 V9 H45 A18 18 0 0 1 63 27 V40 A18 18 0 0 1 45 58 H9 M40 58 L70 100"/>
+      <path transform="translate(450 0)" d="M9 100 V27 A18 18 0 0 1 27 9 H45 A18 18 0 0 1 63 27 V100 M9 60 H63"/>
+      <path transform="translate(540 0)" d="M72 9 H9 V100 M9 54 H60"/>
+    </g>
+  </g>
+</svg>

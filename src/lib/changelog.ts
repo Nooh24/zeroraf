@@ -7,6 +7,29 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.8.2",
+    ar: [
+      "شعار جديد للتطبيق.",
+      "أيقونة يد التحكم ترجع تظهر دائماً ما دامت اليد متصلة، والبطارية تظهر لما يعرف Windows مستواها.",
+      "أسماء المطورين تحت اسم التطبيق.",
+      "للاقتراحات: حساب تيليجرام @V3VNL في الإعدادات ← التحديثات.",
+      "القائمة السريعة بـ Select + Start معاً (View + Menu أو Share + Options) بدل زر Xbox / PS، حتى ما تتعارض مع شريط ألعاب Windows أو Steam. تقدر ترجع للزر من الإعدادات ← الشكل والصوت.",
+      "العصا اليمنى تلف العلبة مكانها على الرف بين الألعاب، وتشوف وجهها الخلفي، وترجع لوحدها لما تتركها.",
+      "كل مجلد منصة له أيقونة تميّزه.",
+      "التخصيص: أشرطة التكبير والتصغير صارت تزيد لليمين، وأسهم موضع الخلفية تحرك العرض بنفس اتجاهها.",
+    ],
+    en: [
+      "A new app logo.",
+      "The controller icon shows again whenever a pad is connected; the battery shows when Windows knows its level.",
+      "The developers' names under the app name.",
+      "Suggestions: Telegram @V3VNL in Settings → Updates.",
+      "The quick menu opens with Select + Start together (View + Menu or Share + Options) instead of the Xbox / PS button, so it no longer clashes with the Windows Game Bar or Steam. The button can be turned back on in Settings.",
+      "The right stick turns the box in place on the shelf, shows its back, and lets it settle back when released.",
+      "Each platform folder has its own icon.",
+      "Customize: sliders grow to the right, and the background position arrows move the view their own way.",
+    ],
+  },
+  {
     version: "0.8.1",
     ar: [
       "قائمة «ما الجديد» تظهر بعد كل تحديث (وتلقاها في الإعدادات ← التحديثات).",

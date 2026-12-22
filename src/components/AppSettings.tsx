@@ -193,6 +193,14 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
             <input data-nav type="range" min={0} max={1} step={0.05} value={s.musicVolume} onChange={(e) => set("musicVolume", Number(e.target.value))} />
           </Field>
           <Toggle label="اهتزاز يد التحكم" checked={s.rumble} onChange={(v) => set("rumble", v)} />
+          <Field label="فتح القائمة السريعة من اليد">
+            <select data-nav value={s.guideMode ?? "combo"} onChange={(e) => set("guideMode", e.target.value as "combo" | "button" | "both")}>
+              <option value="combo">Select + Start معاً</option>
+              <option value="button">زر Xbox / PS</option>
+              <option value="both">الاثنين</option>
+            </select>
+          </Field>
+          <p className="muted small">زر Xbox يفتح أيضاً شريط ألعاب Windows، وزر PS قد يفتح Steam. مع «Select + Start» ما يتعارض مع أي قائمة ثانية. لإيقاف شريط ألعاب Windows من زر اليد: إعدادات Windows ← الألعاب ← Game Bar.</p>
         </section>
       )}
 
@@ -393,8 +401,13 @@ function UpdateTab({ url, onUrl, toast }: { url: string; onUrl: (v: string) => v
       {showNews && <WhatsNew releases={CHANGELOG} onClose={() => setShowNews(false)} />}
       <div className="about">
         <h3 dir="ltr">ZERORAF <small className="muted">{APP_VERSION}</small></h3>
-        <p dir="ltr" className="muted">© 2026 Nooh24 & KIRA7LL. All rights reserved. · جميع الحقوق محفوظة</p>
-        <p dir="ltr" className="muted" data-no-tr>Developed by Nooh24 · KIRA7LL</p>
+        <p dir="ltr" className="muted">© 2026 Nooh24 & KIRA. All rights reserved. · جميع الحقوق محفوظة</p>
+        <p dir="ltr" className="muted" data-no-tr>Developed by Nooh24 · KIRA</p>
+        <div className="btn-row">
+          <button data-nav className="btn" onClick={() => api.openUrl("https://t.me/V3VNL").catch(() => {})}>
+            💬 للاقتراحات: تيليجرام <span dir="ltr">@V3VNL</span>
+          </button>
+        </div>
         <div dir="ltr" className="muted font-credits" data-no-tr>
           <p>Fonts, licensed under the SIL Open Font License 1.1 (openfontlicense.org):</p>
           <p>Cairo © 2009 The Cairo Project Authors · Tajawal © Google Inc. · IBM Plex Sans Arabic © 2019 IBM Corp.</p>

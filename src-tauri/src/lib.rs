@@ -95,6 +95,7 @@ pub fn run() {
     let conn = db::open().expect("failed to open the ZERORAF database");
     backup::fix_paths(&conn, &paths::data_dir());
     let settings = db::get_settings(&conn);
+    guide::set_mode(&settings.guide_mode);
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

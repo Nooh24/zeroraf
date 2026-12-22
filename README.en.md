@@ -22,7 +22,7 @@ Get the latest `ZERORAF_x.y.z_x64-setup.exe` from [Releases](https://github.com/
 
 ## New in 0.8.0
 
-- **Quick menu on the Guide or PS button:** back to the game, close it, browse ZERORAF while it runs, or sleep, restart or shut down the PC (with a confirmation).
+- **Quick menu on Select + Start together** (or the Guide / PS button, set in Settings): back to the game, close it, browse ZERORAF while it runs, or sleep, restart or shut down the PC (with a confirmation).
 - **Controller battery** next to the clock: Xbox pads through Windows, PS4 and PS5 pads from the pad itself.
 - **Big screens and TVs:** automatic interface size (enlarged on 4K screens), a TV safe margin, the mouse cursor hidden while you play with a controller, and the button hints raised off the screen edge.
 - **Themes:** five ready-made themes; save your current look under a name and switch in one press.
@@ -50,6 +50,10 @@ Get the latest `ZERORAF_x.y.z_x64-setup.exe` from [Releases](https://github.com/
 - **Controller rumble** and **PS4 / PS5 pads over cable or Bluetooth** with no extra software.
 - **In-app updates**, signed.
 
+## Suggestions
+
+Ideas and feedback: Telegram [@V3VNL](https://t.me/V3VNL)
+
 ## Controls
 
 | Action | Xbox | PlayStation | Keyboard |
@@ -64,7 +68,7 @@ Get the latest `ZERORAF_x.y.z_x64-setup.exe` from [Releases](https://github.com/
 | Fast move, 10 games | LT / RT | L2 / R2 | PageUp / PageDown |
 | Turn the box | right stick or R3 | right stick or R3 | R |
 | Customise | L3 | L3 | C |
-| Quick menu | Guide | PS | H |
+| Quick menu | View + Menu together (or Guide) | Share + Options together (or PS) | H |
 
 ## Building
 
@@ -82,9 +86,9 @@ Your data is kept in `%APPDATA%\GameShelf`.
 
 ## Copyright and licence
 
-© 2026 [Nooh24](https://github.com/Nooh24) and KIRA7LL. All rights reserved.
+© 2026 [Nooh24](https://github.com/Nooh24) and KIRA. All rights reserved.
 
-Developers: Nooh24 · KIRA7LL
+Developers: Nooh24 · KIRA
 
 ZERORAF is proprietary, not open source. The code is published to be read. Personal use is free; copying, modifying, republishing, selling it or using its name needs written permission. See [LICENSE](LICENSE).
 

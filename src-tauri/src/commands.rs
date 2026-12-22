@@ -379,6 +379,7 @@ pub fn get_settings(state: State<'_, AppState>) -> Settings {
 #[tauri::command]
 pub fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> R<Settings> {
     db::save_settings(&state.db.lock().unwrap(), &settings)?;
+    crate::guide::set_mode(&settings.guide_mode);
     if let Err(e) = crate::set_autostart(settings.autostart) {
         log::warn!("autostart: {e}");
     }

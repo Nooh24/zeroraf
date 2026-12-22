@@ -301,11 +301,14 @@ pub fn spawn(app: AppHandle) {
                             if r2 { pressed.push("rt") }
                             pressed.sort_unstable();
                         }
-                        if ps && !ps_was {
+                        // Quick menu: the PS button and / or Share + Options together.
+                        let combo = pressed.contains(&"select") && pressed.contains(&"start");
+                        let open = (crate::guide::button_opens() && ps) || (crate::guide::combo_opens() && combo);
+                        if open && !ps_was {
                             crate::show_main_window(&app);
                             let _ = app.emit("guide-pressed", ());
                         }
-                        ps_was = ps;
+                        ps_was = open;
                         if pressed != last {
                             let _ = app.emit("ps-pad", &pressed);
                             last = pressed;

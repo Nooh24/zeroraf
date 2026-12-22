@@ -97,6 +97,8 @@ export interface Settings {
   themes: SavedTheme[];
   breakMinutes: number; // break reminder, 0 = off
   seenVersion: string; // last version whose "What's new" was shown
+  /** Quick menu from a pad: Select + Start together, the Xbox / PS button, or both. */
+  guideMode: "combo" | "button" | "both";
   tvMargin: number; // % of the screen kept clear at the edges
   fontAr: string;
   fontEn: string;

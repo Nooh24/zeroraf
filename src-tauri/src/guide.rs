@@ -8,7 +8,20 @@
 //!
 //! PlayStation pads are handled in `dualsense.rs` (direct HID).
 
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::Duration;
+
+/// 0 = Select + Start together, 1 = the Xbox / PS button, 2 = both.
+static MODE: AtomicU8 = AtomicU8::new(0);
+
+pub fn set_mode(mode: &str) {
+    MODE.store(match mode { "button" => 1, "both" => 2, _ => 0 }, Ordering::Relaxed);
+}
+pub fn button_opens() -> bool { MODE.load(Ordering::Relaxed) != 0 }
+pub fn combo_opens() -> bool { MODE.load(Ordering::Relaxed) != 1 }
+
+const BACK: u16 = 0x0020;
+const START: u16 = 0x0010;
 use tauri::{AppHandle, Emitter};
 
 #[repr(C)]
@@ -114,7 +127,8 @@ pub fn spawn(app: AppHandle) {
                 }
                 any_connected = true;
                 first_pad.get_or_insert(i as u32);
-                let down = st.buttons & GUIDE != 0;
+                let down = (button_opens() && st.buttons & GUIDE != 0)
+                    || (combo_opens() && st.buttons & (BACK | START) == BACK | START);
                 if down && !*prev {
                     crate::show_main_window(&app);
                     let _ = app.emit("guide-pressed", ());

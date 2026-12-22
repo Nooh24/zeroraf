@@ -15,6 +15,8 @@ import { fileUrl } from "../api";
 import { ButtonGlyph } from "./ButtonGlyph";
 import { Avatar } from "./Avatar";
 import { PadBatteryIcon } from "./PadBattery";
+import { FolderEmblem } from "./FolderEmblem";
+import logoMark from "../assets/logo-mark.svg";
 
 interface Props {
   games: Game[];
@@ -178,7 +180,11 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
       )}
       <div className="home-battery"><PadBatteryIcon /></div>
       <div className="home-head" dir="ltr">
-        <span className="home-brand">ZERORAF</span>
+        <img className="brand-mark" src={logoMark} alt="" draggable={false} />
+        <span className="home-brand-block">
+          <span className="home-brand">ZERORAF</span>
+          <span className="app-credits" data-no-tr>by Nooh24 · KIRA</span>
+        </span>
         {profile && (
           <button className="home-profile" tabIndex={-1} onClick={onProfiles}>
             <Avatar profile={profile} small />
@@ -243,8 +249,8 @@ function TileFace({ t }: { t: Tile }) {
       </div>
     );
   }
-  // Every folder (and All games) has the same face: a mosaic of its games
-  // (or the user's own picture) behind the library emblem, and its name.
+  // Every folder: a mosaic of its games (or the user's own picture) behind
+  // an emblem of its kind of device (All games: the library), and its name.
   return (
     <div className="tile-face">
       {t.image ? <div className="tile-art" style={{ backgroundImage: `url("${t.image}")` }} /> : (
@@ -255,12 +261,7 @@ function TileFace({ t }: { t: Tile }) {
       )}
       <div className="tile-shade" />
       {!t.image && (
-        <svg className="tile-emblem" viewBox="0 0 64 64" aria-hidden>
-          <rect x="6" y="14" width="14" height="40" rx="2.5" />
-          <rect x="24" y="10" width="14" height="44" rx="2.5" />
-          <rect x="43" y="15" width="13" height="39" rx="2.5" transform="rotate(12 49 34)" />
-          <path d="M4 58h56" strokeWidth="3" strokeLinecap="round" />
-        </svg>
+        <FolderEmblem platform={t.key} />
       )}
       <div className="tile-label">{t.key === null && t.label === "ALL" ? "كل الألعاب" : t.label}</div>
     </div>

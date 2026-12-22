@@ -17,8 +17,9 @@ const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 
 export function BgPosition({ url, x, y, onChange, row = "bp" }: Props) {
   const drag = useRef<{ sx: number; sy: number; x: number; y: number; w: number; h: number } | null>(null);
-  // Moving the picture right shows more of its left side: the position goes down.
-  const move = (dx: number, dy: number) => onChange(clamp(x - dx * STEP), clamp(y - dy * STEP));
+  // The arrows move the view over the picture: → shows more of its right
+  // side, ↓ more of its bottom (dragging still moves the picture itself).
+  const move = (dx: number, dy: number) => onChange(clamp(x + dx * STEP), clamp(y + dy * STEP));
 
   return (
     <div className="bg-pos-wrap">
