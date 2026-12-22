@@ -135,8 +135,9 @@ pub fn spawn(app: AppHandle) {
                     });
                     if last_battery.as_ref() != Some(&now) {
                         // A PlayStation pad sends its own; only clear when an Xbox pad was shown.
-                        if now.is_some() || last_battery.as_ref().is_some_and(|b| b.is_some()) {
-                            let _ = app.emit("pad-battery", &now);
+                        match &now {
+                            Some(b) => { let _ = app.emit("pad-battery", b); }
+                            None => { let _ = app.emit("pad-battery-gone", "xbox"); }
                         }
                         last_battery = Some(now);
                     }

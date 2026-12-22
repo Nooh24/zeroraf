@@ -1,21 +1,43 @@
 // Controller battery, next to the clock: Xbox pads through XInput, PS4 / PS5
 // pads from their own reports (see guide.rs and dualsense.rs).
+//
+// A PlayStation pad can show up in XInput too (Steam Input, DS4Windows) as a
+// wired pad with no battery reading; its own report wins. Wired pads with no
+// battery show nothing.
 
 import { useSyncExternalStore } from "react";
 import { onEvent } from "../api";
 
 export interface Battery { kind: "xbox" | "playstation"; percent: number | null; charging: boolean }
 
+const sources: { xbox: Battery | null; playstation: Battery | null } = { xbox: null, playstation: null };
 let current: Battery | null = null;
 const listeners = new Set<() => void>();
-const set = (b: Battery | null) => { current = b; listeners.forEach((l) => l()); };
+
+function update() {
+  const ps = sources.playstation, xb = sources.xbox;
+  const pick = ps && ps.percent !== null ? ps : xb && xb.percent !== null ? xb : null;
+  if (JSON.stringify(pick) === JSON.stringify(current)) return;
+  current = pick;
+  listeners.forEach((l) => l());
+}
+
+/** "pad-battery" carries one source; null clears the source it names (or both). */
+function receive(b: Battery | null, kind?: Battery["kind"]) {
+  if (b) sources[b.kind] = b;
+  else if (kind) sources[kind] = null;
+  else { sources.xbox = null; sources.playstation = null; }
+  update();
+}
+
 let started = false;
 function start() {
   if (started) return;
   started = true;
-  onEvent<Battery | null>("pad-battery", set);
+  onEvent<Battery | null>("pad-battery", (b) => receive(b));
+  onEvent<string>("pad-battery-gone", (kind) => receive(null, kind as Battery["kind"]));
   // Development: window.__padBattery({ kind: "xbox", percent: 40, charging: false })
-  (window as unknown as { __padBattery: typeof set }).__padBattery = set;
+  (window as unknown as { __padBattery: (b: Battery | null, kind?: Battery["kind"]) => void }).__padBattery = receive;
 }
 
 export function usePadBattery(): Battery | null {
@@ -23,21 +45,52 @@ export function usePadBattery(): Battery | null {
   return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => current);
 }
 
+/** Simple pad outlines drawn for ZERORAF (not any maker's artwork). */
+function PadShape({ kind }: { kind: Battery["kind"] }) {
+  if (kind === "playstation") {
+    // Long grips, a touch pad between the two halves, sticks low and in line.
+    return (
+      <svg viewBox="0 0 40 26" className="pad-shape" aria-hidden>
+        <path className="pad-body" d="M11 3h18c3.2 0 5.6 1.8 6.6 4.8l3.2 10.6c.9 3-1 5.6-3.8 5.6-1.6 0-2.8-.8-3.6-2.2L28.6 18H11.4l-2.8 3.8C7.8 23.2 6.6 24 5 24c-2.8 0-4.7-2.6-3.8-5.6L4.4 7.8C5.4 4.8 7.8 3 11 3z" />
+        <rect className="pad-detail" x="15" y="5" width="10" height="6" rx="1.6" />
+        <circle className="pad-detail" cx="14.5" cy="14.5" r="2.2" />
+        <circle className="pad-detail" cx="25.5" cy="14.5" r="2.2" />
+        <path className="pad-detail" d="M7.5 8.6v3.8M5.6 10.5h3.8" strokeWidth="1.4" strokeLinecap="round" />
+        <circle className="pad-dot" cx="32.5" cy="8.6" r="1" /><circle className="pad-dot" cx="32.5" cy="12.4" r="1" />
+        <circle className="pad-dot" cx="30.6" cy="10.5" r="1" /><circle className="pad-dot" cx="34.4" cy="10.5" r="1" />
+      </svg>
+    );
+  }
+  // Rounder body, offset sticks (left stick high, right stick low), a round centre button.
+  return (
+    <svg viewBox="0 0 40 26" className="pad-shape" aria-hidden>
+      <path className="pad-body" d="M12 3.5c2.6 0 4.2 1.2 8 1.2s5.4-1.2 8-1.2c3.6 0 6 2.2 7.2 5.8l2.6 8.4c1.1 3.6-.9 6.3-3.8 6.3-2 0-3.2-1.2-4.4-3.2l-1.4-2.4h-16.4l-1.4 2.4c-1.2 2-2.4 3.2-4.4 3.2-2.9 0-4.9-2.7-3.8-6.3l2.6-8.4C6 5.7 8.4 3.5 12 3.5z" />
+      <circle className="pad-detail" cx="20" cy="8.6" r="1.9" />
+      <circle className="pad-detail" cx="11.6" cy="10" r="2.3" />
+      <circle className="pad-detail" cx="24.6" cy="15" r="2.1" />
+      <path className="pad-detail" d="M15.2 13.4v3.8M13.3 15.3h3.8" strokeWidth="1.4" strokeLinecap="round" />
+      <circle className="pad-dot" cx="29.6" cy="8.2" r="1" /><circle className="pad-dot" cx="29.6" cy="12" r="1" />
+      <circle className="pad-dot" cx="27.7" cy="10.1" r="1" /><circle className="pad-dot" cx="31.5" cy="10.1" r="1" />
+    </svg>
+  );
+}
+
 export function PadBatteryIcon() {
   const b = usePadBattery();
-  if (!b) return null;
+  if (!b || b.percent === null) return null;
   const pct = b.percent;
-  const low = pct !== null && pct <= 20 && !b.charging;
-  const title = pct === null ? "يد التحكم موصولة بالكيبل" : `بطارية يد التحكم: ${pct}%${b.charging ? " (يشحن)" : ""}`;
+  const low = pct <= 20 && !b.charging;
+  const title = `بطارية يد التحكم: ${pct}%${b.charging ? " (يشحن)" : ""}`;
   return (
-    <div className={`pad-battery ${low ? "low" : ""}`} title={title} aria-label={title}>
-      <svg viewBox="0 0 32 20" aria-hidden>
-        <path d="M9 3h14a6 6 0 0 1 5.6 3.9l2 6.2A3.4 3.4 0 0 1 25 16l-3.2-3H10.2L7 16a3.4 3.4 0 0 1-5.6-2.9l2-6.2A6 6 0 0 1 9 3z" />
-      </svg>
+    <div className={`pad-battery ${low ? "low" : ""} ${b.charging ? "charging" : ""}`} title={title} aria-label={title}>
+      <PadShape kind={b.kind} />
       <span className="pad-battery-cell">
-        <i style={{ width: `${pct ?? 100}%` }} />
+        <i style={{ width: `${pct}%` }} />
+        {b.charging && (
+          <svg className="pad-bolt" viewBox="0 0 10 14" aria-hidden><path d="M6 0 1 8h3.2L3.4 14 9 5.6H5.6z" /></svg>
+        )}
       </span>
-      <span className="pad-battery-text">{pct === null ? "🔌" : `${pct}%`}{b.charging ? " ⚡" : ""}</span>
+      <span className="pad-battery-text">{pct}%</span>
     </div>
   );
 }

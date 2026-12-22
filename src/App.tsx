@@ -11,9 +11,11 @@ import { setLanguage } from "./lib/i18n";
 import { applyFont } from "./lib/fonts";
 import { CustomizePanel } from "./components/CustomizePanel";
 import { PinPad } from "./components/PinPad";
+import { WhatsNew } from "./components/WhatsNew";
+import { APP_VERSION, CHANGELOG, changesSince, type Release } from "./lib/changelog";
 import { GuideMenu } from "./components/GuideMenu";
 import { api, fileUrl, onEvent, ready } from "./api";
-import { IGNORED, setNativePad, useActions } from "./input/input";
+import { IGNORED, getRightStick, setNativePad, setNativeStick, useActions } from "./input/input";
 import { Home } from "./components/Home";
 import { Boot } from "./components/Boot";
 import { configureSound, play } from "./lib/sound";
@@ -46,7 +48,7 @@ const DEFAULT_SETTINGS: Settings = {
   intro: true, homeScreen: true, updateUrl: "",
   music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc",
   language: "ar", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop",
-  homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0,
+  homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "",
 };
 
 // UI state that survives restarts (view choices only; library data lives in SQLite).
@@ -104,6 +106,9 @@ export default function App() {
     setKidsLock(!!me?.kids && p.profiles.some((x) => !x.kids && x.hasPin));
   }, []);
   const [askWho, setAskWho] = useState(false);
+  // "What's new" after an update: waiting for the first screen, then shown.
+  const [news, setNews] = useState<Release[] | null>(null);
+  const [newsPending, setNewsPending] = useState<Release[] | null>(null);
   const [spinning, setSpinning] = useState(false);
 
   const toast = useCallback((msg: string, error = false) => {
@@ -186,6 +191,14 @@ export default function App() {
       setView(s.intro ? "intro" : s.homeScreen ? "home" : "shelf");
       await reload();
       setLoaded(true);
+      if (s.seenVersion !== APP_VERSION) {
+        // Upgraded from a version before 0.8.1 (nothing recorded): this version's list.
+        // A first install (empty library) only records the version.
+        const hadLibrary = (await api.listGames().catch(() => [])).length > 0;
+        const list = s.seenVersion ? changesSince(s.seenVersion) : hadLibrary ? CHANGELOG.filter((r) => r.version === APP_VERSION) : [];
+        if (list.length) setNewsPending(list);
+        else api.saveSettings({ ...s, seenVersion: APP_VERSION }).then(setSettings).catch(() => {});
+      }
       if (s.scanOnStart) rescan();
       // In-app updates: quietly ask whether a newer version is published.
       api.checkUpdate().then((u) => u && setUpdate(u)).catch(() => {});
@@ -206,6 +219,7 @@ export default function App() {
       // Guide / Home: the quick menu (back to the game, close it, power).
       onEvent("guide-pressed", () => setOverlay("guide")),
       onEvent<string[]>("ps-pad", (p) => setNativePad(p)),
+      onEvent<[number, number]>("ps-stick", (v) => setNativeStick(v)),
       onEvent<number>("update-progress", (p) => setUpdating(p)),
     ];
     return () => { subs.forEach((p) => p.then((u) => u())); };
@@ -243,7 +257,8 @@ export default function App() {
   // "Who's playing?" once the intro is over (only with more than one profile).
   useEffect(() => {
     if (askWho && (view === "home" || view === "shelf")) { setAskWho(false); setOverlay("whoplays"); }
-  }, [askWho, view]);
+    else if (newsPending && !overlay && (view === "home" || view === "shelf")) { setNews(newsPending); setNewsPending(null); }
+  }, [askWho, view, newsPending, overlay]);
 
   // Background music follows the screen: calm theme on the platform screen,
   // the platform family's theme on a shelf, silence while a game runs.
@@ -369,10 +384,18 @@ export default function App() {
         if (query) setQuery("");
         else if (settings.homeScreen) setView("home");
         return;
+      // R2 / L2: fast moves, 10 games right / left (held: repeats).
+      case "lt": case "rt": {
+        const i = Math.max(0, Math.min(list.length - 1, index + (a === "rt" ? 10 : -10)));
+        if (i === index) return IGNORED;
+        return select(i);
+      }
       case "lb": case "rb": {
-        const i = jumpIndex(list, index, a === "rb" ? 1 : -1);
+        const byLetter = filter !== "recent" && sort === "alpha";
+        const i = jumpIndex(list, index, a === "rb" ? 1 : -1, byLetter);
+        if (i === index) return IGNORED;
         select(i);
-        setJumpHint(jumpLabel(list[i]));
+        setJumpHint(byLetter ? jumpLabel(list[i]) : "");
         clearTimeout(jumpTimer.current);
         jumpTimer.current = window.setTimeout(() => setJumpHint(""), 700);
         return;
@@ -381,6 +404,24 @@ export default function App() {
       default: return IGNORED;
     }
   }, view === "shelf" && !spinning);
+
+  // Moving the right stick on the shelf turns the box straight away: the 3D
+  // view opens and follows the stick (no R3 needed).
+  const stickOpens = view === "shelf" && !overlay && !spinning && !searchOpen && !!game && !pinFor && !news;
+  useEffect(() => {
+    if (!stickOpens) return;
+    let raf = 0;
+    let armed = false; // the stick must be let go first (e.g. right after closing the view)
+    const tick = () => {
+      const s = getRightStick();
+      const m = Math.hypot(s.x, s.y);
+      if (m < 0.25) armed = true;
+      else if (armed && m > 0.5) { setOverlay("viewer"); return; }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [stickOpens, setOverlay]);
 
   // Home screen keys (B / Guide there do nothing harmful).
   const homeVisible = view === "home";
@@ -526,6 +567,12 @@ export default function App() {
         </div>
       )}
 
+      {news && (
+        <WhatsNew releases={news} onClose={() => {
+          setNews(null);
+          api.saveSettings({ ...settings, seenVersion: APP_VERSION }).then(setSettings).catch(() => {});
+        }} />
+      )}
       {pinFor && (
         <PinPad title="رمز ولي الأمر" hint="هذا ملف أطفال: الإعدادات تحتاج رمز ملف أحد الكبار."
           onCancel={() => setPinFor(null)}

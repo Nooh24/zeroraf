@@ -124,7 +124,11 @@ const BUTTONS: [number, Action][] = [
   [0, "a"], [1, "b"], [2, "x"], [3, "y"], [4, "lb"], [5, "rb"], [6, "lt"], [7, "rt"],
   [8, "select"], [9, "start"], [10, "l3"], [11, "r3"], [12, "up"], [13, "down"], [14, "left"], [15, "right"], [16, "guide"],
 ];
-const REPEATABLE = new Set<Action>(["up", "down", "left", "right", "lb", "rb"]);
+const REPEATABLE = new Set<Action>(["up", "down", "left", "right", "lb", "rb", "lt", "rt"]);
+// Triggers are analog: pressed past 60 %, released under 30 %, so resting
+// noise or a light touch never fires L2 / R2.
+const TRIGGER_ON = 0.6, TRIGGER_OFF = 0.3;
+const triggerDown = new Map<string, boolean>();
 const REPEAT_DELAY = 380;
 const STICK = 0.55;
 
@@ -133,7 +137,17 @@ let polling = false;
 
 function pressedActions(pad: Gamepad): Set<Action> {
   const out = new Set<Action>();
-  for (const [i, a] of BUTTONS) if (pad.buttons[i]?.pressed) out.add(a);
+  for (const [i, a] of BUTTONS) {
+    const btn = pad.buttons[i];
+    if (!btn) continue;
+    if (i === 6 || i === 7) {
+      const key = `${pad.index}:${i}`;
+      const was = triggerDown.get(key) ?? false;
+      const now = was ? btn.value > TRIGGER_OFF : btn.value > TRIGGER_ON;
+      triggerDown.set(key, now);
+      if (now) out.add(a);
+    } else if (btn.pressed) out.add(a);
+  }
   const [x = 0, y = 0] = pad.axes;
   if (x < -STICK) out.add("left");
   if (x > STICK) out.add("right");
@@ -143,19 +157,25 @@ function pressedActions(pad: Gamepad): Set<Action> {
 }
 
 // PS5 / PS4 pad state read natively over HID by the backend ("ps-pad" events).
-// Used only when the Gamepad API doesn't already see a PlayStation pad, so
-// presses are never counted twice.
+// Merged with the Gamepad API as a set, so a press seen by both still counts
+// once. Over Bluetooth Windows may give the webview the pad with a
+// non-standard button layout: such a pad is left to the native reading.
 let nativePad = new Set<Action>();
 export function setNativePad(pressed: string[]) {
   nativePad = new Set(pressed as Action[]);
   if (nativePad.size) setStyle("playstation");
 }
 
+// Right stick of a PlayStation pad read over HID ("ps-stick" events).
+let nativeStick = { x: 0, y: 0 };
+export function setNativeStick(v: [number, number]) { nativeStick = { x: v[0], y: v[1] }; }
+
 /** Right stick (-1..1 each axis, dead zone applied), for free rotation. */
 export function getRightStick(): { x: number; y: number } {
-  let x = 0, y = 0;
+  let x = document.hasFocus() ? nativeStick.x : 0, y = document.hasFocus() ? nativeStick.y : 0;
   for (const pad of navigator.getGamepads?.() ?? []) {
     if (!pad || !pad.connected) continue;
+    if (pad.mapping !== "standard" && detectStyle(pad.id) === "playstation") continue;
     const ax = pad.axes[2] ?? 0, ay = pad.axes[3] ?? 0;
     if (Math.abs(ax) > Math.abs(x)) x = ax;
     if (Math.abs(ay) > Math.abs(y)) y = ay;
@@ -171,12 +191,14 @@ function poll(t: number) {
   let fromApi = false;
   for (const pad of pads) {
     if (!pad || !pad.connected) continue;
-    if (detectStyle(pad.id) === "playstation") sonySeen = true;
+    const sony = detectStyle(pad.id) === "playstation";
+    if (sony && pad.mapping !== "standard") continue; // garbled layout: use the HID reading
+    if (sony) sonySeen = true;
     const acts = pressedActions(pad);
     if (acts.size) { setStyle(detectStyle(pad.id)); fromApi = true; }
     acts.forEach((a) => now.add(a));
   }
-  if (!sonySeen && document.hasFocus()) nativePad.forEach((a) => now.add(a));
+  if (document.hasFocus()) nativePad.forEach((a) => now.add(a));
   if (fromApi) setRumblePath(false);
   else if (nativePad.size && !sonySeen) setRumblePath(true);
   // Releases
@@ -224,8 +246,8 @@ function keyToAction(e: KeyboardEvent): Action | null {
     case "Enter": return "a";
     case "Escape": return "b";
     case "Backspace": return typing ? null : "b";
-    case "PageUp": return "lb";
-    case "PageDown": return "rb";
+    case "PageUp": return "lt";
+    case "PageDown": return "rt";
     case "Home": return "guide";
   }
   if (typing || e.ctrlKey || e.altKey || e.metaKey) {

@@ -96,6 +96,7 @@ export interface Settings {
   uiScale: number; // 0 = automatic
   themes: SavedTheme[];
   breakMinutes: number; // break reminder, 0 = off
+  seenVersion: string; // last version whose "What's new" was shown
   tvMargin: number; // % of the screen kept clear at the edges
   fontAr: string;
   fontEn: string;

@@ -60,8 +60,9 @@ Get the latest `ZERORAF_x.y.z_x64-setup.exe` from [Releases](https://github.com/
 | Details (profiles on the platform screen) | Y | △ | I |
 | Search (stats on the platform screen) | View | Create | F |
 | Menu | Menu | Options | M |
-| Jump by letter | LB / RB | L1 / R1 | Q / W |
-| Turn the box / "What to play?" | R3 | R3 | R |
+| Jump left / right (by letter) | LB / RB | L1 / R1 | Q / W |
+| Fast move, 10 games | LT / RT | L2 / R2 | PageUp / PageDown |
+| Turn the box | right stick or R3 | right stick or R3 | R |
 | Customise | L3 | L3 | C |
 | Quick menu | Guide | PS | H |
 

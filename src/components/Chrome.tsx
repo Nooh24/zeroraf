@@ -107,8 +107,11 @@ export function BottomBar({ position, total, extra }: { position: number; total:
   const hints: Hint[] = [
     { b: "a", label: "تشغيل", action: "a" },
     { b: "dpad", label: "تصفح" },
-    { b: "lb", label: "", action: "lb" },
-    { b: "rb", label: "حرف", action: "rb" },
+    // The bar runs right to left: R before L so the pair reads "L R" on screen.
+    { b: "rb", label: "", action: "rb" },
+    { b: "lb", label: "قفز", action: "lb" },
+    { b: "rt", label: "", action: "rt" },
+    { b: "lt", label: "سريع", action: "lt" },
     { b: "b", label: "المنصات", action: "b" },
     { b: "x", label: "الإعدادات", action: "x" },
     { b: "y", label: "التفاصيل", action: "y" },

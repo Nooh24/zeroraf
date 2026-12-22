@@ -62,19 +62,31 @@ export function letterOf(g: Game): string {
  * alphabet that exists in the list (wrapping Z → A). Works in any sort order:
  * "first game" is the first one with that letter in the current order.
  */
-export function jumpIndex(list: Game[], from: number, dir: 1 | -1): number {
+/**
+ * R1 / L1: always toward the right / left of the shelf (never wrapping round).
+ * Sorted by name: to the next letter group (L1 inside a group first goes to
+ * the group's first game). Any other order: `step` games.
+ */
+export function jumpIndex(list: Game[], from: number, dir: 1 | -1, byLetter = true, step = 5): number {
   if (!list.length) return 0;
-  const letters = Array.from(new Set(list.map(letterOf))).sort((a, b) =>
-    a === "#" ? -1 : b === "#" ? 1 : collator.compare(a, b));
+  const last = list.length - 1;
+  if (!byLetter) return Math.max(0, Math.min(last, from + dir * step));
   const cur = letterOf(list[from]);
-  // L1 inside a letter group first goes back to the group's first game.
-  if (dir < 0) {
-    const first = list.findIndex((g) => letterOf(g) === cur);
-    if (first !== from && first >= 0 && list.slice(first, from).every((g) => letterOf(g) === cur)) return first;
+  let i = from;
+  if (dir > 0) {
+    while (i < last && letterOf(list[i]) === cur) i++;
+    return i;
   }
-  const i = letters.indexOf(cur);
-  const target = letters[(i + dir + letters.length) % letters.length];
-  return Math.max(0, list.findIndex((g) => letterOf(g) === target));
+  // Left: start of this group, or of the previous one when already there.
+  if (i > 0 && letterOf(list[i - 1]) === cur) {
+    while (i > 0 && letterOf(list[i - 1]) === cur) i--;
+    return i;
+  }
+  if (i === 0) return 0;
+  i--;
+  const prev = letterOf(list[i]);
+  while (i > 0 && letterOf(list[i - 1]) === prev) i--;
+  return i;
 }
 
 export function jumpLabel(g: Game | undefined): string {

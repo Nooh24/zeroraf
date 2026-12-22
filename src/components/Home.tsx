@@ -236,9 +236,9 @@ function TileFace({ t }: { t: Tile }) {
   if (t.resume) {
     return (
       <div className="tile-face">
-        {t.art && <div className="tile-art" style={{ backgroundImage: `url("${t.art}")` }} />}
+        {/* One picture only: the game's background art, or its cover when it has none. */}
+        {(t.art || t.covers[0]) && <div className="tile-art" style={{ backgroundImage: `url("${t.art || t.covers[0]}")` }} />}
         <div className="tile-shade" />
-        {t.covers[0] && <img className="tile-resume-cover" src={t.covers[0]} alt="" draggable={false} />}
         <div className="tile-label small">▶ تابع اللعب</div>
       </div>
     );

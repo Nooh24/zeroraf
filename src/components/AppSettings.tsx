@@ -2,7 +2,7 @@
 // appearance, performance overlay, autostart and fullscreen.
 // LB / RB switch tabs.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { EmulatorProfile, Settings } from "../types";
 import { api } from "../api";
 import { Dialog, Field, Toggle } from "./Dialog";
@@ -15,6 +15,8 @@ import type { ShelfLayout, SoundPack } from "../types";
 import { FONTS_AR, FONTS_EN } from "../lib/fonts";
 import { MUSIC_STYLES, configureMusic, playMusic } from "../lib/music";
 import { HelpPages } from "./Help";
+import { WhatsNew } from "./WhatsNew";
+import { APP_VERSION, CHANGELOG } from "../lib/changelog";
 import { BUILT_IN, applyLook, isActive, lookOf } from "../lib/themes";
 
 const TABS = ["عام", "الشكل والصوت", "المنصات", "المجلدات", "المحاكيات", "الأغلفة", "البيانات", "التحديثات", "التعليمات"] as const;
@@ -55,24 +57,31 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
     } catch (e) { toast(`تعذّر الحفظ: ${e}`, true); }
   };
 
+  const tabsRef = useRef<HTMLDivElement>(null);
   const switchTab = (d: number) => setTab((t) => TABS[(TABS.indexOf(t) + d + TABS.length) % TABS.length]);
 
   return (
     <Dialog title="الإعدادات العامة" onClose={onClose} wide className="app-settings"
       onAction={(a) => {
-        if (a === "lb") { switchTab(-1); return true; }
-        if (a === "rb") { switchTab(1); return true; }
+        // R1 to the tab on the right, L1 to the left, in either reading direction.
+        if (a === "lb" || a === "rb") {
+          const rtl = getComputedStyle(tabsRef.current ?? document.body).direction === "rtl";
+          const right = a === "rb";
+          switchTab(right === rtl ? -1 : 1);
+          return true;
+        }
       }}
       footer={<div className="btn-row">
         <button data-nav data-nav-row="f" className="btn primary" onClick={save}>حفظ</button>
         <button data-nav data-nav-row="f" className="btn" onClick={onClose}>إلغاء</button>
       </div>}>
-      <div className="tabs">
-        <ButtonGlyph b="lb" />
+      <div className="tabs" ref={tabsRef}>
+        {/* L1 on the left end, R1 on the right end. */}
+        <span className="tab-glyph-left"><ButtonGlyph b="lb" /></span>
         {TABS.map((t) => (
           <button key={t} className={`tab ${t === tab ? "active" : ""}`} onClick={() => setTab(t)} tabIndex={-1}>{t}</button>
         ))}
-        <ButtonGlyph b="rb" />
+        <span className="tab-glyph-right"><ButtonGlyph b="rb" /></span>
       </div>
 
       {tab === "عام" && (
@@ -346,6 +355,7 @@ function EmulatorTab({ onChanged, toast }: { onChanged: () => void; toast: Props
 // ---------------------------------------------------------------------------
 
 function UpdateTab({ url, onUrl, toast }: { url: string; onUrl: (v: string) => void; toast: Props["toast"] }) {
+  const [showNews, setShowNews] = useState(false);
   const [version, setVersion] = useState("");
   const [state, setState] = useState<"idle" | "checking" | "none" | "available" | "installing">("idle");
   const [found, setFound] = useState("");
@@ -377,8 +387,12 @@ function UpdateTab({ url, onUrl, toast }: { url: string; onUrl: (v: string) => v
       <Field label="رابط ملف التحديثات (latest.json)" hint="اتركه فارغاً لاستخدام الرابط المدمج في البرنامج.">
         <input data-nav dir="ltr" aria-label="رابط التحديثات" value={url} onChange={(e) => onUrl(e.target.value)} placeholder="github.com/Nooh24/zeroraf (الافتراضي)" />
       </Field>
+      <div className="btn-row">
+        <button data-nav className="btn" onClick={() => setShowNews(true)}>📋 ما الجديد في هذه النسخة</button>
+      </div>
+      {showNews && <WhatsNew releases={CHANGELOG} onClose={() => setShowNews(false)} />}
       <div className="about">
-        <h3 dir="ltr">ZERORAF</h3>
+        <h3 dir="ltr">ZERORAF <small className="muted">{APP_VERSION}</small></h3>
         <p dir="ltr" className="muted">© 2026 Nooh24 & KIRA7LL. All rights reserved. · جميع الحقوق محفوظة</p>
         <p dir="ltr" className="muted" data-no-tr>Developed by Nooh24 · KIRA7LL</p>
         <div dir="ltr" className="muted font-credits" data-no-tr>

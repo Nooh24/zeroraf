@@ -1,0 +1,62 @@
+// What changed in each version, shown once after an update (and from
+// Settings -> Updates). Newest first. Written in both languages.
+
+export interface Release { version: string; ar: string[]; en: string[] }
+
+export const APP_VERSION: string = __APP_VERSION__;
+
+export const CHANGELOG: Release[] = [
+  {
+    version: "0.8.1",
+    ar: [
+      "قائمة «ما الجديد» تظهر بعد كل تحديث (وتلقاها في الإعدادات ← التحديثات).",
+      "بطاقة «تابع اللعب» تعرض صورة اللعبة مرة وحدة بدل مرتين.",
+      "أيقونة يد التحكم صارت على شكل يد Xbox أو PlayStation، وعلامة الشحن ما تطلع إلا والبطارية تشحن.",
+      "إصلاح يدي PS4 وPS5 بالبلوتوث.",
+      "العلبة تتحرك ثلاثي الأبعاد بالعصا اليمنى مباشرة على الرف، بدون الضغط على R3.",
+      "R1 ينقلك لليمين وL1 لليسار في كل مكان.",
+      "رجع التنقل السريع بـ L2 وR2 على الرف (10 ألعاب بكل ضغطة).",
+      "لوحة الرمز السري: الأعلى والأسفل يتنقلون بين الصفوف.",
+    ],
+    en: [
+      "A \"What's new\" list after every update (also in Settings → Updates).",
+      "The Continue card shows the game's picture once instead of twice.",
+      "The controller icon now looks like an Xbox or PlayStation pad, and the charging sign shows only while charging.",
+      "Fixed PS4 and PS5 pads over Bluetooth.",
+      "Turn the box in 3D with the right stick right on the shelf, without pressing R3.",
+      "R1 moves right and L1 left everywhere.",
+      "Fast moves with L2 and R2 on the shelf are back (10 games a press).",
+      "PIN pad: up and down move between rows.",
+    ],
+  },
+  {
+    version: "0.8.0",
+    ar: [
+      "القائمة السريعة بزر Guide أو PS: الرجوع للعبة، إغلاقها، تصفح ZERORAF وهي شغالة، والسكون وإعادة التشغيل والإطفاء.",
+      "بطارية يد التحكم بجانب الساعة.",
+      "دعم الشاشات الكبيرة والتلفزيون.",
+      "الثيمات، ورمز PIN للملفات، وملف الأطفال.",
+      "النسخ الاحتياطي والاستعادة، وسحب وقت اللعب من Steam، وتذكير الراحة.",
+      "صفحة التعليمات في الإعدادات.",
+    ],
+    en: [
+      "Quick menu on the Guide or PS button: back to the game, close it, browse ZERORAF while it runs, sleep, restart and shut down.",
+      "Controller battery next to the clock.",
+      "Big screens and TVs.",
+      "Themes, profile PINs and kids profiles.",
+      "Backup and restore, Steam play time, break reminder.",
+      "Help pages in Settings.",
+    ],
+  },
+];
+
+/** Versions newer than `since` (all known ones when `since` is empty). */
+export function changesSince(since: string): Release[] {
+  const num = (v: string) => v.split(".").map((x) => parseInt(x, 10) || 0);
+  const newer = (a: string, b: string) => {
+    const [x, y] = [num(a), num(b)];
+    for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+    return false;
+  };
+  return CHANGELOG.filter((r) => !since || newer(r.version, since)).filter((r) => !newer(r.version, APP_VERSION));
+}

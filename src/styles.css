@@ -814,3 +814,19 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .pin-key { font-size: 22px; padding: 12px 0; }
 .kids-tag { color: #4fd18b; }
 .warn { color: #f2b84b; }
+
+/* ---------- 0.8.1: what's new ---------- */
+.whats-new-version h3 { margin: 6px 0 8px; color: var(--accent); }
+.whats-new-version ul { margin: 0 0 14px; padding-inline-start: 20px; display: grid; gap: 8px; line-height: 1.6; }
+
+/* ---------- 0.8.1: controller icon ---------- */
+.pad-battery .pad-shape { width: 30px; height: 20px; }
+.pad-shape .pad-body { fill: rgba(255, 255, 255, 0.88); }
+.pad-shape .pad-detail { fill: rgba(10, 16, 28, 0.55); stroke: rgba(10, 16, 28, 0.55); }
+.pad-shape .pad-dot { fill: rgba(10, 16, 28, 0.6); }
+.pad-battery-cell { display: flex; align-items: center; justify-content: center; }
+.pad-battery-cell i { position: absolute; inset: 1px auto 1px 1px; max-width: calc(100% - 2px); }
+.pad-bolt { position: relative; width: 9px; height: 12px; fill: #fff; stroke: rgba(0, 0, 0, 0.6); stroke-width: 0.8; }
+.pad-battery.charging .pad-battery-cell i { background: #5be38a; }
+.tabs .tab-glyph-left { order: 99; }
+.tabs .tab-glyph-right { order: -1; }

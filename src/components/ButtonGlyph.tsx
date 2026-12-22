@@ -14,7 +14,7 @@ const PS: Record<string, { t: string; c: string }> = {
 };
 const KEYS: Record<B, string> = {
   a: "Enter", b: "Esc", x: "E", y: "I", lb: "Q", rb: "W", lt: "PgUp", rt: "PgDn",
-  start: "M", select: "F", dpad: "←→", guide: "Home", r3: "R", l3: "C",
+  start: "M", select: "F", dpad: "←→", guide: "H", r3: "R", l3: "C",
 };
 const SHOULDER: Record<string, Record<"xbox" | "playstation", string>> = {
   lb: { xbox: "LB", playstation: "L1" }, rb: { xbox: "RB", playstation: "R1" },

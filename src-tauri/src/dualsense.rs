@@ -38,6 +38,31 @@ fn layout(model: Model, report: &[u8]) -> Option<(usize, usize)> {
     (report.len() > buttons + 2).then_some((sticks, buttons))
 }
 
+/// L2 / R2 pull, 0..255.
+fn triggers(model: Model, report: &[u8]) -> Option<(u8, u8)> {
+    let (s, b) = layout(model, report)?;
+    // Full DualSense reports keep the triggers right after the sticks; the
+    // short and DualShock 4 reports keep them after the three button bytes.
+    let at = match (model, report[0]) {
+        (Model::DualSense, 0x31) => s + 4,
+        (Model::DualSense, 0x01) if report.len() >= 64 => s + 4,
+        _ => b + 3,
+    };
+    Some((*report.get(at)?, *report.get(at + 1)?))
+}
+
+/// Pressed past 60 %, released under 30 % (so resting noise never fires).
+fn trigger_state(was: bool, v: u8) -> bool {
+    if was { v > 76 } else { v > 153 }
+}
+
+/// Right stick, -1..1 on each axis (for turning the box).
+fn right_stick(model: Model, report: &[u8]) -> Option<(f32, f32)> {
+    let (s, _) = layout(model, report)?;
+    let v = |b: u8| (b as f32 - 128.0) / 127.0;
+    Some((v(*report.get(s + 2)?).clamp(-1.0, 1.0), v(*report.get(s + 3)?).clamp(-1.0, 1.0)))
+}
+
 /// Pressed logical actions (same names as the UI's Action type).
 fn parse(model: Model, report: &[u8]) -> Option<(Vec<&'static str>, bool)> {
     let (s, b) = layout(model, report)?;
@@ -65,8 +90,10 @@ fn parse(model: Model, report: &[u8]) -> Option<(Vec<&'static str>, bool)> {
         // square, cross, circle, triangle
         if b0 & (1 << bit) != 0 { out.push(name) }
     }
-    for (bit, name) in [(0, "lb"), (1, "rb"), (2, "lt"), (3, "rt"), (4, "select"), (5, "start"), (7, "r3")] {
-        // L1, R1, L2, R2, Create/Share, Options
+    // L2 / R2 come from their analog values (see `triggers`), not these bits,
+    // which are set by the lightest touch.
+    for (bit, name) in [(0, "lb"), (1, "rb"), (4, "select"), (5, "start"), (7, "r3")] {
+        // L1, R1, Create/Share, Options, R3
         if b1 & (1 << bit) != 0 { out.push(name) }
     }
     if b2 & 0x02 != 0 {
@@ -80,7 +107,6 @@ fn parse(model: Model, report: &[u8]) -> Option<(Vec<&'static str>, bool)> {
 /// Pending vibration request from the UI: (strong motor, weak motor, length).
 static RUMBLE: Mutex<Option<(u8, u8, Duration)>> = Mutex::new(None);
 
-/// Vibrate a PlayStation pad read over HID (strong/weak 0..255).
 /// Battery from a full input report: (percent, charging). The short
 /// Bluetooth reports carry no battery.
 fn battery(model: Model, report: &[u8]) -> Option<(u8, bool)> {
@@ -117,6 +143,7 @@ pub struct PadBattery {
     pub charging: bool,
 }
 
+/// Vibrate a PlayStation pad read over HID (strong/weak 0..255).
 pub fn rumble(strong: u8, weak: u8, ms: u64) {
     *RUMBLE.lock().unwrap() = Some((strong, weak, Duration::from_millis(ms.min(2000))));
 }
@@ -192,7 +219,20 @@ fn open(api: &mut HidApi) -> Option<(HidDevice, Model)> {
             continue;
         };
         if let Ok(dev) = d.open_device(api) {
-            log::info!("PlayStation controller connected: {model:?}");
+            log::info!("PlayStation controller connected: {model:?} ({:?})", d.bus_type());
+            // Over Bluetooth the pad starts with short reports (buttons only);
+            // reading its calibration feature report switches it to full
+            // reports (0x31 / 0x11) with the battery. Harmless over USB.
+            // (DualSense: 0x05. DualShock 4: 0x02 over USB, 0x05 over
+            // Bluetooth; both are tried, a failure is only logged.)
+            let ids: &[u8] = if model == Model::DualSense { &[0x05] } else { &[0x02, 0x05] };
+            for &id in ids {
+                let mut feat = [0u8; 64];
+                feat[0] = id;
+                if let Err(e) = dev.get_feature_report(&mut feat) {
+                    log::info!("feature report {id:#04x}: {e}");
+                }
+            }
             return Some((dev, model));
         }
     }
@@ -217,6 +257,8 @@ pub fn spawn(app: AppHandle) {
             let mut bluetooth = false;
             let mut rumble_off: Option<Instant> = None;
             let mut last_battery: Option<(u8, bool)> = None;
+            let mut last_stick = (0.0f32, 0.0f32);
+            let (mut l2, mut r2) = (false, false);
             *RUMBLE.lock().unwrap() = None;
             loop {
                 if let Some((s, w, len)) = RUMBLE.lock().unwrap().take() {
@@ -243,7 +285,22 @@ pub fn spawn(app: AppHandle) {
                                 let _ = app.emit("pad-battery", PadBattery { kind: "playstation", percent: Some(b.0), charging: b.1 });
                             }
                         }
-                        let Some((pressed, ps)) = parse(model, &buf[..n]) else { continue };
+                        if let Some((x, y)) = right_stick(model, &buf[..n]) {
+                            let dz = |v: f32| if v.abs() < 0.18 { 0.0 } else { v };
+                            let now = (dz(x), dz(y));
+                            if (now.0 - last_stick.0).abs() > 0.04 || (now.1 - last_stick.1).abs() > 0.04 || (now != last_stick && now == (0.0, 0.0)) {
+                                last_stick = now;
+                                let _ = app.emit("ps-stick", [now.0, now.1]);
+                            }
+                        }
+                        let Some((mut pressed, ps)) = parse(model, &buf[..n]) else { continue };
+                        if let Some((lv, rv)) = triggers(model, &buf[..n]) {
+                            l2 = trigger_state(l2, lv);
+                            r2 = trigger_state(r2, rv);
+                            if l2 { pressed.push("lt") }
+                            if r2 { pressed.push("rt") }
+                            pressed.sort_unstable();
+                        }
                         if ps && !ps_was {
                             crate::show_main_window(&app);
                             let _ = app.emit("guide-pressed", ());
@@ -258,7 +315,7 @@ pub fn spawn(app: AppHandle) {
                 }
             }
             let _ = app.emit("ps-pad", Vec::<&str>::new());
-            let _ = app.emit("pad-battery", Option::<PadBattery>::None);
+            let _ = app.emit("pad-battery-gone", "playstation");
             log::info!("PlayStation controller disconnected");
             std::thread::sleep(Duration::from_millis(500));
         }
@@ -325,5 +382,29 @@ mod tests {
         assert_eq!(battery(Model::DualShock4, &d), Some((100, false)));
         // Short Bluetooth report: no battery.
         assert_eq!(battery(Model::DualSense, &r[..10]), None);
+    }
+
+    #[test]
+    fn triggers_need_a_real_pull() {
+        let mut r = [0u8; 64];
+        r[0] = 0x01;
+        r[5] = 40; // L2 resting a little
+        r[6] = 200; // R2 pulled
+        assert_eq!(triggers(Model::DualSense, &r), Some((40, 200)));
+        assert!(!trigger_state(false, 40));
+        assert!(trigger_state(false, 200));
+        assert!(trigger_state(true, 100), "stays down until under 30 %");
+        assert!(!trigger_state(true, 60));
+        let mut d = [0u8; 64];
+        d[0] = 0x01;
+        d[8] = 255; // DualShock 4 USB L2
+        assert_eq!(triggers(Model::DualShock4, &d), Some((255, 0)));
+        // The L2 / R2 bits alone no longer count.
+        let mut b = [0u8; 64];
+        b[0] = 0x01;
+        b[1] = 128; b[2] = 128;
+        b[8] = 0x08; // d-pad released
+        b[9] = 0x0C; // L2 + R2 bits
+        assert!(parse(Model::DualSense, &b).unwrap().0.is_empty());
     }
 }

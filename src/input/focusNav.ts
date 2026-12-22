@@ -59,9 +59,25 @@ export function useFocusNav(ref: RefObject<HTMLElement>, active: boolean, opts: 
       focusAt(list[i]);
     };
 
+    // From a stop in a row (button rows, the PIN pad): up / down go to the
+    // nearest stop above / below on screen, not the next one in order.
+    const vertical = (d: 1 | -1) => {
+      if (!cur || i < 0 || !cur.dataset.navRow) return move(d);
+      const c = cur.getBoundingClientRect();
+      const cy = c.top + c.height / 2, cx = c.left + c.width / 2;
+      const cand = list
+        .filter((el) => el !== cur && el.dataset.navRow !== cur.dataset.navRow)
+        .map((el) => { const r = el.getBoundingClientRect(); return { el, dy: (r.top + r.height / 2 - cy) * d, dx: Math.abs(r.left + r.width / 2 - cx) }; })
+        .filter((o) => o.dy > 4);
+      if (!cand.length) return; // edge of the screen: stay put, never step sideways
+      const nearest = Math.min(...cand.map((o) => o.dy));
+      const band = cand.filter((o) => o.dy - nearest < 12).sort((p, q) => p.dx - q.dx);
+      focusAt(band[0].el);
+    };
+
     switch (a) {
-      case "up": return move(-1);
-      case "down": return move(1);
+      case "up": return vertical(-1);
+      case "down": return vertical(1);
       case "left":
       case "right": {
         const dir = a === "right" ? 1 : -1;
@@ -79,13 +95,16 @@ export function useFocusNav(ref: RefObject<HTMLElement>, active: boolean, opts: 
           }
           return;
         }
-        // Stops on the same row move horizontally (RTL-aware: visual left/right).
+        // Stops on the same row: to the nearest one on that side of the
+        // screen (whatever the reading direction of the row).
         const row = cur?.dataset.navRow;
-        if (row) {
-          const same = list.filter((el) => el.dataset.navRow === row);
-          const rtl = getComputedStyle(root).direction === "rtl";
-          const j = same.indexOf(cur!) + (rtl ? -dir : dir);
-          if (same[j]) focusAt(same[j]);
+        if (row && cur) {
+          const x = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+          const cx = x(cur);
+          const next = list
+            .filter((el) => el !== cur && el.dataset.navRow === row && (x(el) - cx) * dir > 2)
+            .sort((p, q) => Math.abs(x(p) - cx) - Math.abs(x(q) - cx))[0];
+          if (next) focusAt(next);
           return;
         }
         return move(dir);

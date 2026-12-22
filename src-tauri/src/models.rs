@@ -198,6 +198,8 @@ pub struct Settings {
     pub themes: Vec<serde_json::Value>,
     /// Break reminder after this many minutes of play (0 = off).
     pub break_minutes: i64,
+    /// Last version whose "What's new" list was shown.
+    pub seen_version: String,
     /// TV mode: keep everything this far (% of the screen) from the edges.
     pub tv_margin: f64,
 }
@@ -264,6 +266,7 @@ impl Default for Settings {
             ui_scale: 0.0,
             themes: Vec::new(),
             break_minutes: 0,
+            seen_version: String::new(),
             tv_margin: 0.0,
             scanners: HashMap::new(),
             indie_folders: vec![],
