@@ -204,6 +204,8 @@ pub struct Settings {
     pub guide_mode: String,
     /// Platform folders in the user's order ("all" = All games).
     pub folder_order: Vec<String>,
+    /// Keyboard keys the user changed: button -> key.
+    pub key_bindings: HashMap<String, String>,
     /// TV mode: keep everything this far (% of the screen) from the edges.
     pub tv_margin: f64,
 }
@@ -224,6 +226,12 @@ pub struct FolderStyle {
     pub bg_x: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bg_y: Option<f64>,
+    /// The user's own emblem (a logo) in place of the drawn device shape.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub emblem: Option<String>,
+    /// The user's own intro (picture, animated picture or video) when the folder opens.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub intro: Option<String>,
     pub hidden: bool,
 }
 
@@ -273,6 +281,7 @@ impl Default for Settings {
             seen_version: String::new(),
             guide_mode: "combo".into(),
             folder_order: Vec::new(),
+            key_bindings: HashMap::new(),
             tv_margin: 0.0,
             scanners: HashMap::new(),
             indie_folders: vec![],

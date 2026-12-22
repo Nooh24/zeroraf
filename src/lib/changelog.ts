@@ -7,6 +7,27 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.9.1",
+    ar: [
+      "شاشة «قيد التشغيل» صار فيها أزرار: A أو B للرجوع للعبة، Start للقائمة السريعة، Y لتصفح ZERORAF. ما تعلق بعد الآن لو برنامج ثاني (Steam أو شريط ألعاب Windows) أخذ زر اليد.",
+      "مفتاح في الإعدادات ← الشكل والصوت يمنع شريط ألعاب Windows من فتح نفسه بزر Xbox.",
+      "شعار وانترو لكل مجلد من عندك: صورة، أو صورة متحركة GIF / WebP، أو فيديو، من التخصيص.",
+      "المحاكي اللي تضيفه بنفسك يروح لمجلد جهازه تلقائياً من اسم البرنامج (PCSX2 ← PS2 ...).",
+      "أزرار الكيبورد تتغير من الإعدادات ← عام، والافتراضية صارت حروف موجودة في كل كيبورد (A / S بدل PgUp / PgDn).",
+      "شريط الأزرار والحقوق أكبر.",
+      "الملف الشخصي بصورته وزر تشغيل وإيقاف الموسيقى في الصفحة اللي تحت شاشة المنصات، وزر الموسيقى أوضح في الإعدادات.",
+    ],
+    en: [
+      "The Now playing screen has buttons: A or B back to the game, Start for the quick menu, Y to browse ZERORAF. No more getting stuck when another app (Steam, the Windows Game Bar) takes the pad's home button.",
+      "A switch in Settings → Look & sound stops the Windows Game Bar opening on the Xbox button.",
+      "Your own logo and intro for each folder: a picture, an animated GIF / WebP, or a video, from Customize.",
+      "A custom emulator goes to its console's folder by its program name (PCSX2 → PS2...).",
+      "Keyboard keys can be changed in Settings → General; the defaults are letters every keyboard has (A / S instead of PgUp / PgDn).",
+      "Bigger button hints and credits.",
+      "Your profile with its picture and a music on/off switch on the page under the platform screen; a clearer music switch in Settings.",
+    ],
+  },
+  {
     version: "0.9.0",
     ar: [
       "انزل بالعصا أو بالسهم لتحت: تحت الرف صفحة لساعات اللعبة وإنجازاتها، وتحت شاشة المنصات صفحة فيها الإعدادات ويدات التحكم والثيمات. الصفحة تنزلق كاملة بدون ما تصغر، وفوق تحت الاسم تشوف أنت في أي مستوى.",

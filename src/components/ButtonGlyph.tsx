@@ -2,7 +2,7 @@
 // follows whichever controller sent the last input: Xbox-style letters,
 // PlayStation-style shapes, or keyboard keys.
 
-import { usePadStyle } from "../input/input";
+import { usePadStyle, keyFor, useKeysVersion } from "../input/input";
 
 type B = "a" | "b" | "x" | "y" | "lb" | "rb" | "lt" | "rt" | "start" | "select" | "dpad" | "guide" | "r3" | "l3";
 
@@ -13,7 +13,7 @@ const PS: Record<string, { t: string; c: string }> = {
   a: { t: "✕", c: "#8fa8ff" }, b: { t: "○", c: "#ff7a8a" }, x: { t: "□", c: "#ff9ee0" }, y: { t: "△", c: "#45d6b5" },
 };
 const KEYS: Record<B, string> = {
-  a: "Enter", b: "Esc", x: "E", y: "I", lb: "Q", rb: "W", lt: "PgUp", rt: "PgDn",
+  a: "Enter", b: "Esc", x: "E", y: "I", lb: "Q", rb: "W", lt: "A", rt: "S",
   start: "M", select: "F", dpad: "←→", guide: "H", r3: "R", l3: "C",
 };
 const SHOULDER: Record<string, Record<"xbox" | "playstation", string>> = {
@@ -25,7 +25,8 @@ const SHOULDER: Record<string, Record<"xbox" | "playstation", string>> = {
 
 export function ButtonGlyph({ b }: { b: B }) {
   const style = usePadStyle();
-  if (style === "keyboard") return <kbd className="glyph key">{KEYS[b]}</kbd>;
+  useKeysVersion();
+  if (style === "keyboard") return <kbd className="glyph key">{(b !== "dpad" && b !== "a" && b !== "b" && keyFor(b)) || KEYS[b]}</kbd>;
   if (b === "dpad") {
     return (
       <svg className="glyph" viewBox="0 0 24 24" width="22" height="22" aria-hidden>

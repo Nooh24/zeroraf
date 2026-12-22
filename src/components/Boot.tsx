@@ -176,3 +176,43 @@ export function Boot({ variant, title, subtitle, colors, onDone }: Props) {
     </div>
   );
 }
+
+/**
+ * The user's own folder intro: a picture (shown 2.5 s), an animated picture
+ * (4 s) or a video (until it ends, 20 s at most). Any button skips it.
+ */
+export function MediaIntro({ src, onDone }: { src: string; onDone: () => void }) {
+  const [leaving, setLeaving] = useState(false);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  const left = useRef(false);
+  const finish = () => {
+    if (left.current) return;
+    left.current = true;
+    setLeaving(true);
+    setTimeout(() => doneRef.current(), 380);
+  };
+  const ext = (src.split("?")[0].split(".").pop() ?? "").toLowerCase();
+  const video = ext === "mp4" || ext === "webm";
+  const animated = ext === "gif" || ext === "webp";
+
+  useActions((a) => {
+    if (["a", "b", "start", "select", "x", "y"].includes(a)) finish();
+    else return IGNORED;
+  });
+  useEffect(() => {
+    const t = setTimeout(finish, video ? 20000 : animated ? 4000 : 2500);
+    const onClick = () => finish();
+    window.addEventListener("pointerdown", onClick);
+    return () => { clearTimeout(t); window.removeEventListener("pointerdown", onClick); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className={`media-intro ${leaving ? "leaving" : ""}`}>
+      {video
+        ? <video src={src} autoPlay playsInline onEnded={finish} onError={finish} />
+        : <img src={src} alt="" draggable={false} onError={finish} />}
+      <div className="skip">أي زر للتخطي</div>
+    </div>
+  );
+}

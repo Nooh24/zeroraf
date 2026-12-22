@@ -477,6 +477,39 @@ pub fn auto_zoom(w: f64, h: f64) -> f64 {
     if z < 1.15 { 1.0 } else { (z * 20.0).round() / 20.0 }.min(3.0)
 }
 
+/// Does Windows' Xbox Game Bar open on the controller's Xbox button?
+/// (HKCU\Software\Microsoft\GameBar\UseNexusForGameBarEnabled; missing = on.)
+#[tauri::command]
+pub fn gamebar_button() -> bool {
+    #[cfg(windows)]
+    {
+        use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+        return RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey(r"Software\Microsoft\GameBar")
+            .and_then(|k| k.get_value::<u32, _>("UseNexusForGameBarEnabled"))
+            .map(|v| v != 0)
+            .unwrap_or(true);
+    }
+    #[allow(unreachable_code)]
+    false
+}
+
+/// Turn the Game Bar's use of the Xbox button on or off (the same switch as
+/// Windows Settings -> Gaming -> Xbox Game Bar), for the signed-in user only.
+#[tauri::command]
+pub fn set_gamebar_button(on: bool) -> R<()> {
+    #[cfg(windows)]
+    {
+        use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+        let (k, _) = RegKey::predef(HKEY_CURRENT_USER)
+            .create_subkey(r"Software\Microsoft\GameBar")
+            .map_err(|e| e.to_string())?;
+        k.set_value("UseNexusForGameBarEnabled", &(on as u32)).map_err(|e| e.to_string())?;
+    }
+    let _ = on;
+    Ok(())
+}
+
 /// Hours and achievements the game's own launcher keeps on this PC
 /// (Steam, GOG Galaxy). Reads files, so it runs off the UI thread.
 #[tauri::command]
@@ -728,6 +761,45 @@ pub fn save_picture(state: State<'_, AppState>, slot: String, path: Option<Strin
     let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut w, 90);
     image::DynamicImage::ImageRgb8(img.to_rgb8()).write_with_encoder(enc).map_err(|e| e.to_string())?;
     drop(w);
+    for p in old {
+        let _ = std::fs::remove_file(p);
+    }
+    Ok(Some(dest.to_string_lossy().into_owned()))
+}
+
+/// Keep a file exactly as it is (a transparent PNG logo, an animated GIF /
+/// WebP, or a short video for a folder intro) under the data folder, in
+/// `slot`; `None` removes it. Returns the stored path.
+#[tauri::command]
+pub fn save_media(slot: String, path: Option<String>) -> R<Option<String>> {
+    const KINDS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "mp4", "webm"];
+    if slot.is_empty() || !slot.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return Err("bad slot".into());
+    }
+    let dir = crate::paths::data_dir().join("media");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let prefix = format!("{slot}_");
+    let old: Vec<std::path::PathBuf> = std::fs::read_dir(&dir)
+        .map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix))).collect())
+        .unwrap_or_default();
+    let Some(path) = path else {
+        for p in old {
+            let _ = std::fs::remove_file(p);
+        }
+        return Ok(None);
+    };
+    let src = std::path::Path::new(&path);
+    let ext = src.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).unwrap_or_default();
+    if !KINDS.contains(&ext.as_str()) {
+        return Err("نوع الملف غير مدعوم".into());
+    }
+    let size = std::fs::metadata(src).map_err(|e| e.to_string())?.len();
+    if size > 200 * 1024 * 1024 {
+        return Err("الملف أكبر من 200 ميقا".into());
+    }
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let dest = dir.join(format!("{slot}_{stamp}.{ext}"));
+    std::fs::copy(src, &dest).map_err(|e| e.to_string())?;
     for p in old {
         let _ = std::fs::remove_file(p);
     }

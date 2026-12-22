@@ -49,6 +49,7 @@ interface Tile {
   resume?: Game;
   art?: string; // full-bleed background (resume tile)
   image?: string; // folder picture chosen by the user
+  emblem?: string; // the user's own logo for the folder
   bgPos?: [number, number];
 }
 
@@ -112,6 +113,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
         label: f.name?.trim() || t.label,
         colors: f.color ? [f.color, t.colors[1]] : t.colors,
         image: f.image ? fileUrl(f.image, 1) ?? undefined : undefined,
+        emblem: f.emblem ? fileUrl(f.emblem, 1) ?? undefined : undefined,
         art: f.background ? fileUrl(f.background, 1) ?? t.art : t.art,
         bgPos: f.background && f.bgX !== undefined ? [f.bgX, f.bgY ?? 50] : undefined,
       };
@@ -264,7 +266,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       </div>
       <div className={`level-page lower ${level ? "here" : ""}`} aria-hidden={!level}>
         <HomeMore settings={settings} active={level === 1} onUp={() => goLevel(0)}
-          onOpenSettings={(t) => onSettings(t)} onApply={onApplySettings} />
+          onOpenSettings={(t) => onSettings(t)} onApply={onApplySettings} profile={profile} onProfiles={onProfiles} />
       </div>
       <footer className="bottombar home-hints">
         <div className="hints">
@@ -321,9 +323,9 @@ function TileFace({ t }: { t: Tile }) {
         </div>
       )}
       <div className="tile-shade" />
-      {!t.image && (
-        <FolderEmblem platform={t.key} />
-      )}
+      {!t.image && (t.emblem
+        ? <img className="tile-emblem custom" src={t.emblem} alt="" draggable={false} />
+        : <FolderEmblem platform={t.key} />)}
       <div className="tile-label">{t.key === null && t.label === "ALL" ? "كل الألعاب" : t.label}</div>
     </div>
   );

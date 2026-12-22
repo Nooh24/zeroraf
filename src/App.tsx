@@ -14,13 +14,14 @@ import { PinPad } from "./components/PinPad";
 import { WhatsNew } from "./components/WhatsNew";
 import { APP_VERSION, CHANGELOG, changesSince, type Release } from "./lib/changelog";
 import { GuideMenu } from "./components/GuideMenu";
+import { ButtonGlyph } from "./components/ButtonGlyph";
 import { GameExtrasPage } from "./components/GameExtras";
 import type { Tab as SettingsTab } from "./components/AppSettings";
 import { LevelPeek, useLevelLock } from "./components/Levels";
 import { api, fileUrl, onEvent, ready } from "./api";
-import { IGNORED, setGuideMode, setNativePad, setNativeStick, useActions } from "./input/input";
+import { IGNORED, setGuideMode, setKeyBindings, setNativePad, setNativeStick, useActions } from "./input/input";
 import { Home, folderKeys } from "./components/Home";
-import { Boot } from "./components/Boot";
+import { Boot, MediaIntro } from "./components/Boot";
 import { configureSound, play } from "./lib/sound";
 import { groupInfo } from "./lib/platforms";
 import { Shelf } from "./components/Shelf";
@@ -51,7 +52,7 @@ const DEFAULT_SETTINGS: Settings = {
   intro: true, homeScreen: true, updateUrl: "",
   music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc",
   language: "ar", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop",
-  homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [],
+  homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [], keyBindings: {},
 };
 
 // UI state that survives restarts (view choices only; library data lives in SQLite).
@@ -262,6 +263,7 @@ export default function App() {
   }, [settings.bgStrength]);
   useEffect(() => configureSound(settings.sounds, settings.soundVolume, settings.soundPack), [settings.sounds, settings.soundVolume, settings.soundPack]);
   useEffect(() => configureMusic(settings.music, settings.musicVolume, settings.musicStyle ?? "platform"), [settings.music, settings.musicVolume, settings.musicStyle]);
+  useEffect(() => setKeyBindings(settings.keyBindings), [settings.keyBindings]);
   useEffect(() => setLanguage(settings.language === "en" ? "en" : "ar"), [settings.language]);
   useEffect(() => applyFont(settings.language === "en" ? "en" : "ar", settings.fontAr, settings.fontEn), [settings.language, settings.fontAr, settings.fontEn]);
   // Big screens and TVs: interface size and a safe margin at the edges.
@@ -394,10 +396,15 @@ export default function App() {
   useEffect(() => { if (overlay !== "app") setSettingsTab(undefined); }, [overlay]);
   // A change made outside the settings dialog (a theme from the platform
   // screen's lower page): needs a grown-up's PIN in a kids profile too.
-  const applySettings = (next: Settings) => guard(() => {
-    setSettings(next);
-    api.saveSettings(next).then(setSettings).catch((e) => toast(`تعذّر الحفظ: ${e}`, true));
-  });
+  const applySettings = (next: Settings) => {
+    const save = () => {
+      setSettings(next);
+      api.saveSettings(next).then(setSettings).catch((e) => toast(`تعذّر الحفظ: ${e}`, true));
+    };
+    // Turning the music on or off needs no PIN.
+    const onlyMusic = JSON.stringify({ ...next, music: settings.music }) === JSON.stringify(settings);
+    if (onlyMusic) save(); else guard(save);
+  };
 
   // The shelf's lower page (the focused game's hours and achievements).
   const [shelfLevel, setShelfLevel] = useState(0);
@@ -469,7 +476,10 @@ export default function App() {
         <Boot variant="intro" title="ZERORAF" colors={["#5ab0ff", "#02060d"]}
           onDone={() => setView(settings.homeScreen ? "home" : "shelf")} />
       )}
-      {view === "boot" && bootInfo && (
+      {view === "boot" && bootGroup && settings.folders?.[bootGroup]?.intro && (
+        <MediaIntro src={fileUrl(settings.folders[bootGroup].intro!, 1) ?? ""} onDone={() => setView("shelf")} />
+      )}
+      {view === "boot" && bootInfo && !settings.folders?.[bootGroup!]?.intro && (
         <Boot variant={bootInfo.family} title={bootInfo.label} subtitle={bootInfo.name} colors={bootInfo.colors}
           onDone={() => setView("shelf")} />
       )}
@@ -595,13 +605,10 @@ export default function App() {
       )}
 
       {runningGame && !browsing && (
-        <div className="running">
-          <div className="running-card">
-            <div className="pulse" />
-            <div>قيد التشغيل: <b dir="auto">{runningGame.title}</b></div>
-            <small>سيعود ZERORAF تلقائياً بعد إغلاق اللعبة، أو اضغط زر Guide / Home</small>
-          </div>
-        </div>
+        <RunningScreen title={runningGame.title} active={!overlay}
+          onBack={() => api.minimizeWindow().catch(() => {})}
+          onMenu={() => setOverlay("guide")}
+          onBrowse={() => setBrowsing(true)} />
       )}
 
       {news && (
@@ -631,6 +638,37 @@ export default function App() {
 
       <div className="toasts">
         {toasts.map((t) => <div key={t.id} className={`toast ${t.error ? "error" : ""}`}>{t.msg}</div>)}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * ZERORAF came to the front while a game runs (a launcher took the
+ * controller's home button, or the game was minimised): never a dead end.
+ */
+function RunningScreen({ title, active, onBack, onMenu, onBrowse }: {
+  title: string; active: boolean; onBack: () => void; onMenu: () => void; onBrowse: () => void;
+}) {
+  useActions((a) => {
+    switch (a) {
+      case "a": case "b": return onBack();
+      case "start": case "guide": case "select": return onMenu();
+      case "y": return onBrowse();
+      default: return IGNORED;
+    }
+  }, active);
+  return (
+    <div className="running">
+      <div className="running-card">
+        <div className="pulse" />
+        <div>قيد التشغيل: <b dir="auto">{title}</b></div>
+        <small>يرجع ZERORAF تلقائياً بعد إغلاق اللعبة.</small>
+        <div className="running-actions">
+          <button className="btn primary" onClick={onBack}><ButtonGlyph b="a" /> الرجوع للعبة</button>
+          <button className="btn" onClick={onMenu}><ButtonGlyph b="start" /> القائمة السريعة</button>
+          <button className="btn" onClick={onBrowse}><ButtonGlyph b="y" /> تصفح ZERORAF</button>
+        </div>
       </div>
     </div>
   );

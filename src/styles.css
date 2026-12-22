@@ -961,3 +961,46 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .more-credits { text-align: center; font-size: 13px; color: rgba(255,255,255,.5); letter-spacing: .3px; padding-top: 4px; }
 .more-credits b { color: rgba(255,255,255,.8); }
 @media (max-height: 760px) { .home-more { inset: 130px 4vw 88px; } .more-item, .more-theme { padding: 6px 10px; font-size: 14px; } }
+
+.running-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
+.running-actions .btn { display: inline-flex; align-items: center; gap: 8px; pointer-events: auto; }
+.running, .running-card { pointer-events: auto; }
+
+.tile-emblem.custom { width: 52%; max-height: 40%; object-fit: contain; }
+.media-intro { position: fixed; inset: 0; z-index: 60; background: #000; display: grid; place-items: center; animation: fadein 300ms ease; }
+.media-intro img, .media-intro video { width: 100%; height: 100%; object-fit: cover; }
+.media-intro.contain img { object-fit: contain; }
+.media-intro.leaving { opacity: 0; transition: opacity 380ms ease; }
+.media-intro .skip { position: absolute; bottom: 28px; inset-inline-end: 32px; font-size: 13px; color: rgba(255,255,255,.6); display: flex; gap: 8px; align-items: center; }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- 0.9.1: bigger hint bar and credits ---------- */
+.bottombar { padding-block: 14px; }
+.hints { gap: clamp(10px, 1.3vw, 24px); }
+.hint { font-size: clamp(13px, 1.32vw, 19px); gap: clamp(5px, 0.6vw, 9px); }
+.hint .glyph, .hint kbd { transform: scale(1.18); margin-inline: 2px; }
+.counter { font-size: clamp(14px, 1.2vw, 18px); }
+.app-credits { font-size: 13px; letter-spacing: 0.05em; color: rgba(215, 225, 240, 0.72); margin-top: 3px; }
+.home-brand-block .app-credits { font-size: 14px; }
+.more-credits { font-size: 16px; color: rgba(255,255,255,.7); }
+@media (max-width: 1150px) {
+  .hint { font-size: 12px; }
+  .hint .glyph, .hint kbd { transform: scale(1); }
+}
+
+.more-me { display: flex; flex-direction: column; gap: 4px; padding-block: 10px; }
+.more-profile .avatar { flex: none; }
+.more-profile-text { display: flex; flex-direction: column; line-height: 1.2; }
+.more-profile-text small { font-size: 12px; color: rgba(255,255,255,.55); }
+.more-profile-text b { font-size: 16px; }
+.more-switch { margin-inline-start: auto; width: 38px; height: 20px; border-radius: 99px; background: rgba(255,255,255,.18); position: relative; transition: background 200ms; }
+.more-switch i { position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: inset-inline-start 200ms; }
+.more-switch.on { background: var(--accent); }
+.more-switch.on i { inset-inline-start: 20px; }
+
+.keybinds { margin-top: 18px; }
+.keybinds h3 { margin: 0 0 6px; font-size: 16px; }
+.keybind-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
+.keybind { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 10px;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); color: inherit; font: inherit; font-size: 14px; cursor: pointer; text-align: start; }
+.keybind.waiting { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }

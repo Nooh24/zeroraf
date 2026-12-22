@@ -86,7 +86,7 @@ let settings: Settings = {
   fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
   intro: true, homeScreen: true, updateUrl: "",
-  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc", language: (location.search.includes("lang=en") ? "en" : "ar") as "ar" | "en", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [],
+  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc", language: (location.search.includes("lang=en") ? "en" : "ar") as "ar" | "en", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [], keyBindings: {},
 };
 let emulators: EmulatorProfile[] = [];
 let profiles: Profile[] = [{ id: 1, name: "اللاعب 1", color: "#5ab0ff" }];
@@ -247,6 +247,9 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
     case "retroarch_cores": return ["snes9x", "mesen", "mgba", "genesis_plus_gx", "mupen64plus_next"];
     case "perf_stats": return { cpu: 8 + Math.random() * 20, gpu: 3 + Math.random() * 10, ramUsed: 9.4 * 1024 ** 3, ramTotal: 32 * 1024 ** 3 };
     case "open_data_dir": case "set_fullscreen": case "show_window": case "mute_game": return null;
+    case "save_media": return args.path ?? null;
+    case "gamebar_button": return (globalThis as { __gb?: boolean }).__gb ?? true;
+    case "set_gamebar_button": (globalThis as { __gb?: boolean }).__gb = !!args.on; return null;
     case "game_extras": {
       const g = byId(args.id);
       await sleep(250);

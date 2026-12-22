@@ -3,10 +3,11 @@
 // LB / RB switch tabs.
 
 import { useEffect, useRef, useState } from "react";
-import type { EmulatorProfile, Settings } from "../types";
+import type { EmulatorProfile, Settings, Action } from "../types";
 import { api } from "../api";
 import { Dialog, Field, Toggle } from "./Dialog";
 import { PLATFORMS } from "../lib/platforms";
+import { DEFAULT_KEYS, keyName } from "../input/input";
 import { pickFile } from "../lib/files";
 import { gamesCount } from "../lib/library";
 import { ButtonGlyph } from "./ButtonGlyph";
@@ -134,6 +135,7 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
             </Field>
           )}
           <button data-nav className="btn" onClick={() => api.openDataDir()}>فتح مجلد البيانات</button>
+          <KeyBindings value={s.keyBindings ?? {}} onChange={(v) => set("keyBindings", v)} />
         </section>
       )}
 
@@ -182,12 +184,13 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
           <Field label={`مستوى الصوت (${Math.round(s.soundVolume * 100)}%)`}>
             <input data-nav type="range" min={0} max={1} step={0.05} value={s.soundVolume} onChange={(e) => set("soundVolume", Number(e.target.value))} />
           </Field>
-          <Toggle label="موسيقى الخلفية" checked={s.music} onChange={(v) => set("music", v)} />
+
+          <Toggle label="🎵 تشغيل الموسيقى" checked={s.music} onChange={(v) => { set("music", v); configureMusic(v, s.musicVolume, s.musicStyle ?? "platform"); }} />
           <Field label="نوع الموسيقى" hint="اختر نوعاً وستسمعه مباشرة.">
             <div className="chip-row">
               {MUSIC_STYLES.map((m) => (
                 <button key={m.id} data-nav data-nav-row="ms" className={`chip ${(s.musicStyle ?? "platform") === m.id ? "on" : ""}`}
-                  onClick={() => { set("musicStyle", m.id); configureMusic(true, s.musicVolume, m.id); playMusic("home"); }}>{m.name}</button>
+                  onClick={() => { set("musicStyle", m.id); if (s.music) { configureMusic(true, s.musicVolume, m.id); playMusic("home"); } }}>{m.name}</button>
               ))}
             </div>
           </Field>
@@ -202,7 +205,8 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
               <option value="both">الاثنين</option>
             </select>
           </Field>
-          <p className="muted small">زر Xbox يفتح أيضاً شريط ألعاب Windows، وزر PS قد يفتح Steam. مع «Select + Start» ما يتعارض مع أي قائمة ثانية. لإيقاف شريط ألعاب Windows من زر اليد: إعدادات Windows ← الألعاب ← Game Bar.</p>
+          <GameBarToggle toast={toast} />
+          <p className="muted small">زر Xbox يفتح شريط ألعاب Windows إذا ما أوقفته من هنا، وزر PS يفتح Steam إذا كان Steam شغالاً (أوقفه من Steam ← الإعدادات ← يد التحكم ← «زر Guide يفتح Steam»). مع «Select + Start» ما يتعارض مع أي قائمة ثانية.</p>
         </section>
       )}
 
@@ -299,7 +303,14 @@ function EmulatorTab({ onChanged, toast }: { onChanged: () => void; toast: Props
         <Field label="ملف المحاكي (exe)">
           <div className="inline">
             <input data-nav dir="ltr" aria-label="ملف المحاكي" value={E.exePath} onChange={(e) => set("exePath", e.target.value)} />
-            <button data-nav className="btn" onClick={async () => { const r = await pickFile([{ name: "exe", extensions: ["exe"] }]); if (typeof r === "string") set("exePath", r); }}>…</button>
+            <button data-nav className="btn" onClick={async () => {
+              const r = await pickFile([{ name: "exe", extensions: ["exe"] }]);
+              if (typeof r !== "string") return;
+              set("exePath", r);
+              // A custom emulator goes in its console's folder (PCSX2 -> PS2...).
+              const guess = consoleOfEmulator(r);
+              if (guess && E.platform === "retro") set("platform", guess);
+            }}>…</button>
           </div>
         </Field>
         <Field label="قالب أمر التشغيل" hint="المتغيرات: {emu} {rom} {core} {core_path} {emu_dir} {rom_dir} {rom_name}">
@@ -524,6 +535,86 @@ function Themes({ s, onApply, toast }: { s: Settings; onApply: (next: Settings) 
         <button data-nav data-nav-row="th3" className="btn" onClick={saveCurrent}>💾 حفظ الشكل الحالي كثيم</button>
       </div>
       <p className="muted">الثيم يحفظ اللون والخط والأصوات والموسيقى وشكل الرف وشاشة المنصات وتخصيص المجلدات.</p>
+    </div>
+  );
+}
+
+/** Windows' own switch: does the Xbox button open the Game Bar? */
+function GameBarToggle({ toast }: { toast: (msg: string, error?: boolean) => void }) {
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => { api.gamebarButton().then(setOn).catch(() => setOn(null)); }, []);
+  if (on === null) return null;
+  return (
+    <Toggle label="زر Xbox يفتح شريط ألعاب Windows (Game Bar)" checked={on} onChange={async (v) => {
+      try { await api.setGamebarButton(v); setOn(v); toast(v ? "شريط ألعاب Windows يرجع لزر Xbox" : "زر Xbox ما يفتح شريط ألعاب Windows بعد الآن"); }
+      catch (e) { toast(`تعذّر التغيير: ${e}`, true); }
+    }} />
+  );
+}
+
+/** The console an emulator runs, from its program name (custom emulators). */
+export function consoleOfEmulator(exe: string): string | null {
+  const n = exe.split(/[\\/]/).pop()!.toLowerCase();
+  const rules: [RegExp, string][] = [
+    [/pcsx2|aethersx2|nethersx2/, "ps2"], [/rpcs3/, "ps3"], [/shadps4|spine|fpps4/, "ps4"],
+    [/duckstation|epsxe|pcsx|mednafen|beetle/, "ps1"], [/ppsspp/, "psp"], [/vita3k/, "vita"],
+    [/ryujinx|yuzu|suyu|sudachi|citron|torzu/, "switch"], [/cemu|decaf/, "wiiu"], [/dolphin/, "gamecube"],
+    [/xenia/, "x360"], [/xemu|cxbx/, "xboxog"], [/citra|lime3ds|azahar|panda3ds/, "3ds"], [/melonds|desmume|nogba/, "nds"],
+    [/mgba|visualboy|vba/, "gba"], [/snes9x|bsnes|higan|zsnes/, "snes"], [/project64|mupen|simple64|rmg|ares/, "n64"],
+    [/fceux|nestopia|mesen/, "nes"], [/redream|flycast|demul|nulldc/, "dreamcast"], [/kega|gens|blastem/, "genesis"],
+    [/ssf|yabause|kronos/, "saturn"],
+  ];
+  return rules.find(([re]) => re.test(n))?.[1] ?? null;
+}
+
+const KEY_ACTIONS: [Action, string][] = [
+  ["x", "إعدادات اللعبة / الإعدادات"], ["y", "التفاصيل / الملفات الشخصية"], ["select", "بحث / إحصائيات"],
+  ["start", "القائمة"], ["guide", "القائمة السريعة"], ["lb", "قفز لليسار"], ["rb", "قفز لليمين"],
+  ["lt", "10 ألعاب لليسار"], ["rt", "10 ألعاب لليمين"], ["r3", "عرض العلبة / وش ألعب؟"], ["l3", "التخصيص"],
+];
+
+/** Keyboard keys: press a button, then the new key. */
+function KeyBindings({ value, onChange }: { value: Partial<Record<Action, string>>; onChange: (v: Partial<Record<Action, string>>) => void }) {
+  const [waiting, setWaiting] = useState<Action | null>(null);
+  useEffect(() => {
+    if (!waiting) return;
+    const onKey = (e: KeyboardEvent) => {
+      // Caught before the app's own keys, so the press does nothing else.
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const k = e.key.toLowerCase();
+      if (k === "escape") { setWaiting(null); return; }
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", "enter", "backspace"].includes(k)) return;
+      // A key moves from the button that had it.
+      const next: Partial<Record<Action, string>> = {};
+      for (const [a, key] of Object.entries(value)) if (key !== k) next[a as Action] = key;
+      for (const [a, key] of Object.entries(DEFAULT_KEYS)) if (key === k && a !== waiting && !value[a as Action]) next[a as Action] = "";
+      next[waiting] = k;
+      onChange(next);
+      setWaiting(null);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [waiting, value, onChange]);
+
+  const shown = (a: Action) => {
+    const k = value[a] ?? DEFAULT_KEYS[a];
+    return k ? keyName(k) : "—";
+  };
+  return (
+    <div className="keybinds">
+      <h3>أزرار الكيبورد</h3>
+      <p className="muted small">الأسهم وEnter وEsc تعمل دائماً. اضغط على زر ثم اضغط المفتاح الجديد (Esc للإلغاء).</p>
+      <div className="keybind-grid">
+        {KEY_ACTIONS.map(([a, label]) => (
+          <button key={a} data-nav data-nav-row={`kb${KEY_ACTIONS.findIndex((x) => x[0] === a) >> 1}`} className={`keybind ${waiting === a ? "waiting" : ""}`}
+            onClick={() => setWaiting(waiting === a ? null : a)}>
+            <span>{label}</span>
+            <kbd className="glyph key">{waiting === a ? "…" : shown(a)}</kbd>
+          </button>
+        ))}
+      </div>
+      {Object.keys(value).length > 0 && <button data-nav className="btn small" onClick={() => onChange({})}>المفاتيح الأصلية</button>}
     </div>
   );
 }

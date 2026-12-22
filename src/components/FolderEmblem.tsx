@@ -13,7 +13,7 @@ const FAMILY: Record<string, Shape> = {
   psp: "handheld", vita: "handheld",
   switch: "hybrid", wiiu: "hybrid", wii: "slim", gamecube: "cube",
   snes: "cart", nes: "cart", n64: "cart", genesis: "cart",
-  gb: "pocket", gba: "handheld", nds: "dual",
+  gb: "pocket", gba: "handheld", nds: "dual", "3ds": "dual",
   saturn: "disc", dreamcast: "disc",
   retro: "joystick",
 };

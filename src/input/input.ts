@@ -287,6 +287,46 @@ function isTextField(el: Element | null): boolean {
   return (el as HTMLElement).isContentEditable;
 }
 
+// ---------------------------------------------------------------------------
+// Keyboard keys: letters every keyboard has (even small laptop ones), and
+// each can be changed in Settings -> General. Arrows, Enter and Esc always work.
+
+/** Default letter of each button (e.key, lower case). */
+export const DEFAULT_KEYS: Partial<Record<Action, string>> = {
+  x: "e", y: "i", lb: "q", rb: "w", lt: "a", rt: "s", start: "m", select: "f", r3: "r", l3: "c", guide: "h",
+};
+let customKeys: Partial<Record<Action, string>> = {};
+let byKey = new Map<string, Action>();
+let keysVersion = 0;
+const keyListeners = new Set<() => void>();
+function rebuildKeys() {
+  byKey = new Map();
+  const all = { ...DEFAULT_KEYS, ...customKeys } as Record<string, string>;
+  for (const [a, k] of Object.entries(all)) if (k && !byKey.has(k)) byKey.set(k, a as Action);
+  // A changed key wins over a default letter that is the same key.
+  for (const [a, k] of Object.entries(customKeys)) if (k) byKey.set(k, a as Action);
+  keysVersion++;
+  keyListeners.forEach((l) => l());
+}
+rebuildKeys();
+export function setKeyBindings(map: Partial<Record<Action, string>> | undefined) {
+  customKeys = { ...(map ?? {}) };
+  rebuildKeys();
+}
+/** The key shown for a button in the hints. */
+export function keyFor(a: Action): string | undefined {
+  const k = customKeys[a] ?? DEFAULT_KEYS[a];
+  if (k === "") return "—"; // its key was given to another button
+  return k ? keyName(k) : undefined;
+}
+export function keyName(k: string): string {
+  const names: Record<string, string> = { " ": "Space", tab: "Tab", pageup: "PgUp", pagedown: "PgDn", home: "Home", end: "End", insert: "Ins", delete: "Del", shift: "Shift", control: "Ctrl", alt: "Alt" };
+  return names[k] ?? (k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1));
+}
+export function useKeysVersion() {
+  return useSyncExternalStore((l) => { keyListeners.add(l); return () => keyListeners.delete(l); }, () => keysVersion);
+}
+
 function keyToAction(e: KeyboardEvent): Action | null {
   const typing = isTextField(document.activeElement);
   switch (e.key) {
@@ -297,25 +337,22 @@ function keyToAction(e: KeyboardEvent): Action | null {
     case "Enter": return "a";
     case "Escape": return "b";
     case "Backspace": return typing ? null : "b";
-    case "PageUp": return "lt";
-    case "PageDown": return "rt";
-    case "Home": return "guide";
   }
   if (typing || e.ctrlKey || e.altKey || e.metaKey) {
     if (e.ctrlKey && e.key.toLowerCase() === "f") return "select";
     return null;
   }
-  switch (e.key.toLowerCase()) {
+  const k = e.key.toLowerCase();
+  const mine = byKey.get(k);
+  if (mine) return mine;
+  // Extras for big keyboards (when not taken by a changed key).
+  switch (k) {
     case " ": return "a";
-    case "e": return "x"; // edit game
-    case "i": return "y"; // info / details
-    case "q": return "lb";
-    case "w": return "rb";
-    case "m": case "tab": return "start";
-    case "/": case "f": return "select";
-    case "r": return "r3"; // rotate / view the box
-    case "c": return "l3"; // customise
-    case "h": return "guide"; // quick menu (power, running game)
+    case "pageup": return "lt";
+    case "pagedown": return "rt";
+    case "home": return "guide";
+    case "tab": return "start";
+    case "/": return "select";
   }
   return null;
 }

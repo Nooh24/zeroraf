@@ -6,7 +6,8 @@
 // up at the top (or B) goes back up to the folders.
 
 import { useEffect, useRef, useState } from "react";
-import type { Settings } from "../types";
+import type { Profile, Settings } from "../types";
+import { Avatar } from "./Avatar";
 import { IGNORED, useActions } from "../input/input";
 import { TABS, type Tab } from "./AppSettings";
 import { BUILT_IN, applyLook, isActive } from "../lib/themes";
@@ -25,9 +26,11 @@ interface Props {
   onUp: () => void;
   onOpenSettings: (t: Tab) => void;
   onApply: (s: Settings) => void;
+  profile: Profile | null;
+  onProfiles: () => void;
 }
 
-export function HomeMore({ settings, active, onUp, onOpenSettings, onApply }: Props) {
+export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, profile, onProfiles }: Props) {
   const pads = usePadBatteries();
   const themes = [...BUILT_IN, ...(settings.themes ?? [])];
   // col 0 = settings (left), col 1 = themes (right).
@@ -35,12 +38,17 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply }: Pr
   const [row, setRow] = useState(0);
   const since = useRef(0);
   useEffect(() => { if (active) { since.current = performance.now(); setCol(0); setRow(0); } }, [active]);
-  const len = col === 0 ? TABS.length : themes.length;
+  // Right column: the profile, the music switch, then the themes.
+  const EXTRA = 2;
+  const len = col === 0 ? TABS.length : themes.length + EXTRA;
   const r = Math.min(row, len - 1);
+  const toggleMusic = () => onApply({ ...settings, music: !settings.music });
 
   const activate = () => {
     if (col === 0) onOpenSettings(TABS[r]);
-    else { onApply(applyLook(settings, themes[r].look)); play("select"); }
+    else if (r === 0) onProfiles();
+    else if (r === 1) toggleMusic();
+    else { onApply(applyLook(settings, themes[r - EXTRA].look)); play("select"); }
   };
 
   useActions((a) => {
@@ -49,7 +57,7 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply }: Pr
       case "up": if (r === 0) return onUp(); setRow(r - 1); return;
       case "down": if (r >= len - 1) return IGNORED; setRow(r + 1); return;
       case "left": if (col === 0) return IGNORED; setCol(0); setRow(Math.min(r, TABS.length - 1)); return;
-      case "right": if (col === 1) return IGNORED; setCol(1); setRow(Math.min(r, themes.length - 1)); return;
+      case "right": if (col === 1) return IGNORED; setCol(1); setRow(Math.min(r, themes.length + EXTRA - 1)); return;
       case "a": return activate();
       case "b": return onUp();
       case "guide": case "start": return false;
@@ -79,6 +87,20 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply }: Pr
       </section>
 
       <section className="more-side" dir="rtl">
+        <div className="more-box more-me">
+          <button className={`more-item more-profile ${focus(1, 0)}`} tabIndex={-1}
+            onMouseEnter={() => { setCol(1); setRow(0); }} onClick={onProfiles}>
+            {profile && <Avatar profile={profile} small />}
+            <span className="more-profile-text"><small>الملف الشخصي</small><b dir="auto">{profile?.name ?? "—"}</b></span>
+            <span className="more-go" aria-hidden>‹</span>
+          </button>
+          <button className={`more-item ${focus(1, 1)}`} tabIndex={-1}
+            onMouseEnter={() => { setCol(1); setRow(1); }} onClick={toggleMusic}>
+            <span className="more-icon" aria-hidden>{settings.music ? "🎵" : "🔇"}</span>
+            الموسيقى
+            <span className={`more-switch ${settings.music ? "on" : ""}`} aria-hidden><i /></span>
+          </button>
+        </div>
         <div className="more-box">
           <h3>يدات التحكم</h3>
           {pads.length ? (
@@ -89,9 +111,9 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply }: Pr
           <h3>الثيمات</h3>
           <div className="more-themes">
             {themes.map((t, n) => (
-              <button key={t.name} className={`more-theme ${focus(1, n)} ${isActive(settings, t) ? "on" : ""}`} tabIndex={-1}
+              <button key={t.name} className={`more-theme ${focus(1, n + EXTRA)} ${isActive(settings, t) ? "on" : ""}`} tabIndex={-1}
                 style={{ ["--c" as string]: t.look.accentColor ?? settings.accentColor }}
-                onMouseEnter={() => { setCol(1); setRow(n); }} onClick={() => { onApply(applyLook(settings, t.look)); play("select"); }}>
+                onMouseEnter={() => { setCol(1); setRow(n + EXTRA); }} onClick={() => { onApply(applyLook(settings, t.look)); play("select"); }}>
                 <i aria-hidden />{t.name}
               </button>
             ))}

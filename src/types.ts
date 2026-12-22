@@ -101,6 +101,8 @@ export interface Settings {
   guideMode: "combo" | "button" | "both";
   /** Platform folders in the user's order ("all" = All games). */
   folderOrder: string[];
+  /** Keyboard keys the user changed: button -> key (e.key, lower case). */
+  keyBindings: Partial<Record<Action, string>>;
   tvMargin: number; // % of the screen kept clear at the edges
   fontAr: string;
   fontEn: string;
@@ -163,6 +165,8 @@ export interface FolderStyle {
   background?: string; // platform-screen background while it is selected
   bgX?: number;
   bgY?: number;
+  emblem?: string; // the user's own logo instead of the drawn device shape
+  intro?: string; // the user's own intro: picture, GIF / WebP, or MP4 / WebM video
   hidden?: boolean;
 }
 

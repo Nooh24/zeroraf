@@ -6,7 +6,7 @@ import { useRef } from "react";
 import type { FolderStyle, Settings, ShelfLayout } from "../types";
 import { api, fileUrl } from "../api";
 import { Dialog, Field, Toggle } from "./Dialog";
-import { IMAGE_FILTER, pickFile } from "../lib/files";
+import { IMAGE_FILTER, INTRO_FILTER, LOGO_FILTER, pickFile } from "../lib/files";
 import { BgPosition } from "./BgPosition";
 import { moveFolder } from "./Home";
 import { groupInfo } from "../lib/platforms";
@@ -66,6 +66,20 @@ export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, f
       const stored = await api.savePicture(slotOf(k, part), path);
       setFolder(k, part === "image" ? { image: stored ?? undefined } : { background: stored ?? undefined, bgX: 50, bgY: 50 });
     } catch (e) { toast(String(e), true); }
+  };
+  // Logo and intro are kept as they are (transparency, animation, video).
+  const folderMedia = async (k: string, part: "emblem" | "intro") => {
+    const r = await pickFile([part === "emblem" ? LOGO_FILTER : INTRO_FILTER]);
+    const path = typeof r === "string" ? r : r ? URL.createObjectURL(r) : null;
+    if (!path) return;
+    try {
+      const stored = await api.saveMedia(slotOf(k, part), path);
+      setFolder(k, { [part]: stored ?? undefined });
+    } catch (e) { toast(String(e), true); }
+  };
+  const clearFolderMedia = (k: string, part: "emblem" | "intro") => {
+    api.saveMedia(slotOf(k, part), null).catch(() => {});
+    setFolder(k, { [part]: undefined });
   };
   const clearFolderPicture = (k: string, part: "image" | "background") => {
     api.savePicture(slotOf(k, part), null).catch(() => {});
@@ -156,6 +170,20 @@ export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, f
           {f.image && <button data-nav data-nav-row="fi" className="btn" onClick={() => clearFolderPicture(folder, "image")}>أغلفة الألعاب</button>}
         </div>
       </Field>
+      <Field label="شعار المجلد" hint="صورة شعار من عندك (PNG شفاف أفضل) بدل الرسمة.">
+        <div className="btn-row">
+          <button data-nav data-nav-row="fe" className="btn" onClick={() => folderMedia(folder, "emblem")}>📂 اختيار شعار</button>
+          {f.emblem && <button data-nav data-nav-row="fe" className="btn" onClick={() => clearFolderMedia(folder, "emblem")}>الرسمة الأصلية</button>}
+        </div>
+      </Field>
+      {folder !== "all" && (
+        <Field label="انترو المجلد" hint="صورة، أو صورة متحركة GIF / WebP، أو فيديو MP4 / WebM، يظهر لما تدخل المجلد.">
+          <div className="btn-row">
+            <button data-nav data-nav-row="fn" className="btn" onClick={() => folderMedia(folder, "intro")}>📂 اختيار انترو</button>
+            {f.intro && <button data-nav data-nav-row="fn" className="btn" onClick={() => clearFolderMedia(folder, "intro")}>الانترو الأصلي</button>}
+          </div>
+        </Field>
+      )}
       <Field label="خلفية المجلد">
         <div className="btn-row">
           <button data-nav data-nav-row="fb" className="btn" onClick={() => folderPicture(folder, "background")}>📂 اختيار صورة</button>
