@@ -19,8 +19,8 @@ import { WhatsNew } from "./WhatsNew";
 import { APP_VERSION, CHANGELOG } from "../lib/changelog";
 import { BUILT_IN, applyLook, isActive, lookOf } from "../lib/themes";
 
-const TABS = ["عام", "الشكل والصوت", "المنصات", "المجلدات", "المحاكيات", "الأغلفة", "البيانات", "التحديثات", "التعليمات"] as const;
-type Tab = (typeof TABS)[number];
+export const TABS = ["عام", "الشكل والصوت", "المنصات", "المجلدات", "المحاكيات", "الأغلفة", "البيانات", "التحديثات", "التعليمات"] as const;
+export type Tab = (typeof TABS)[number];
 
 const SCANNERS: [string, string][] = [
   ["steam", "Steam"], ["epic", "Epic Games"], ["gog", "GOG Galaxy"], ["xbox", "Xbox / Microsoft Store"],
@@ -35,11 +35,13 @@ interface Props {
   onEmulatorsChanged: () => void;
   onRescan: () => void;
   toast: (msg: string, error?: boolean) => void;
+  /** The page to open on (the platform screen's settings list). */
+  startTab?: Tab;
 }
 
-export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, onRescan, toast }: Props) {
+export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, onRescan, toast, startTab }: Props) {
   const [s, setS] = useState<Settings>(settings);
-  const [tab, setTab] = useState<Tab>("عام");
+  const [tab, setTab] = useState<Tab>(startTab ?? "عام");
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((x) => ({ ...x, [k]: v }));
   // A music style tried here but not saved goes back to the saved one.
   useEffect(() => () => {

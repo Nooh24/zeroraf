@@ -14,9 +14,12 @@ import { PinPad } from "./components/PinPad";
 import { WhatsNew } from "./components/WhatsNew";
 import { APP_VERSION, CHANGELOG, changesSince, type Release } from "./lib/changelog";
 import { GuideMenu } from "./components/GuideMenu";
+import { GameExtrasPage } from "./components/GameExtras";
+import type { Tab as SettingsTab } from "./components/AppSettings";
+import { LevelPeek, useLevelLock } from "./components/Levels";
 import { api, fileUrl, onEvent, ready } from "./api";
 import { IGNORED, setGuideMode, setNativePad, setNativeStick, useActions } from "./input/input";
-import { Home } from "./components/Home";
+import { Home, folderKeys } from "./components/Home";
 import { Boot } from "./components/Boot";
 import { configureSound, play } from "./lib/sound";
 import { groupInfo } from "./lib/platforms";
@@ -48,7 +51,7 @@ const DEFAULT_SETTINGS: Settings = {
   intro: true, homeScreen: true, updateUrl: "",
   music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc",
   language: "ar", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop",
-  homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo",
+  homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [],
 };
 
 // UI state that survives restarts (view choices only; library data lives in SQLite).
@@ -218,8 +221,8 @@ export default function App() {
       onEvent("library-changed", () => reload()),
       // Guide / Home: the quick menu (back to the game, close it, power).
       onEvent("guide-pressed", () => setOverlay("guide")),
-      onEvent<string[]>("ps-pad", (p) => setNativePad(p)),
-      onEvent<[number, number]>("ps-stick", (v) => setNativeStick(v)),
+      onEvent<{ id: string; pressed: string[] }>("ps-pad", (p) => setNativePad(p.id, p.pressed)),
+      onEvent<{ id: string; x: number; y: number }>("ps-stick", (v) => setNativeStick(v.id, v.x, v.y)),
       onEvent<number>("update-progress", (p) => setUpdating(p)),
     ];
     return () => { subs.forEach((p) => p.then((u) => u())); };
@@ -232,6 +235,23 @@ export default function App() {
   }, []);
 
   useEffect(() => { setGuideMode(settings.guideMode ?? "combo"); }, [settings.guideMode]);
+
+  // A game is running and ZERORAF is in front (browsing it, or the quick
+  // menu): the game is muted; back in the game (ZERORAF loses focus) it
+  // plays again. ZERORAF's own sounds stop while it is not in front.
+  const overGame = running !== null && (browsing || overlay === "guide");
+  useEffect(() => {
+    if (!overGame) return;
+    const sync = () => { api.muteGame(document.hasFocus()).catch(() => {}); };
+    sync();
+    window.addEventListener("focus", sync);
+    window.addEventListener("blur", sync);
+    return () => {
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("blur", sync);
+      api.muteGame(false).catch(() => {});
+    };
+  }, [overGame]);
 
   // Accent colour as a CSS variable.
   useEffect(() => {
@@ -265,6 +285,7 @@ export default function App() {
   // Background music follows the screen: calm theme on the platform screen,
   // the platform family's theme on a shelf, silence while a game runs.
   useEffect(() => {
+    // While browsing over a running game the game is muted, so ZERORAF's own music plays.
     if ((running !== null && !browsing) || view === "intro" || view === "boot" || view === "loading") { stopMusic(); return; }
     if (view === "home") { playMusic("home"); return; }
     playMusic(filter.startsWith("group:") ? groupInfo(filter.slice(6)).family : "home");
@@ -367,6 +388,28 @@ export default function App() {
     patchGame(await api.updateGame({ ...game, favorite: !game.favorite }));
   };
 
+  // Which settings page to open on (the platform screen's lower page picks one).
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>(undefined);
+  const openSettings = (t?: SettingsTab) => { setSettingsTab(t); setOverlay("app"); };
+  useEffect(() => { if (overlay !== "app") setSettingsTab(undefined); }, [overlay]);
+  // A change made outside the settings dialog (a theme from the platform
+  // screen's lower page): needs a grown-up's PIN in a kids profile too.
+  const applySettings = (next: Settings) => guard(() => {
+    setSettings(next);
+    api.saveSettings(next).then(setSettings).catch((e) => toast(`تعذّر الحفظ: ${e}`, true));
+  });
+
+  // The shelf's lower page (the focused game's hours and achievements).
+  const [shelfLevel, setShelfLevel] = useState(0);
+  const shelfLock = useLevelLock();
+  const goShelfLevel = (n: number) => {
+    if (n === shelfLevel || shelfLock.busy() || (n === 1 && !game)) return IGNORED;
+    shelfLock.start();
+    play(n ? "open" : "back");
+    setShelfLevel(n);
+  };
+  useEffect(() => { if (view !== "shelf" || !game) setShelfLevel(0); }, [view, game]);
+
   // Shelf input (bottom of the handler stack).
   const [customFolder, setCustomFolder] = useState<string | null>(null);
   const jumpTimer = useRef<number>();
@@ -374,7 +417,8 @@ export default function App() {
     switch (a) {
       case "left": return select(index - 1);
       case "right": return select(index + 1);
-      case "up": case "down": return;
+      case "up": return IGNORED;
+      case "down": return goShelfLevel(1);
       case "a": return launch(game);
       case "x": return game && setOverlay("game");
       case "y": return game && setOverlay("details");
@@ -432,7 +476,7 @@ export default function App() {
 
       {homeVisible && (
         <Home games={shown} lastGroup={filter.startsWith("group:") ? filter.slice(6) : null} onEnter={enterGroup}
-          onMenu={() => setOverlay("menu")} onSettings={() => setOverlay("app")} onLaunch={launch}
+          onMenu={() => setOverlay("menu")} onSettings={openSettings} onApplySettings={applySettings} onLaunch={launch}
           onProfiles={() => setOverlay("profiles")} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile}
           settings={settings} onCustomize={(f) => { setCustomFolder(f); setOverlay("customize"); }} />
       )}
@@ -461,7 +505,8 @@ export default function App() {
       {bg && <div className="bg-image" key={bg} style={{ backgroundImage: `url("${bg}")`, backgroundPosition: `${game?.bgX ?? 50}% ${game?.bgY ?? 30}%` }} />}
       <div className="bg-vignette" />
 
-      <TopBar showPerf={settings.showPerf} subtitle={subtitle} />
+      <TopBar showPerf={settings.showPerf} subtitle={subtitle}
+        levels={list.length ? { names: ["الألعاب", "الساعات والإنجازات"], level: shelfLevel, onPick: goShelfLevel } : undefined} />
 
       {searchOpen && (
         <SearchBar query={query} results={list.length} onChange={setQuery}
@@ -470,10 +515,16 @@ export default function App() {
 
       {list.length > 0 ? (
         <>
-          <Shelf games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand} layout={settings.shelfLayout ?? "arc"} sizeShare={settings.shelfSize ?? 0.48} focusStyle={settings.focusStyle ?? "pop"}
-            spinActive={!overlay && !searchOpen && !spinning}
-            onSelect={select} onLaunch={(i) => launch(list[i])} />
-          <GameInfo game={game} />
+          <div className={`level-page top ${shelfLevel ? "away" : ""}`}>
+            <Shelf games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand} layout={settings.shelfLayout ?? "arc"} sizeShare={settings.shelfSize ?? 0.48} focusStyle={settings.focusStyle ?? "pop"}
+              spinActive={!overlay && !searchOpen && !spinning && shelfLevel === 0}
+              onSelect={select} onLaunch={(i) => launch(list[i])} />
+            <GameInfo game={game} />
+            {game && <LevelPeek label="الساعات والإنجازات" onClick={() => goShelfLevel(1)} />}
+          </div>
+          <div className={`level-page lower ${shelfLevel ? "here" : ""}`} aria-hidden={!shelfLevel}>
+            {game && <GameExtrasPage game={game} active={shelfLevel === 1 && !overlay && !searchOpen} onUp={() => goShelfLevel(0)} />}
+          </div>
         </>
       ) : loaded ? (
         <div className="empty">
@@ -517,6 +568,7 @@ export default function App() {
       )}
       {overlay === "customize" && (
         <CustomizePanel settings={settings} onChange={setSettings} onClose={() => setOverlay(null)} toast={toast} focus={view === "home" ? "home" : "shelf"} folder={view === "home" ? customFolder : null}
+          folderOrder={folderKeys(shown, settings)}
           art={(() => { const g = [...games].filter((x) => x.background).sort((a, b) => b.lastPlayed - a.lastPlayed)[0]; return g ? fileUrl(g.background, g.updatedAt) : null; })()} />
       )}
       {overlay === "stats" && <StatsScreen profileName={profile?.name ?? ""} onClose={() => setOverlay(null)} />}
@@ -532,7 +584,7 @@ export default function App() {
           onChangeBack={() => { setArtKind("back"); setPickerReturn("viewer"); setOverlay("cover"); }} />
       )}
       {overlay === "app" && (
-        <AppSettings settings={settings} onClose={() => setOverlay(null)} onSaved={setSettings}
+        <AppSettings settings={settings} onClose={() => setOverlay(null)} onSaved={setSettings} startTab={settingsTab}
           onEmulatorsChanged={reload} onRescan={() => { setOverlay(null); rescan(); }} toast={toast} />
       )}
       {overlay === "add" && <AddGame onClose={() => setOverlay(null)} toast={toast} onAdded={(g) => { setGames((all) => [...all, g]); setSelectedId(g.id); }}

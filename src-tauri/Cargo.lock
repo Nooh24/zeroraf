@@ -5604,7 +5604,7 @@ dependencies = [
 
 [[package]]
 name = "zeroraf"
-version = "0.8.2"
+version = "0.9.0"
 dependencies = [
  "base64 0.22.1",
  "hidapi",
@@ -5624,6 +5624,7 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-updater",
  "walkdir",
+ "windows 0.62.2",
  "windows-sys 0.59.0",
  "winreg 0.52.0",
  "zip 2.6.1",

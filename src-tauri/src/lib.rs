@@ -3,6 +3,8 @@
 //! so libraries from 0.1.0 carry over.)
 
 mod art;
+mod audio;
+mod extras;
 mod commands;
 mod covers;
 mod db;
@@ -39,6 +41,8 @@ pub struct AppState {
     /// One online-art run at a time.
     pub art_lock: Mutex<()>,
     pub perf: perf::PerfState,
+    /// Processes of the running game (for muting it while ZERORAF is in front).
+    pub game_pids: Mutex<HashSet<u32>>,
 }
 
 /// Restore, focus and bring ZERORAF to the front (after a game exits or on Guide).
@@ -110,6 +114,7 @@ pub fn run() {
             scan_lock: Mutex::new(()),
             art_lock: Mutex::new(()),
             perf: Mutex::new(None),
+            game_pids: Mutex::new(HashSet::new()),
         })
         .setup(move |app| {
             if let Some(w) = app.get_webview_window("main") {
@@ -173,14 +178,23 @@ pub fn run() {
             commands::check_parent_pin,
             commands::check_profile_pin,
             commands::import_steam_playtime,
+            commands::game_extras,
             commands::backup_create,
             commands::backup_restore,
             commands::close_game,
+            commands::mute_game,
             commands::power,
             commands::check_update,
             commands::install_update,
             commands::app_version,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running ZERORAF");
+        .build(tauri::generate_context!())
+        .expect("error while running ZERORAF")
+        .run(|_, event| {
+            // Never leave a game muted behind us.
+            if let tauri::RunEvent::Exit = event {
+                audio::restore();
+                std::thread::sleep(std::time::Duration::from_millis(300));
+            }
+        });
 }

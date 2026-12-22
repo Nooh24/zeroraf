@@ -5,12 +5,15 @@
 //! and the webview's Gamepad API may not map them (or not at all over
 //! Bluetooth), and it stops reading them while ZERORAF is minimised.
 //!
-//! The thread sends the set of pressed buttons to the UI as "ps-pad" events
-//! (the UI uses them only when the Gamepad API doesn't already see the pad),
-//! and the PS button always brings ZERORAF to the front, like Guide on Xbox.
+//! Every pad gets its own thread. Each sends its pressed buttons to the UI as
+//! "ps-pad" events tagged with the pad's id (the UI combines the pads), its
+//! battery as "pad-battery", and the quick-menu press brings ZERORAF to the
+//! front, like Guide on Xbox.
 
 use hidapi::{HidApi, HidDevice};
-use std::sync::Mutex;
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
@@ -105,7 +108,9 @@ fn parse(model: Model, report: &[u8]) -> Option<(Vec<&'static str>, bool)> {
 }
 
 /// Pending vibration request from the UI: (strong motor, weak motor, length).
-static RUMBLE: Mutex<Option<(u8, u8, Duration)>> = Mutex::new(None);
+/// Last rumble request; every pad thread plays each one once (by number).
+static RUMBLE: Mutex<(u8, u8, Duration)> = Mutex::new((0, 0, Duration::ZERO));
+static RUMBLE_N: AtomicU64 = AtomicU64::new(0);
 
 /// Battery from a full input report: (percent, charging). The short
 /// Bluetooth reports carry no battery.
@@ -138,6 +143,8 @@ fn battery(model: Model, report: &[u8]) -> Option<(u8, bool)> {
 /// Sent to the UI as "pad-battery".
 #[derive(Clone, serde::Serialize, PartialEq)]
 pub struct PadBattery {
+    /// Which pad: "x0".."x3" (XInput slot) or "p1", "p2"... (PlayStation over HID).
+    pub id: String,
     pub kind: &'static str, // "playstation" | "xbox"
     pub percent: Option<u8>, // None = on a cable without a battery reading
     pub charging: bool,
@@ -145,7 +152,8 @@ pub struct PadBattery {
 
 /// Vibrate a PlayStation pad read over HID (strong/weak 0..255).
 pub fn rumble(strong: u8, weak: u8, ms: u64) {
-    *RUMBLE.lock().unwrap() = Some((strong, weak, Duration::from_millis(ms.min(2000))));
+    *RUMBLE.lock().unwrap() = (strong, weak, Duration::from_millis(ms.min(2000)));
+    RUMBLE_N.fetch_add(1, Ordering::SeqCst);
 }
 
 fn crc32(parts: &[&[u8]]) -> u32 {
@@ -205,10 +213,12 @@ fn rumble_report(model: Model, bluetooth: bool, strong: u8, weak: u8) -> Vec<u8>
     }
 }
 
-fn open(api: &mut HidApi) -> Option<(HidDevice, Model)> {
+/// Sony pads not opened yet: (path, model).
+fn new_pads(api: &mut HidApi, open: &HashSet<std::ffi::CString>) -> Vec<(std::ffi::CString, Model)> {
     let _ = api.refresh_devices();
+    let mut out = vec![];
     for d in api.device_list() {
-        if d.vendor_id() != SONY {
+        if d.vendor_id() != SONY || open.contains(d.path()) {
             continue;
         }
         let model = if DUALSENSE.contains(&d.product_id()) {
@@ -218,25 +228,40 @@ fn open(api: &mut HidApi) -> Option<(HidDevice, Model)> {
         } else {
             continue;
         };
-        if let Ok(dev) = d.open_device(api) {
-            log::info!("PlayStation controller connected: {model:?} ({:?})", d.bus_type());
-            // Over Bluetooth the pad starts with short reports (buttons only);
-            // reading its calibration feature report switches it to full
-            // reports (0x31 / 0x11) with the battery. Harmless over USB.
-            // (DualSense: 0x05. DualShock 4: 0x02 over USB, 0x05 over
-            // Bluetooth; both are tried, a failure is only logged.)
-            let ids: &[u8] = if model == Model::DualSense { &[0x05] } else { &[0x02, 0x05] };
-            for &id in ids {
-                let mut feat = [0u8; 64];
-                feat[0] = id;
-                if let Err(e) = dev.get_feature_report(&mut feat) {
-                    log::info!("feature report {id:#04x}: {e}");
-                }
-            }
-            return Some((dev, model));
+        if !out.iter().any(|(p, _)| p == d.path()) {
+            out.push((d.path().to_owned(), model));
         }
     }
-    None
+    out
+}
+
+fn prepare(dev: &HidDevice, model: Model) {
+    // Over Bluetooth the pad starts with short reports (buttons only);
+    // reading its calibration feature report switches it to full reports
+    // (0x31 / 0x11) with the battery. Harmless over USB. (DualSense: 0x05.
+    // DualShock 4: 0x02 over USB, 0x05 over Bluetooth; both are tried, a
+    // failure is only logged.)
+    let ids: &[u8] = if model == Model::DualSense { &[0x05] } else { &[0x02, 0x05] };
+    for &id in ids {
+        let mut feat = [0u8; 64];
+        feat[0] = id;
+        if let Err(e) = dev.get_feature_report(&mut feat) {
+            log::info!("feature report {id:#04x}: {e}");
+        }
+    }
+}
+
+/// Pressed buttons of one pad, sent as "ps-pad".
+#[derive(Clone, serde::Serialize)]
+struct PadState<'a> {
+    id: &'a str,
+    pressed: &'a [&'static str],
+}
+#[derive(Clone, serde::Serialize)]
+struct StickState<'a> {
+    id: &'a str,
+    x: f32,
+    y: f32,
 }
 
 pub fn spawn(app: AppHandle) {
@@ -245,84 +270,103 @@ pub fn spawn(app: AppHandle) {
             log::warn!("HID unavailable; PlayStation controllers only work through the Gamepad API");
             return;
         };
-        let mut buf = [0u8; 128];
+        let open: Arc<Mutex<HashSet<std::ffi::CString>>> = Arc::new(Mutex::new(HashSet::new()));
+        let mut next = 1u32;
         loop {
-            let Some((dev, model)) = open(&mut api) else {
-                std::thread::sleep(Duration::from_secs(2));
-                continue;
-            };
-            let mut last: Vec<&'static str> = vec![];
-            let mut ps_was = false;
-            let mut last_report = Instant::now();
-            let mut bluetooth = false;
-            let mut rumble_off: Option<Instant> = None;
-            let mut last_battery: Option<(u8, bool)> = None;
-            let mut last_stick = (0.0f32, 0.0f32);
-            let (mut l2, mut r2) = (false, false);
-            *RUMBLE.lock().unwrap() = None;
-            loop {
-                if let Some((s, w, len)) = RUMBLE.lock().unwrap().take() {
-                    let _ = dev.write(&rumble_report(model, bluetooth, s, w));
-                    rumble_off = Some(Instant::now() + len);
-                }
-                if rumble_off.is_some_and(|t| Instant::now() >= t) {
-                    let _ = dev.write(&rumble_report(model, bluetooth, 0, 0));
-                    rumble_off = None;
-                }
-                match dev.read_timeout(&mut buf, if rumble_off.is_some() { 20 } else { 40 }) {
-                    Ok(0) => {
-                        // Bluetooth pads go quiet when idle; reopen if silent for long.
-                        if last_report.elapsed() > Duration::from_secs(30) {
-                            break;
-                        }
-                    }
-                    Ok(n) => {
-                        last_report = Instant::now();
-                        bluetooth = n < 64 || buf[0] == 0x31 || buf[0] == 0x11;
-                        if let Some(b) = battery(model, &buf[..n]) {
-                            if last_battery != Some(b) {
-                                last_battery = Some(b);
-                                let _ = app.emit("pad-battery", PadBattery { kind: "playstation", percent: Some(b.0), charging: b.1 });
-                            }
-                        }
-                        if let Some((x, y)) = right_stick(model, &buf[..n]) {
-                            let dz = |v: f32| if v.abs() < 0.18 { 0.0 } else { v };
-                            let now = (dz(x), dz(y));
-                            if (now.0 - last_stick.0).abs() > 0.04 || (now.1 - last_stick.1).abs() > 0.04 || (now != last_stick && now == (0.0, 0.0)) {
-                                last_stick = now;
-                                let _ = app.emit("ps-stick", [now.0, now.1]);
-                            }
-                        }
-                        let Some((mut pressed, ps)) = parse(model, &buf[..n]) else { continue };
-                        if let Some((lv, rv)) = triggers(model, &buf[..n]) {
-                            l2 = trigger_state(l2, lv);
-                            r2 = trigger_state(r2, rv);
-                            if l2 { pressed.push("lt") }
-                            if r2 { pressed.push("rt") }
-                            pressed.sort_unstable();
-                        }
-                        // Quick menu: the PS button and / or Share + Options together.
-                        let combo = pressed.contains(&"select") && pressed.contains(&"start");
-                        let open = (crate::guide::button_opens() && ps) || (crate::guide::combo_opens() && combo);
-                        if open && !ps_was {
-                            crate::show_main_window(&app);
-                            let _ = app.emit("guide-pressed", ());
-                        }
-                        ps_was = open;
-                        if pressed != last {
-                            let _ = app.emit("ps-pad", &pressed);
-                            last = pressed;
-                        }
-                    }
-                    Err(_) => break, // unplugged / out of range
-                }
+            let known = open.lock().unwrap().clone();
+            for (path, model) in new_pads(&mut api, &known) {
+                let Ok(dev) = api.open_path(&path) else { continue };
+                log::info!("PlayStation controller connected: {model:?}");
+                prepare(&dev, model);
+                open.lock().unwrap().insert(path.clone());
+                let id = format!("p{next}");
+                next += 1;
+                let (app, open) = (app.clone(), open.clone());
+                std::thread::spawn(move || {
+                    read_pad(&app, dev, model, &id);
+                    open.lock().unwrap().remove(&path);
+                    let _ = app.emit("ps-pad", PadState { id: &id, pressed: &[] });
+                    let _ = app.emit("pad-battery-gone", &id);
+                    log::info!("PlayStation controller disconnected ({id})");
+                });
             }
-            let _ = app.emit("ps-pad", Vec::<&str>::new());
-            let _ = app.emit("pad-battery-gone", "playstation");
-            log::info!("PlayStation controller disconnected");
-            std::thread::sleep(Duration::from_millis(500));
+            std::thread::sleep(Duration::from_secs(2));
         }
     });
+}
+
+/// Read one pad until it is unplugged or goes quiet.
+fn read_pad(app: &AppHandle, dev: HidDevice, model: Model, id: &str) {
+    let mut buf = [0u8; 128];
+    let mut last: Vec<&'static str> = vec![];
+    let mut menu_was = false;
+    let mut last_report = Instant::now();
+    let mut bluetooth = false;
+    let mut rumble_seen = RUMBLE_N.load(Ordering::SeqCst);
+    let mut rumble_off: Option<Instant> = None;
+    let mut last_battery: Option<(u8, bool)> = None;
+    let mut last_stick = (0.0f32, 0.0f32);
+    let (mut l2, mut r2) = (false, false);
+    loop {
+        let n_now = RUMBLE_N.load(Ordering::SeqCst);
+        if n_now != rumble_seen {
+            rumble_seen = n_now;
+            let (s, w, len) = *RUMBLE.lock().unwrap();
+            let _ = dev.write(&rumble_report(model, bluetooth, s, w));
+            rumble_off = Some(Instant::now() + len);
+        }
+        if rumble_off.is_some_and(|t| Instant::now() >= t) {
+            let _ = dev.write(&rumble_report(model, bluetooth, 0, 0));
+            rumble_off = None;
+        }
+        match dev.read_timeout(&mut buf, if rumble_off.is_some() { 20 } else { 40 }) {
+            Ok(0) => {
+                // Bluetooth pads go quiet when idle; reopen if silent for long.
+                if last_report.elapsed() > Duration::from_secs(30) {
+                    return;
+                }
+            }
+            Ok(n) => {
+                last_report = Instant::now();
+                bluetooth = n < 64 || buf[0] == 0x31 || buf[0] == 0x11;
+                if let Some(b) = battery(model, &buf[..n]) {
+                    if last_battery != Some(b) {
+                        last_battery = Some(b);
+                        let _ = app.emit("pad-battery", PadBattery { id: id.to_string(), kind: "playstation", percent: Some(b.0), charging: b.1 });
+                    }
+                }
+                if let Some((x, y)) = right_stick(model, &buf[..n]) {
+                    let dz = |v: f32| if v.abs() < 0.18 { 0.0 } else { v };
+                    let now = (dz(x), dz(y));
+                    if (now.0 - last_stick.0).abs() > 0.04 || (now.1 - last_stick.1).abs() > 0.04 || (now != last_stick && now == (0.0, 0.0)) {
+                        last_stick = now;
+                        let _ = app.emit("ps-stick", StickState { id, x: now.0, y: now.1 });
+                    }
+                }
+                let Some((mut pressed, ps)) = parse(model, &buf[..n]) else { continue };
+                if let Some((lv, rv)) = triggers(model, &buf[..n]) {
+                    l2 = trigger_state(l2, lv);
+                    r2 = trigger_state(r2, rv);
+                    if l2 { pressed.push("lt") }
+                    if r2 { pressed.push("rt") }
+                    pressed.sort_unstable();
+                }
+                // Quick menu: the PS button and / or Share + Options together.
+                let combo = pressed.contains(&"select") && pressed.contains(&"start");
+                let menu = (crate::guide::button_opens() && ps) || (crate::guide::combo_opens() && combo);
+                if menu && !menu_was {
+                    crate::show_main_window(app);
+                    let _ = app.emit("guide-pressed", ());
+                }
+                menu_was = menu;
+                if pressed != last {
+                    let _ = app.emit("ps-pad", PadState { id, pressed: &pressed });
+                    last = pressed;
+                }
+            }
+            Err(_) => return, // unplugged / out of range
+        }
+    }
 }
 
 #[cfg(test)]

@@ -113,10 +113,11 @@ pub fn spawn(app: AppHandle) {
         };
         let get_battery = load_battery();
         let mut was_down = [false; 4];
-        let mut last_battery: Option<Option<crate::dualsense::PadBattery>> = None;
+        let mut last_battery: [Option<crate::dualsense::PadBattery>; 4] = Default::default();
+        let mut last_connected = [false; 4];
         let mut battery_check = std::time::Instant::now() - Duration::from_secs(60);
         loop {
-            let mut first_pad: Option<u32> = None;
+            let mut connected = [false; 4];
             let mut any_connected = false;
             for (i, prev) in was_down.iter_mut().enumerate() {
                 let mut st = XInputStateEx::default();
@@ -126,7 +127,7 @@ pub fn spawn(app: AppHandle) {
                     continue;
                 }
                 any_connected = true;
-                first_pad.get_or_insert(i as u32);
+                connected[i] = true;
                 let down = (button_opens() && st.buttons & GUIDE != 0)
                     || (combo_opens() && st.buttons & (BACK | START) == BACK | START);
                 if down && !*prev {
@@ -135,26 +136,29 @@ pub fn spawn(app: AppHandle) {
                 }
                 *prev = down;
             }
-            // Battery of the first Xbox pad, every 20 s (and when pads come and go).
+            // Battery of every Xbox pad (slots 0-3), every 20 s and when pads come and go.
             if let Some(get_battery) = get_battery {
-                let changed = last_battery.as_ref().is_some_and(|b| b.is_some() != first_pad.is_some());
+                let changed = connected != last_connected;
                 if changed || battery_check.elapsed() > Duration::from_secs(20) {
                     battery_check = std::time::Instant::now();
-                    let now = first_pad.map(|i| {
-                        let mut b = BatteryInfo::default();
-                        // 0 = BATTERY_DEVTYPE_GAMEPAD
-                        let ok = unsafe { get_battery(i, 0, &mut b) } == 0;
-                        let percent = if ok { battery_percent(b) } else { None };
-                        crate::dualsense::PadBattery { kind: "xbox", percent, charging: false }
-                    });
-                    if last_battery.as_ref() != Some(&now) {
-                        // A PlayStation pad sends its own; only clear when an Xbox pad was shown.
-                        match &now {
-                            Some(b) => { let _ = app.emit("pad-battery", b); }
-                            None => { let _ = app.emit("pad-battery-gone", "xbox"); }
+                    for slot in 0..4u32 {
+                        let now = connected[slot as usize].then(|| {
+                            let mut b = BatteryInfo::default();
+                            // 0 = BATTERY_DEVTYPE_GAMEPAD
+                            let ok = unsafe { get_battery(slot, 0, &mut b) } == 0;
+                            let percent = if ok { battery_percent(b) } else { None };
+                            crate::dualsense::PadBattery { id: format!("x{slot}"), kind: "xbox", percent, charging: false }
+                        });
+                        let prev = &mut last_battery[slot as usize];
+                        if *prev != now {
+                            match &now {
+                                Some(b) => { let _ = app.emit("pad-battery", b); }
+                                None => { let _ = app.emit("pad-battery-gone", format!("x{slot}")); }
+                            }
+                            *prev = now;
                         }
-                        last_battery = Some(now);
                     }
+                    last_connected = connected;
                 }
             }
             // Poll slowly when no controller is connected.

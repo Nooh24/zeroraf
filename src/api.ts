@@ -4,8 +4,7 @@
 // tested without the Rust side.
 
 import type {
-  ArtKind, ArtOption, EmulatorProfile, Game, IndieCandidate, PerfStats, Profile, Profiles, ScanReport, Settings, Stats,
-} from "./types";
+  ArtKind, ArtOption, EmulatorProfile, Game, IndieCandidate, PerfStats, Profile, Profiles, ScanReport, Settings, Stats, GameExtras } from "./types";
 import { mockInvoke, mockListen } from "./mock";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -116,9 +115,11 @@ export const api = {
   minimizeWindow: () => call<void>("minimize_window"),
   applyUiScale: (scale: number) => call<number>("apply_ui_scale", { scale }),
   importSteamPlaytime: () => call<number>("import_steam_playtime"),
+  gameExtras: (id: number) => call<GameExtras>("game_extras", { id }),
   backupCreate: (dest: string) => call<number>("backup_create", { dest }),
   backupRestore: (src: string) => call<void>("backup_restore", { src }),
   closeGame: (id: number) => call<void>("close_game", { id }),
+  muteGame: (mute: boolean) => call<void>("mute_game", { mute }),
   power: (action: "sleep" | "restart" | "shutdown") => call<void>("power", { action }),
 
   appVersion: () => call<string>("app_version"),

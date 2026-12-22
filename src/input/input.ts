@@ -160,19 +160,32 @@ function pressedActions(pad: Gamepad): Set<Action> {
 // Merged with the Gamepad API as a set, so a press seen by both still counts
 // once. Over Bluetooth Windows may give the webview the pad with a
 // non-standard button layout: such a pad is left to the native reading.
+// Several PlayStation pads can be read at once: buttons are kept per pad and
+// combined, so one pad's report never releases another pad's held button.
 let nativePad = new Set<Action>();
-export function setNativePad(pressed: string[]) {
-  nativePad = new Set(pressed as Action[]);
-  if (nativePad.size) setStyle("playstation");
+const nativeByPad = new Map<string, Action[]>();
+export function setNativePad(id: string, pressed: string[]) {
+  if (pressed.length) nativeByPad.set(id, pressed as Action[]);
+  else nativeByPad.delete(id);
+  nativePad = new Set([...nativeByPad.values()].flat());
+  if (pressed.length) setStyle("playstation");
 }
 
 // Right stick of a PlayStation pad read over HID ("ps-stick" events).
 let nativeStick = { x: 0, y: 0 };
-export function setNativeStick(v: [number, number]) { nativeStick = { x: v[0], y: v[1] }; }
+const sticksByPad = new Map<string, { x: number; y: number }>();
+export function setNativeStick(id: string, x: number, y: number) {
+  if (x || y) sticksByPad.set(id, { x, y });
+  else sticksByPad.delete(id);
+  // The pad pushed furthest wins.
+  nativeStick = { x: 0, y: 0 };
+  for (const s of sticksByPad.values()) if (Math.hypot(s.x, s.y) > Math.hypot(nativeStick.x, nativeStick.y)) nativeStick = s;
+}
 
 /** Right stick (-1..1 each axis, dead zone applied), for free rotation. */
 export function getRightStick(): { x: number; y: number } {
-  let x = document.hasFocus() ? nativeStick.x : 0, y = document.hasFocus() ? nativeStick.y : 0;
+  if (!document.hasFocus()) return { x: 0, y: 0 };
+  let x = nativeStick.x, y = nativeStick.y;
   for (const pad of navigator.getGamepads?.() ?? []) {
     if (!pad || !pad.connected) continue;
     if (pad.mapping !== "standard" && detectStyle(pad.id) === "playstation") continue;
@@ -195,6 +208,16 @@ let comboLatch = false;
 const deferred = new Set<Action>();
 
 function poll(t: number) {
+  // Only the window in front gets the pad: nothing reaches ZERORAF while a
+  // game (or any other app) is in front. Select + Start still opens the quick
+  // menu from inside a game: the backend reads that one itself.
+  if (!document.hasFocus()) {
+    held.clear();
+    deferred.clear();
+    comboLatch = false;
+    requestAnimationFrame(poll);
+    return;
+  }
   const pads = navigator.getGamepads?.() ?? [];
   const now = new Set<Action>();
   let sonySeen = false;

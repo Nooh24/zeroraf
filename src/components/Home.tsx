@@ -16,6 +16,9 @@ import { ButtonGlyph } from "./ButtonGlyph";
 import { Avatar } from "./Avatar";
 import { PadBatteryIcon } from "./PadBattery";
 import { FolderEmblem } from "./FolderEmblem";
+import { LevelPeek, LevelTabs, useLevelLock } from "./Levels";
+import { HomeMore } from "./HomeMore";
+import type { Tab as SettingsTab } from "./AppSettings";
 import logoMark from "../assets/logo-mark.svg";
 
 interface Props {
@@ -23,7 +26,9 @@ interface Props {
   lastGroup: string | null;
   onEnter: (group: string | null) => void; // null = all games
   onMenu: () => void;
-  onSettings: () => void;
+  onSettings: (tab?: SettingsTab) => void;
+  /** Save a settings change made here (a theme from the lower page). */
+  onApplySettings: (s: Settings) => void;
   onLaunch: (g: Game) => void;
   onProfiles: () => void;
   onStats: () => void;
@@ -47,7 +52,39 @@ interface Tile {
   bgPos?: [number, number];
 }
 
-export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, onProfiles, onStats, onRandom, profile, settings, onCustomize }: Props) {
+/**
+ * The platform folders in the order the user set ("all" = All games), the
+ * rest after them in the usual order. Hidden folders are left out.
+ */
+export function folderKeys(games: Game[], settings: Settings): string[] {
+  const folders = settings.folders ?? {};
+  const live = games.filter((g) => g.mergedInto === null && g.installed && !g.hidden);
+  const keys = sortGroups([...new Set(live.map(platformGroup))]).filter((k) => !folders[k]?.hidden);
+  if (!folders.all?.hidden) keys.push("all");
+  const order = settings.folderOrder ?? [];
+  const rank = (k: string) => { const r = order.indexOf(k); return r < 0 ? order.length + keys.indexOf(k) : r; };
+  return [...keys].sort((a, b) => rank(a) - rank(b));
+}
+
+/** Move one folder a place to the left (-1) or right (+1); returns the new order. */
+export function moveFolder(keys: string[], key: string, dir: -1 | 1): string[] {
+  const i = keys.indexOf(key), j = i + dir;
+  if (i < 0 || j < 0 || j >= keys.length) return keys;
+  const out = [...keys];
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}
+
+export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySettings, onLaunch, onProfiles, onStats, onRandom, profile, settings, onCustomize }: Props) {
+  // Lower page: settings, controllers, themes (see HomeMore.tsx).
+  const [level, setLevel] = useState(0);
+  const lock = useLevelLock();
+  const goLevel = (n: number) => {
+    if (n === level || lock.busy()) return IGNORED;
+    lock.start();
+    play(n ? "open" : "back");
+    setLevel(n);
+  };
   const folders = settings.folders ?? {};
   const tiles = useMemo<Tile[]>(() => {
     const live = games.filter((g) => g.mergedInto === null && g.installed && !g.hidden);
@@ -79,12 +116,12 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
         bgPos: f.background && f.bgX !== undefined ? [f.bgX, f.bgY ?? 50] : undefined,
       };
     };
-    const out: Tile[] = sortGroups([...by.keys()]).filter((k) => !folders[k]?.hidden).map((k) => {
+    const out: Tile[] = folderKeys(games, settings).map((k) => {
+      if (k === "all") return styled({ key: null, label: "ALL", name: "كل الألعاب", count: live.length, colors: ["#5ab0ff", "#0b1a2e"], covers: coversOf(live, 9), art: artOf(live) });
       const info = groupInfo(k);
       const list = by.get(k)!;
       return styled({ key: k, label: info.label, name: info.name, count: list.length, colors: info.colors, covers: coversOf(list, 9), art: artOf(list) });
     });
-    if (!folders.all?.hidden) out.push(styled({ key: null, label: "ALL", name: "كل الألعاب", count: live.length, colors: ["#5ab0ff", "#0b1a2e"], covers: coversOf(live, 9), art: artOf(live) }));
     // "Continue playing": the last game played, first in the row.
     const last = [...live].filter((g) => g.lastPlayed > 0).sort((a, b) => b.lastPlayed - a.lastPlayed)[0];
     if (last) {
@@ -96,7 +133,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
       });
     }
     return out;
-  }, [games, folders]);
+  }, [games, folders, settings.folderOrder]);
 
   const [i, setI] = useState(() => (tiles[0]?.resume ? 0 : Math.max(0, tiles.findIndex((t) => t.key === lastGroup))));
   const idx = Math.min(i, tiles.length - 1);
@@ -105,6 +142,15 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
     if (next !== idx) play("swish");
     setI(next);
   };
+  // When the folders are reordered the selection follows its folder.
+  const selKey = useRef<string | null | undefined>(tiles[idx]?.key);
+  useEffect(() => {
+    const k = selKey.current;
+    if (tiles[idx]?.key === k) return;
+    const j = tiles.findIndex((t) => t.key === k);
+    if (j >= 0) setI(j);
+  }, [tiles]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { selKey.current = tiles[idx]?.key; }, [idx]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- 3D arc, spring-animated (same approach as the shelf) ----
   const nodes = useRef(new Map<number, HTMLDivElement>());
@@ -143,6 +189,8 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
 
   useActions((a) => {
     switch (a) {
+      case "down": return goLevel(1);
+      case "up": return IGNORED;
       case "left": return go(idx - 1);
       case "right": return go(idx + 1);
       case "a": return tiles[idx] && open(tiles[idx]);
@@ -184,6 +232,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
         <span className="home-brand-block">
           <span className="home-brand">ZERORAF</span>
           <span className="app-credits" data-no-tr>by Nooh24 · KIRA</span>
+          <LevelTabs levels={["المنصات", "الإعدادات والثيمات"]} level={level} onPick={goLevel} />
         </span>
         {profile && (
           <button className="home-profile" tabIndex={-1} onClick={onProfiles}>
@@ -192,6 +241,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
           </button>
         )}
       </div>
+      <div className={`level-page top ${level ? "away" : ""}`}>
       <div className="home-stage" style={{ "--tile-w": `${size.w}px`, "--tile-h": `${size.h}px` } as React.CSSProperties}>
         {tiles.map((t, n) => (
           <div key={t.key ?? "all"} className={`home-tile ${n === idx ? "focused" : ""} ${t.resume ? "resume" : ""} ${t.key === null ? "all" : ""}`}
@@ -210,9 +260,20 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
           <p>{cur.resume ? `تابع اللعب · ${formatPlaytime(cur.resume.playtime)}` : gamesCount(cur.count)}</p>
         </div>
       )}
+      <LevelPeek label="الإعدادات والثيمات" onClick={() => goLevel(1)} />
+      </div>
+      <div className={`level-page lower ${level ? "here" : ""}`} aria-hidden={!level}>
+        <HomeMore settings={settings} active={level === 1} onUp={() => goLevel(0)}
+          onOpenSettings={(t) => onSettings(t)} onApply={onApplySettings} />
+      </div>
       <footer className="bottombar home-hints">
         <div className="hints">
-          {([
+          {(level ? ([
+            ["a", "اختيار", "a"],
+            ["dpad", "تنقّل", null],
+            ["b", "رجوع للأعلى", "b"],
+            ["start", "القائمة", "start"],
+          ] as const) : ([
             ["a", cur?.resume ? "تشغيل" : "دخول", "a"],
             ["dpad", "تصفح", null],
             ["y", "الملف الشخصي", "y"],
@@ -221,7 +282,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onLaunch, 
             ["x", "الإعدادات", "x"],
             ["l3", "تخصيص", "l3"],
             ["start", "القائمة", "start"],
-          ] as const).map(([b, label, act], k) => (
+          ] as const)).map(([b, label, act], k) => (
             <button key={k} className="hint" tabIndex={-1} onClick={() => act && fireAction(act)}>
               <ButtonGlyph b={b} /><span>{label}</span>
             </button>

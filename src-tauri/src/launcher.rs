@@ -356,6 +356,19 @@ fn track(app: &AppHandle, game: &Game, root_pid: Option<u32>) {
         // When we started a store client (Battle.net, Riot, Galaxy) its process
         // keeps running after the game closes, so only the folder counts.
         let alive = in_dir.unwrap_or(false) || (use_tree && !tree.is_empty());
+        // The game's processes, for muting it while ZERORAF is in front.
+        {
+            let mut pids: HashSet<u32> = if use_tree { tree.iter().map(|p| p.as_u32()).collect() } else { HashSet::new() };
+            if let Some(dir) = &install_dir {
+                for (pid, p) in sys.processes() {
+                    if p.exe().is_some_and(|e| e.to_string_lossy().to_ascii_lowercase().starts_with(dir.as_str())) {
+                        pids.insert(pid.as_u32());
+                    }
+                }
+            }
+            pids.remove(&std::process::id());
+            *state.game_pids.lock().unwrap() = pids;
+        }
 
         if alive {
             if first_seen.is_none() {
@@ -404,6 +417,8 @@ fn track(app: &AppHandle, game: &Game, root_pid: Option<u32>) {
         }
     }
 
+    state.game_pids.lock().unwrap().clear();
+    crate::audio::restore();
     let secs = first_seen.map(|f| last_seen.duration_since(f).as_secs() as i64).unwrap_or(0);
     {
         let conn = state.db.lock().unwrap();

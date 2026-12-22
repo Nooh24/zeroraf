@@ -86,7 +86,7 @@ let settings: Settings = {
   fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
   intro: true, homeScreen: true, updateUrl: "",
-  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc", language: (location.search.includes("lang=en") ? "en" : "ar") as "ar" | "en", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo",
+  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc", language: (location.search.includes("lang=en") ? "en" : "ar") as "ar" | "en", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [],
 };
 let emulators: EmulatorProfile[] = [];
 let profiles: Profile[] = [{ id: 1, name: "اللاعب 1", color: "#5ab0ff" }];
@@ -246,7 +246,18 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
     case "delete_emulator": emulators = emulators.filter((e) => e.id !== args.id); return null;
     case "retroarch_cores": return ["snes9x", "mesen", "mgba", "genesis_plus_gx", "mupen64plus_next"];
     case "perf_stats": return { cpu: 8 + Math.random() * 20, gpu: 3 + Math.random() * 10, ramUsed: 9.4 * 1024 ** 3, ramTotal: 32 * 1024 ** 3 };
-    case "open_data_dir": case "set_fullscreen": case "show_window": return null;
+    case "open_data_dir": case "set_fullscreen": case "show_window": case "mute_game": return null;
+    case "game_extras": {
+      const g = byId(args.id);
+      await sleep(250);
+      if (g?.source !== "steam") return { launcher: g?.source === "gog" ? "GOG Galaxy" : "", launcherMinutes: g?.source === "gog" ? 420 : null, launcherLastPlayed: null, achievements: null };
+      const names = ["البداية", "المستكشف", "بلا توقف", "سيد الطريق", "جامع الكنوز", "الناجي", "الأسطورة", "على الحافة", "سريع جداً", "صياد الأسرار", "المثابر", "الكمال"];
+      const list = names.map((n, k) => ({
+        id: `A${k}`, name: n, description: k % 2 ? "أكمل التحدي دون أن تخسر مرة واحدة." : "اوصل إلى هذه المرحلة من القصة.",
+        image: "", achieved: k < 5, unlockedAt: k < 5 ? 1797800000 - k * 86400 * 3 : 0, rarity: 80 - k * 6.5,
+      }));
+      return { launcher: "Steam", launcherMinutes: 8281, launcherLastPlayed: 1797832893, achievements: { total: 48, achieved: 5, list } };
+    }
   }
   throw new Error(`mock: unknown command ${cmd}`);
 }

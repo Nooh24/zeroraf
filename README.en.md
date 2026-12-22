@@ -20,17 +20,13 @@ Get the latest `ZERORAF_x.y.z_x64-setup.exe` from [Releases](https://github.com/
 | **Quick menu (Guide button)** | **Help** |
 | ![Quick menu](docs/screenshots/quick-menu.jpg) | ![Help](docs/screenshots/help.jpg) |
 
-## New in 0.8.0
+## New in 0.9.0
 
-- **Quick menu on Select + Start together** (or the Guide / PS button, set in Settings): back to the game, close it, browse ZERORAF while it runs, or sleep, restart or shut down the PC (with a confirmation).
-- **Controller battery** next to the clock: Xbox pads through Windows, PS4 and PS5 pads from the pad itself.
-- **Big screens and TVs:** automatic interface size (enlarged on 4K screens), a TV safe margin, the mouse cursor hidden while you play with a controller, and the button hints raised off the screen edge.
-- **Themes:** five ready-made themes; save your current look under a name and switch in one press.
-- **Profile PINs** and a **kids profile** that hides games marked "Adults only"; settings need a grown-up's PIN.
-- **Backup and restore:** one file with everything, which also works on a new PC.
-- **Play time from Steam.**
-- **Break reminder:** a Windows notification after a time you choose (with Do Not Disturb on during games, it goes to the notification centre).
-- **Help pages** in Settings, in Arabic and English.
+- **Pages under pages:** press down. Under the shelf is a page with the game's hours and achievements; under the platform screen, the settings, controllers and themes. The whole screen slides, nothing shrinks, and a strip under the app name shows which level you are on.
+- **Hours and achievements from the official launchers:** Steam and GOG Galaxy play time, and Steam achievements with their pictures, read from this PC with no sign-in.
+- **Every controller** shows with its own battery, and several PlayStation pads work at once.
+- **ZERORAF kept apart from the game:** it only reacts and plays sounds while it is in front, and browsing it over a running game mutes the game until you go back.
+- **Reorder the platform folders** in Customize → Position.
 
 ## Features
 

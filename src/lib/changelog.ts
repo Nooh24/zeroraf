@@ -7,6 +7,23 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.9.0",
+    ar: [
+      "انزل بالعصا أو بالسهم لتحت: تحت الرف صفحة لساعات اللعبة وإنجازاتها، وتحت شاشة المنصات صفحة فيها الإعدادات ويدات التحكم والثيمات. الصفحة تنزلق كاملة بدون ما تصغر، وفوق تحت الاسم تشوف أنت في أي مستوى.",
+      "ساعات اللعب من Steam وGOG Galaxy، وإنجازات Steam (المفتوحة والتالية مع صورها ونسبة اللاعبين)، تُقرأ من جهازك بدون تسجيل دخول.",
+      "كل يدات التحكم المتصلة تظهر، كل وحدة ببطاريتها، وأكثر من يد PlayStation في نفس الوقت.",
+      "ZERORAF ما يتحرك ولا يطلع أصوات إلا وهو في المقدمة، ولما تتصفحه فوق لعبة شغالة يكتم صوت اللعبة ويرجعه لما ترجع لها.",
+      "غيّر ترتيب مجلدات المنصات من التخصيص (C أو L3) ← المكان.",
+    ],
+    en: [
+      "Press down: below the shelf is a page with the game's hours and achievements, and below the platform screen a page with the settings, controllers and themes. The whole screen slides, nothing shrinks, and a strip under the name shows which level you are on.",
+      "Play time from Steam and GOG Galaxy, and Steam achievements (unlocked and next, with pictures and how many players have them), read from this PC with no sign-in.",
+      "Every connected controller shows, each with its battery, and several PlayStation pads work at once.",
+      "ZERORAF only reacts to the controller and plays sounds while it is in front; browsing it over a running game mutes the game until you go back.",
+      "Reorder the platform folders: Customize (C or L3) → Position.",
+    ],
+  },
+  {
     version: "0.8.2",
     ar: [
       "شعار جديد للتطبيق.",

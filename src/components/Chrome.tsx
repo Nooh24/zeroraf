@@ -10,9 +10,14 @@ import { platformInfo, sourceLabel } from "../lib/platforms";
 import { formatBytes } from "../lib/color";
 import { stars, statusInfo } from "../lib/status";
 import { ButtonGlyph } from "./ButtonGlyph";
+import { LevelTabs } from "./Levels";
 import { fireAction } from "../input/input";
 
-export function TopBar({ showPerf, subtitle }: { showPerf: boolean; subtitle: string }) {
+export function TopBar({ showPerf, subtitle, levels }: {
+  showPerf: boolean; subtitle: string;
+  /** Pages of this screen, to show which one is in view (see Levels.tsx). */
+  levels?: { names: string[]; level: number; onPick: (n: number) => unknown };
+}) {
   const [now, setNow] = useState(() => new Date());
   const [perf, setPerf] = useState<PerfStats | null>(null);
 
@@ -37,6 +42,7 @@ export function TopBar({ showPerf, subtitle }: { showPerf: boolean; subtitle: st
         <div className="app-credits" data-no-tr>by Nooh24 · KIRA</div>
         <div className="brand-tagline" dir="rtl">كل ألعابك على رف واحد</div>
         <div className="brand-sub" dir="rtl">{subtitle}</div>
+        {levels && <LevelTabs levels={levels.names} level={levels.level} onPick={levels.onPick} />}
       </div>
       <div className="topbar-right" dir="ltr">
         {showPerf && perf && (

@@ -99,6 +99,8 @@ export interface Settings {
   seenVersion: string; // last version whose "What's new" was shown
   /** Quick menu from a pad: Select + Start together, the Xbox / PS button, or both. */
   guideMode: "combo" | "button" | "both";
+  /** Platform folders in the user's order ("all" = All games). */
+  folderOrder: string[];
   tvMargin: number; // % of the screen kept clear at the edges
   fontAr: string;
   fontEn: string;
@@ -186,3 +188,20 @@ export interface Stats {
   topPlatforms: { platform: string; secs: number }[];
 }
 export interface SavedTheme { name: string; look: Partial<Settings> }
+
+/** Hours and achievements the game's own launcher keeps on this PC. */
+export interface Achievement {
+  id: string;
+  name: string;
+  description: string;
+  image: string;
+  achieved: boolean;
+  unlockedAt: number; // unix seconds, 0 = locked
+  rarity: number; // % of players who have it
+}
+export interface GameExtras {
+  launcher: string; // "Steam" | "GOG Galaxy" | "" (keeps nothing on the PC)
+  launcherMinutes: number | null;
+  launcherLastPlayed: number | null;
+  achievements: { total: number; achieved: number; list: Achievement[] } | null;
+}

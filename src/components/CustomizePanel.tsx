@@ -8,6 +8,7 @@ import { api, fileUrl } from "../api";
 import { Dialog, Field, Toggle } from "./Dialog";
 import { IMAGE_FILTER, pickFile } from "../lib/files";
 import { BgPosition } from "./BgPosition";
+import { moveFolder } from "./Home";
 import { groupInfo } from "../lib/platforms";
 
 interface Props {
@@ -21,6 +22,8 @@ interface Props {
   folder: string | null;
   /** Picture of the last game played, for the position preview. */
   art: string | null;
+  /** The platform folders in their current order (to move the selected one). */
+  folderOrder?: string[];
 }
 
 const SHELF_DEFAULTS: Partial<Settings> = { shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", shelfLayout: "arc" };
@@ -29,7 +32,7 @@ const HOME_DEFAULTS: Partial<Settings> = { homeTop: 20, homeSize: 0.58, homeBg: 
 const folderName = (k: string) => (k === "all" ? "كل الألعاب" : groupInfo(k).name);
 const slotOf = (k: string, part: string) => `folder-${k.replace(/[^a-z0-9]/gi, "-")}-${part}`;
 
-export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, folder, art }: Props) {
+export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, folder, art, folderOrder = [] }: Props) {
   const latest = useRef(s);
   latest.current = s;
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => onChange({ ...latest.current, [k]: v });
@@ -127,6 +130,17 @@ export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, f
   const folderSection = folder && f && (
     <section key="folder">
       <h3>المجلد: {folderName(folder)}</h3>
+      <Field label="المكان">
+        <div className="btn-row" dir="ltr">
+          <button data-nav data-nav-row="fo" className="btn" disabled={folderOrder.indexOf(folder) <= 0}
+            onClick={() => onChange({ ...latest.current, folderOrder: moveFolder(folderOrder, folder, -1) })}>← لليسار</button>
+          <button data-nav data-nav-row="fo" className="btn" disabled={folderOrder.indexOf(folder) < 0 || folderOrder.indexOf(folder) >= folderOrder.length - 1}
+            onClick={() => onChange({ ...latest.current, folderOrder: moveFolder(folderOrder, folder, 1) })}>لليمين →</button>
+          {(s.folderOrder ?? []).length > 0 && (
+            <button data-nav data-nav-row="fo" className="btn" onClick={() => onChange({ ...latest.current, folderOrder: [] })}>الترتيب الأصلي</button>
+          )}
+        </div>
+      </Field>
       <Field label="الاسم">
         <input data-nav value={f.name ?? ""} placeholder={folderName(folder)} onChange={(e) => setFolder(folder, { name: e.target.value || undefined })} />
       </Field>

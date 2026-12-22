@@ -202,6 +202,8 @@ pub struct Settings {
     pub seen_version: String,
     /// How a pad opens the quick menu: "combo" (Select + Start), "button" (Xbox / PS), "both".
     pub guide_mode: String,
+    /// Platform folders in the user's order ("all" = All games).
+    pub folder_order: Vec<String>,
     /// TV mode: keep everything this far (% of the screen) from the edges.
     pub tv_margin: f64,
 }
@@ -270,6 +272,7 @@ impl Default for Settings {
             break_minutes: 0,
             seen_version: String::new(),
             guide_mode: "combo".into(),
+            folder_order: Vec::new(),
             tv_margin: 0.0,
             scanners: HashMap::new(),
             indie_folders: vec![],

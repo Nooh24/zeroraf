@@ -83,16 +83,20 @@ function audio(): AudioContext | null {
       master = ctx.createGain();
       master.gain.value = volume * 0.5;
       master.connect(ctx.destination);
-      document.addEventListener("visibilitychange", () => {
+      // Silent whenever ZERORAF is not the window in front (a game, another app).
+      const sync = () => {
         if (!ctx) return;
-        if (document.hidden) ctx.suspend().catch(() => {});
+        if (document.hidden || !document.hasFocus()) ctx.suspend().catch(() => {});
         else if (current) ctx.resume().catch(() => {});
-      });
+      };
+      document.addEventListener("visibilitychange", sync);
+      window.addEventListener("blur", sync);
+      window.addEventListener("focus", sync);
     } catch {
       return null;
     }
   }
-  if (ctx.state === "suspended" && !document.hidden) ctx.resume().catch(() => {});
+  if (ctx.state === "suspended" && !document.hidden && document.hasFocus()) ctx.resume().catch(() => {});
   return ctx;
 }
 

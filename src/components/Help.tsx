@@ -40,6 +40,7 @@ const PAGES: Page[] = [
         "حرّك العصا اليمنى على الرف: تلفّ العلبة مكانها بين الألعاب. R3 / R يفتح عرض العلبة الكامل (وفي شاشة المنصات R3 = «وش ألعب؟»)",
         "Select + Start معاً: القائمة السريعة (الرجوع للعبة أو إغلاقها، الإطفاء...)، حتى وأنت داخل اللعبة",
         "L3 / C: التخصيص  •  Select + Start معاً / H: القائمة السريعة",
+        "↓ تحت: صفحة الساعات والإنجازات تحت الرف، والإعدادات والثيمات تحت شاشة المنصات  •  ↑ أو B: رجوع لفوق",
         "الأزرار التي ليس لها عمل في الشاشة الحالية لا تفعل شيئاً. والأزرار المتاحة تظهر دائماً في الشريط أسفل الشاشة.",
       ],
       en: [
@@ -52,6 +53,7 @@ const PAGES: Page[] = [
         "Move the right stick on the shelf to turn the box in place. R3 / R opens the full box view (on the platform screen R3 = \"What to play?\")",
         "Select + Start together: the quick menu (back to the game or close it, power...), even from inside a game",
         "L3 / C: customise  •  Select + Start together / H: quick menu",
+        "Down: the hours and achievements page under the shelf, and settings and themes under the platform screen  •  Up or B: back up",
         "Buttons with no job on the current screen do nothing. The ones you can use are always shown in the bar at the bottom.",
       ],
     },
@@ -153,13 +155,15 @@ const PAGES: Page[] = [
       ar: [
         "Select + Start معاً (أو H في الكيبورد) يفتح القائمة السريعة، حتى وأنت داخل اللعبة. تقدر تخليها بزر Xbox / PS من الإعدادات ← الشكل والصوت. القائمة فيها: الرجوع للعبة، أو إغلاقها، أو تصفح ZERORAF وهي شغالة، أو سكون الجهاز أو إعادة تشغيله أو إطفاؤه.",
         "تذكير الراحة (الإعدادات ← عام): إشعار بعد مدة لعب تختارها. إذا كان «عدم الإزعاج» يعمل تلقائياً أثناء الألعاب في Windows، تجد الإشعار في مركز الإشعارات؛ أوقفه من إعدادات Windows ← النظام ← الإشعارات ليظهر فوق اللعبة.",
-        "بطارية يد التحكم تظهر أعلى الشاشة بجانب الساعة.",
+        "بطارية كل يد تحكم متصلة تظهر أعلى الشاشة بجانب الساعة.",
+        "وأنت تتصفح ZERORAF فوق لعبة شغالة، صوت اللعبة ينكتم ويرجع لما ترجع لها. ZERORAF ما يستجيب ليد التحكم إلا وهو في المقدمة، لكن اللعبة نفسها قد تقرأ اليد حتى وهي خلفه، وهذا من اللعبة لا من ZERORAF.",
         "Discord: فعّل «يلعب الآن» وأضف Application ID ليرى أصحابك ما تلعبه.",
       ],
       en: [
         "Select + Start together (or H on the keyboard) opens the quick menu, even from inside a game; Settings can switch it to the Xbox / PS button. It offers: back to the game, close it, browse ZERORAF while it runs, or sleep, restart or shut down the PC.",
         "Break reminder (Settings → General): a notification after a play time you choose. If Windows turns on Do Not Disturb during games, the reminder goes to the notification centre; turn that off in Windows Settings → System → Notifications to see it over the game.",
-        "The controller battery shows at the top, next to the clock.",
+        "Every connected controller's battery shows at the top, next to the clock.",
+        "While you browse ZERORAF over a running game, the game is muted until you go back. ZERORAF only reacts to the controller while it is in front, but a game may still read the pad behind it; that is the game's doing, not ZERORAF's.",
         "Discord: turn on \"Playing\" and add an Application ID so friends see what you play.",
       ],
     },

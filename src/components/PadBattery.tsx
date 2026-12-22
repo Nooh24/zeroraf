@@ -1,45 +1,47 @@
-// Controller battery, next to the clock: Xbox pads through XInput, PS4 / PS5
-// pads from their own reports (see guide.rs and dualsense.rs).
+// Controller batteries, next to the clock: every connected pad, each with
+// its battery when Windows knows it. Xbox pads come from XInput (slots
+// "x0".."x3"), PS4 / PS5 pads from their own reports ("p1", "p2"...; see
+// guide.rs and dualsense.rs).
 //
-// A PlayStation pad can show up in XInput too (Steam Input, DS4Windows) as a
-// wired pad with no battery reading; its own report wins. A connected pad
-// always shows; the battery only when its level is known (Windows gives none
-// for wired pads or Xbox pads on Bluetooth).
+// A PlayStation pad that a remapper (Steam Input, DS4Windows) also turns into
+// an Xbox pad shows twice; that is better than hiding a real pad. With no
+// backend (the browser preview) the webview's own pad list is used.
 
 import { useSyncExternalStore } from "react";
 import { onEvent } from "../api";
 import { detectStyle } from "../input/input";
 
-export interface Battery { kind: "xbox" | "playstation"; percent: number | null; charging: boolean }
+export interface Battery { id?: string; kind: "xbox" | "playstation"; percent: number | null; charging: boolean }
 
-const sources: { xbox: Battery | null; playstation: Battery | null } = { xbox: null, playstation: null };
-let current: Battery | null = null;
+const pads = new Map<string, Battery>();
+let current: Battery[] = [];
 const listeners = new Set<() => void>();
 
-/** A pad the webview itself sees (covers pads the backend can't read). */
-let seen: Battery | null = null;
+/** Pads the webview itself sees (used only when the backend reports none). */
+let seen: Battery[] = [];
 function scan() {
-  let found: Battery | null = null;
+  const found: Battery[] = [];
   for (const p of navigator.getGamepads?.() ?? []) {
-    if (p && p.connected) { found = { kind: detectStyle(p.id) === "playstation" ? "playstation" : "xbox", percent: null, charging: false }; break; }
+    if (p && p.connected) found.push({ id: `g${p.index}`, kind: detectStyle(p.id) === "playstation" ? "playstation" : "xbox", percent: null, charging: false });
   }
   if (JSON.stringify(found) !== JSON.stringify(seen)) { seen = found; update(); }
 }
 
 function update() {
-  const ps = sources.playstation, xb = sources.xbox;
-  const known = (b: Battery | null) => b && b.percent !== null;
-  const pick = known(ps) ? ps : known(xb) ? xb : ps ?? xb ?? seen;
-  if (JSON.stringify(pick) === JSON.stringify(current)) return;
-  current = pick;
+  const all = [...pads.values()].sort((a, b) => (a.id ?? "").localeCompare(b.id ?? ""));
+  // Every pad shows (an Xbox pad on a cable or Bluetooth has no battery
+  // reading either, so a pad with none is never taken for a duplicate).
+  const list = all.length ? [...all.filter((b) => b.kind === "xbox"), ...all.filter((b) => b.kind === "playstation")] : seen;
+  if (JSON.stringify(list) === JSON.stringify(current)) return;
+  current = list;
   listeners.forEach((l) => l());
 }
 
-/** "pad-battery" carries one source; null clears the source it names (or both). */
-function receive(b: Battery | null, kind?: Battery["kind"]) {
-  if (b) sources[b.kind] = b;
-  else if (kind) sources[kind] = null;
-  else { sources.xbox = null; sources.playstation = null; }
+/** One pad's reading; `null` with an id removes that pad (null alone: all). */
+function receive(b: Battery | null, id?: string) {
+  if (b) pads.set(b.id ?? b.kind, b);
+  else if (id) pads.delete(id);
+  else pads.clear();
   update();
 }
 
@@ -47,17 +49,17 @@ let started = false;
 function start() {
   if (started) return;
   started = true;
-  onEvent<Battery | null>("pad-battery", (b) => receive(b));
-  onEvent<string>("pad-battery-gone", (kind) => receive(null, kind as Battery["kind"]));
+  onEvent<Battery>("pad-battery", (b) => receive(b));
+  onEvent<string>("pad-battery-gone", (id) => receive(null, id));
   window.addEventListener("gamepadconnected", scan);
   window.addEventListener("gamepaddisconnected", scan);
   setInterval(scan, 3000);
   scan();
-  // Development: window.__padBattery({ kind: "xbox", percent: 40, charging: false })
-  (window as unknown as { __padBattery: (b: Battery | null, kind?: Battery["kind"]) => void }).__padBattery = receive;
+  // Development: window.__padBattery({ id: "x0", kind: "xbox", percent: 40, charging: false })
+  (window as unknown as { __padBattery: (b: Battery | null, id?: string) => void }).__padBattery = receive;
 }
 
-export function usePadBattery(): Battery | null {
+export function usePadBatteries(): Battery[] {
   start();
   return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => current);
 }
@@ -92,19 +94,19 @@ function PadShape({ kind }: { kind: Battery["kind"] }) {
   );
 }
 
-export function PadBatteryIcon() {
-  const b = usePadBattery();
-  if (!b) return null;
+/** One pad: its shape, and its battery when known. */
+export function PadBatteryOne({ b, n }: { b: Battery; n?: number }) {
   const pct = b.percent;
+  const label = n ? `يد ${n}` : "يد التحكم";
   if (pct === null) {
     return (
-      <div className="pad-battery" title="يد التحكم متصلة" aria-label="يد التحكم متصلة">
+      <div className="pad-battery" title={`${label} متصلة`} aria-label={`${label} متصلة`}>
         <PadShape kind={b.kind} />
       </div>
     );
   }
   const low = pct <= 20 && !b.charging;
-  const title = `بطارية يد التحكم: ${pct}%${b.charging ? " (يشحن)" : ""}`;
+  const title = `${label}: ${pct}%${b.charging ? " (يشحن)" : ""}`;
   return (
     <div className={`pad-battery ${low ? "low" : ""} ${b.charging ? "charging" : ""}`} title={title} aria-label={title}>
       <PadShape kind={b.kind} />
@@ -115,6 +117,17 @@ export function PadBatteryIcon() {
         )}
       </span>
       <span className="pad-battery-text">{pct}%</span>
+    </div>
+  );
+}
+
+/** Every connected pad, side by side (next to the clock). */
+export function PadBatteryIcon() {
+  const list = usePadBatteries();
+  if (!list.length) return null;
+  return (
+    <div className="pad-batteries">
+      {list.map((b, i) => <PadBatteryOne key={b.id ?? i} b={b} n={list.length > 1 ? i + 1 : undefined} />)}
     </div>
   );
 }

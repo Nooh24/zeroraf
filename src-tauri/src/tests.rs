@@ -387,3 +387,27 @@ fn profile_pin_and_kids() {
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn steam_librarycache_achievements() {
+    let text = r#"[["friends",{}],["achievements",{"version":2,"data":{
+        "vecHighlight":[{"strID":"A","strName":"First","strDescription":"d","strImage":"https://x/a.jpg","bAchieved":true,"rtUnlocked":1700000500,"flAchieved":50.5}],
+        "vecUnachieved":[{"strID":"B","strName":"Second","strDescription":"","strImage":"","bAchieved":false,"rtUnlocked":0,"flAchieved":10},
+                         {"strID":"C","strName":"Third","strDescription":"","strImage":"","bAchieved":false,"rtUnlocked":0,"flAchieved":30}],
+        "vecAchievedHidden":[],"nTotal":10,"nAchieved":1}}]]"#;
+    let a = crate::extras::parse_steam_librarycache(text).unwrap();
+    assert_eq!((a.total, a.achieved), (10, 1));
+    let ids: Vec<&str> = a.list.iter().map(|x| x.id.as_str()).collect();
+    assert_eq!(ids, ["A", "C", "B"]); // unlocked first, then the most common locked
+    assert!(a.list[0].achieved && a.list[0].unlocked_at == 1700000500);
+    // No achievements: nothing to show.
+    assert!(crate::extras::parse_steam_librarycache(r#"[["achievements",{"data":{"nTotal":0,"nAchieved":0}}]]"#).is_none());
+}
+
+/// Reads this PC's real Steam data (run by hand: cargo test -- --ignored real_steam).
+#[test]
+#[ignore]
+fn real_steam_extras() {
+    let x = crate::extras::for_game("steam", "1293830");
+    println!("{x:?}");
+}

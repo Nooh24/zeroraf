@@ -477,6 +477,16 @@ pub fn auto_zoom(w: f64, h: f64) -> f64 {
     if z < 1.15 { 1.0 } else { (z * 20.0).round() / 20.0 }.min(3.0)
 }
 
+/// Hours and achievements the game's own launcher keeps on this PC
+/// (Steam, GOG Galaxy). Reads files, so it runs off the UI thread.
+#[tauri::command]
+pub async fn game_extras(state: State<'_, AppState>, id: i64) -> R<crate::extras::GameExtras> {
+    let g = db::get_game(&state.db.lock().unwrap(), id).map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || crate::extras::for_game(&g.source, &g.source_id))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// Steam's recorded play time into the library (active profile).
 #[tauri::command]
 pub fn import_steam_playtime(app: AppHandle, state: State<'_, AppState>) -> R<usize> {
@@ -511,6 +521,13 @@ pub fn minimize_window(app: AppHandle) -> R<()> {
         w.minimize().map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+/// Mute the running game while ZERORAF is in front, unmute when it goes back.
+#[tauri::command]
+pub fn mute_game(state: State<'_, AppState>, mute: bool) {
+    let pids = state.game_pids.lock().unwrap().clone();
+    crate::audio::set_muted(pids, mute);
 }
 
 /// Ask the tracker of a running game to end it.

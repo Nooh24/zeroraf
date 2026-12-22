@@ -31,11 +31,19 @@ function audio(): { ctx: AudioContext; out: GainNode } | null {
       // Gentle compression keeps stacked sounds from clipping.
       const comp = ctx.createDynamicsCompressor();
       master.connect(comp).connect(ctx.destination);
+      const sync = () => {
+        if (!ctx) return;
+        if (document.hidden || !document.hasFocus()) ctx.suspend().catch(() => {});
+        else ctx.resume().catch(() => {});
+      };
+      document.addEventListener("visibilitychange", sync);
+      window.addEventListener("blur", sync);
+      window.addEventListener("focus", sync);
     } catch {
       return null;
     }
   }
-  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  if (ctx.state === "suspended" && document.hasFocus()) ctx.resume().catch(() => {});
   return { ctx, out: master! };
 }
 
