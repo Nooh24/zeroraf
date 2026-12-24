@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.1.1",
+    ar: ["الاسم والشعار الجديد صاروا برا البرنامج أيضاً: أيقونة سطح المكتب، وقائمة ابدأ، وقائمة التطبيقات في ويندوز."],
+    en: ["The new name and logo now show outside the app too: the desktop icon, the Start menu and Windows' list of installed apps."],
+  },
+  {
     version: "1.1.0",
     ar: [
       "الاسم والشعار الجديد: ARCADE N&H.",

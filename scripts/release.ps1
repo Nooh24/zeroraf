@@ -1,6 +1,6 @@
 # Builds a signed ARCADE N&H (formerly ZERORAF) installer and writes latest.json next to it.
 # Usage (from the project folder):  .\scripts\release.ps1 -Notes "What's new"
-# Output: dist-installers\ZERORAF_<ver>_x64-setup.exe, .sig and latest.json,
+# Output: dist-installers\ARCADE-NH_<ver>_x64-setup.exe, .sig and latest.json,
 # ready to attach to a GitHub release tagged v<ver>.
 param([string]$Notes = "")
 
@@ -28,7 +28,7 @@ $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path 
 $bundle = Join-Path $target "release\bundle\nsis"
 $exe = "${name}_${ver}_x64-setup.exe"
 # Published under the app's shown name. The installer itself keeps the
-# ZERORAF product name (install folder, uninstall entry), so updates replace
+# ZERORAF product name (install folder, registry keys), so updates replace
 # the installed copy instead of adding a second one. No spaces or "&" in the
 # file name: GitHub would rename the asset and the update link would break.
 $pub = "ARCADE-NH_${ver}_x64-setup.exe"

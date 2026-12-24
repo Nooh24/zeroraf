@@ -1,6 +1,6 @@
 [package]
 name = "zeroraf"
-version = "1.1.0"
+version = "1.1.1"
 description = "ZERORAF - a controller-first game launcher for Windows"
 edition = "2021"
 authors = ["Nooh24", "KIRA"]
