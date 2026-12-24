@@ -1,11 +1,11 @@
-﻿ZERORAF — Proprietary Software License
+﻿ARCADE N&H — Proprietary Software License
 Copyright (c) 2026 Nooh24 (https://github.com/Nooh24). All rights reserved.
 
 1. Ownership
-   ZERORAF, including its source code, compiled programs, user interface,
+   ARCADE N&H, including its source code, compiled programs, user interface,
    start-up animations, sounds, graphics and documentation (the "Software"),
    is owned by Nooh24 and is protected by copyright law and international
-   treaties. The name "ZERORAF" and its logo are trademarks of Nooh24.
+   treaties. The names "ARCADE N&H" and "ZERORAF" and their logos are trademarks of Nooh24.
 
 2. What you may do
    a. Download, install and use the official releases of the Software on your
@@ -20,7 +20,7 @@ Copyright (c) 2026 Nooh24 (https://github.com/Nooh24). All rights reserved.
       view or fork the repository under GitHub's Terms of Service.
    b. Distribute, publish, re-upload, sell, rent, lend or sublicense the
       Software or any modified version of it.
-   c. Use the name "ZERORAF", its logo or a confusingly similar name for any
+   c. Use the names "ARCADE N&H" or "ZERORAF", their logos or a confusingly similar name for any
       other product, or present the Software as your own work.
    d. Remove or alter this license, the copyright notice or the
       "About" information inside the Software.
@@ -49,11 +49,11 @@ Copyright (c) 2026 Nooh24 (https://github.com/Nooh24). All rights reserved.
 
 -------------------------------------------------------------------------------
 
-ZERORAF — رخصة برنامج مملوك
+ARCADE N&H — رخصة برنامج مملوك
 حقوق النشر © 2026 Nooh24. جميع الحقوق محفوظة.
 
 - البرنامج وكوده وواجهته ومقاطع التشغيل والأصوات والرسوم ملك لـ Nooh24.
-  واسم "ZERORAF" وشعاره علامتان تجاريتان له.
+  واسما "ARCADE N&H" و "ZERORAF" وشعاراهما علامات تجارية له.
 - يُسمح بتنزيل الإصدارات الرسمية وتثبيتها واستخدامها مجاناً للاستخدام
   الشخصي غير التجاري، وبالاطلاع على الكود في المستودع الرسمي.
 - يُمنع بدون إذن كتابي من صاحب البرنامج: نسخ البرنامج أو تعديله أو أخذ أجزاء

@@ -10,6 +10,8 @@ mod covers;
 mod db;
 mod discord;
 mod launchbox;
+mod kiosk;
+mod wraps;
 mod dualsense;
 mod guide;
 mod backup;
@@ -54,7 +56,7 @@ pub fn show_main_window(app: &AppHandle) {
         // Re-apply fullscreen in case the game changed display modes.
         let fullscreen = app
             .try_state::<AppState>()
-            .map(|s| db::get_settings(&s.db.lock().unwrap()).fullscreen)
+            .map(|s| { let s = db::get_settings(&s.db.lock().unwrap()); s.fullscreen || s.child_lock })
             .unwrap_or(false);
         if fullscreen {
             let _ = w.set_fullscreen(true);
@@ -118,10 +120,11 @@ pub fn run() {
         })
         .setup(move |app| {
             if let Some(w) = app.get_webview_window("main") {
-                if settings.fullscreen {
+                if settings.fullscreen || settings.child_lock {
                     let _ = w.set_fullscreen(true);
                 }
             }
+            commands::set_child_lock(settings.child_lock);
             guide::spawn(app.handle().clone());
             dualsense::spawn(app.handle().clone());
             Ok(())
@@ -190,10 +193,19 @@ pub fn run() {
             commands::check_update,
             commands::install_update,
             commands::app_version,
+            commands::quit_app,
+            commands::set_wrap,
+            commands::ra_check,
         ])
         .build(tauri::generate_context!())
         .expect("error while running ZERORAF")
         .run(|_, event| {
+            // Kids lock: the window stays open (Alt+F4, the close button).
+            if let tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::CloseRequested { api, .. }, .. } = &event {
+                if commands::CHILD_LOCK.load(std::sync::atomic::Ordering::Relaxed) {
+                    api.prevent_close();
+                }
+            }
             // Never leave a game muted behind us.
             if let tauri::RunEvent::Exit = event {
                 audio::restore();

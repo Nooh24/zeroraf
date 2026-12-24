@@ -163,8 +163,8 @@ export function Boot({ variant, title, subtitle, colors, onDone }: Props) {
       <div className="boot-center">
         {variant === "intro" ? (
           <div className="boot-logo" dir="ltr">
-            <span className="boot-zero">ZERO</span>
-            {"RAF".split("").map((ch, i) => (
+            <span className="boot-zero">ARCADE</span>
+            {"\u00a0N&H".split("").map((ch, i) => (
               <span key={i} className="boot-letter" style={{ animationDelay: `${2.0 + i * 0.12}s` }}>{ch}</span>
             ))}
           </div>

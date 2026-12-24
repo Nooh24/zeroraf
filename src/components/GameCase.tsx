@@ -9,7 +9,8 @@
 import { memo, useState } from "react";
 import type { Game } from "../types";
 import { fileUrl } from "../api";
-import { caseBand, caseRatio } from "../lib/platforms";
+import { caseBand } from "../lib/platforms";
+import { useBoxRatio } from "../lib/boxShape";
 import { fallbackColors } from "../lib/color";
 
 interface Props {
@@ -19,12 +20,14 @@ interface Props {
   showBand: boolean;
 }
 
-export const GameCase = memo(function GameCase({ game, hi, caseStyle, showBand }: Props) {
+export const GameCase = memo(function GameCase({ game, hi, caseStyle, showBand: band }: Props) {
+  // A scan of the real box already has its platform strip.
+  const showBand = band && !game.boxScan;
   const p = caseBand(game);
   const src = fileUrl(hi ? game.coverFull ?? game.coverThumb : game.coverThumb ?? game.coverFull, game.updatedAt);
   const [failed, setFailed] = useState<string | null>(null);
   const showImg = src && failed !== src;
-  const ratio = caseRatio(game.platform, caseStyle);
+  const ratio = useBoxRatio(game, caseStyle);
 
   return (
     <div className={`case ${showBand ? "" : "no-band"}`} style={{ "--ar": ratio } as React.CSSProperties}>
@@ -50,10 +53,14 @@ export const GameCase = memo(function GameCase({ game, hi, caseStyle, showBand }
 function CaseDepth({ game, band, bandText }: { game: Game; band: string; bandText: string }) {
   return (
     <div className="case-depth" aria-hidden>
-      <i className="cd-spine">
-        <b style={{ background: band, color: bandText }} />
-        <span dir="auto">{game.title}</span>
-      </i>
+      {game.coverSpine ? (
+        <i className="cd-spine art" style={{ backgroundImage: `url("${fileUrl(game.coverSpine, game.updatedAt)}")` }} />
+      ) : (
+        <i className="cd-spine">
+          <b style={{ background: band, color: bandText }} />
+          <span dir="auto">{game.title}</span>
+        </i>
+      )}
       <i className="cd-edge" />
       <i className="cd-top" />
       <i className="cd-bottom" />
@@ -66,11 +73,12 @@ function CaseDepth({ game, band, bandText }: { game: Game; band: string; bandTex
  * Back of the box: the user's back-cover image, or a generated one built from
  * the game's background, title and library info.
  */
-export const BackCase = memo(function BackCase({ game, caseStyle, showBand }: Omit<Props, "hi">) {
+export const BackCase = memo(function BackCase({ game, caseStyle, showBand: band }: Omit<Props, "hi">) {
+  const showBand = band && !game.boxScan && !game.coverSpine;
   const p = caseBand(game);
   const src = fileUrl(game.coverBack ?? null, game.updatedAt);
   const [failed, setFailed] = useState<string | null>(null);
-  const ratio = caseRatio(game.platform, caseStyle);
+  const ratio = useBoxRatio(game, caseStyle);
   return (
     <div className={`case case-back ${showBand ? "" : "no-band"}`} style={{ "--ar": ratio } as React.CSSProperties}>
       {showBand && (
@@ -113,7 +121,7 @@ function GeneratedBack({ game }: { game: Game }) {
       </div>
       <div className="gb-foot" dir="ltr">
         <div className="gb-barcode">{bars.map((w, i) => <i key={i} style={{ width: w }} />)}</div>
-        <span>ZERORAF</span>
+        <span>ARCADE N&H</span>
       </div>
     </div>
   );

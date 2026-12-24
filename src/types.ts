@@ -28,6 +28,8 @@ export interface Game {
   installed: boolean;
   coverFull: string | null; // absolute path to 1000px cover
   coverThumb: string | null; // absolute path to 400px cover
+  coverSpine?: string | null; // spine of a full cover
+  boxScan?: boolean; // the cover is a scan of the real box: shown whole
   coverSource: string; // none | local | folder | user | sgdb
   background: string | null;
   coverBack?: string | null; // back of the box, set by the user
@@ -61,6 +63,10 @@ export interface EmulatorProfile {
 }
 
 export interface Settings {
+  childLock: boolean; // the app cannot be closed or left
+  raUser: string; // RetroAchievements
+  raKey: string;
+  achievementAlerts: boolean; // Windows notification while playing
   scanners: Record<string, boolean>;
   indieFolders: string[];
   accentColor: string;
@@ -146,7 +152,7 @@ export interface ArtOption {
   source: string;
 }
 
-export type ArtKind = "cover" | "background" | "back";
+export type ArtKind = "cover" | "background" | "back" | "wrap";
 
 export interface ScanReport {
   found: Record<string, number>;

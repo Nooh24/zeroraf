@@ -182,13 +182,21 @@ pub fn clear(conn: &Connection, id: i64) -> Result<(), String> {
     db::set_cover(conn, id, None, None, "user", "cleared", &[])
 }
 
+/// How the app names itself to the picture sites.
+pub const USER_AGENT: &str = concat!("ARCADE-NH/", env!("CARGO_PKG_VERSION"), " (game launcher)");
+
+/// Is this cover a scan of the real box (from where it was downloaded)?
+pub fn is_box_scan(origin: &str) -> bool {
+    origin == "wrap" || ["/xlenore/", "/libretro-thumbnails/", "launchbox-app.com", "gametdb.com", "/aldostools/", "/OPLM_ART"].iter().any(|s| origin.contains(s))
+}
+
 /// Download an image (user-initiated: pasted URL or a SteamGridDB pick).
 pub fn download(url: &str) -> Result<Vec<u8>, String> {
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         return Err("only http(s) URLs are supported".into());
     }
     let client = reqwest::blocking::Client::builder()
-        .user_agent("ZERORAF/0.1")
+        .user_agent(USER_AGENT)
         .timeout(std::time::Duration::from_secs(30))
         .build()
         .map_err(|e| e.to_string())?;

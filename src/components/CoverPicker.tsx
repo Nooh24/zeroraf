@@ -25,6 +25,8 @@ import { BgPosition } from "./BgPosition";
 export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChanged, toast }: Props) {
   const isCover = kind === "cover";
   const isBack = kind === "back";
+  // Full cover: one scan with the back, spine and front side by side.
+  const isWrap = kind === "wrap";
   // Background position: shown at once, saved shortly after the last change.
   const [pos, setPos] = useState({ x: game.bgX ?? 50, y: game.bgY ?? 30 });
   const posTimer = useRef(0);
@@ -36,7 +38,7 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
       api.updateGame({ ...game, bgX: x, bgY: y }).then(onChanged).catch((e) => toast(String(e), true));
     }, 400);
   };
-  const what = isCover ? "الغلاف" : isBack ? "الغلاف الخلفي" : "الخلفية";
+  const what = isCover ? "الغلاف" : isBack ? "الغلاف الخلفي" : isWrap ? "الغلاف الكامل" : "الخلفية";
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [hover, setHover] = useState(false);
@@ -56,16 +58,16 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
     }
   };
 
-  const setFromPath = (p: string) => run(isCover ? api.setCoverFromPath(game.id, p) : isBack ? api.setBackFromPath(game.id, p) : api.setBackgroundFromPath(game.id, p));
+  const setFromPath = (p: string) => run(isWrap ? api.setWrap(game.id, { path: p }) : isCover ? api.setCoverFromPath(game.id, p) : isBack ? api.setBackFromPath(game.id, p) : api.setBackgroundFromPath(game.id, p));
   const fromFile = async (f: File) => {
     const data = await blobToBase64(f);
-    run(isCover ? api.setCoverFromBytes(game.id, data) : isBack ? api.setBackFromBytes(game.id, data) : api.setBackgroundFromBytes(game.id, data));
+    run(isWrap ? api.setWrap(game.id, { data }) : isCover ? api.setCoverFromBytes(game.id, data) : isBack ? api.setBackFromBytes(game.id, data) : api.setBackgroundFromBytes(game.id, data));
   };
   const fromUrl = (u: string) => {
     if (!u.trim()) return;
-    run(isCover ? api.setCoverFromUrl(game.id, u.trim()) : isBack ? api.setBackFromUrl(game.id, u.trim()) : api.setBackgroundFromUrl(game.id, u.trim()));
+    run(isWrap ? api.setWrap(game.id, { url: u.trim() }) : isCover ? api.setCoverFromUrl(game.id, u.trim()) : isBack ? api.setBackFromUrl(game.id, u.trim()) : api.setBackgroundFromUrl(game.id, u.trim()));
   };
-  const remove = () => run(isCover ? api.clearCover(game.id) : isBack ? api.setBackFromPath(game.id, null) : api.setBackgroundFromPath(game.id, null), `تمت إزالة ${what}`);
+  const remove = () => run(isWrap ? api.setWrap(game.id, {}) : isCover ? api.clearCover(game.id) : isBack ? api.setBackFromPath(game.id, null) : api.setBackgroundFromPath(game.id, null), `تمت إزالة ${what}`);
 
   const search = async (q?: string) => {
     setSearching(true);
@@ -137,7 +139,7 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
     <Dialog title={`تغيير ${what}`} onClose={onClose} wide>
       <div className={`cover-picker ${isCover || isBack ? "" : "bg-mode"} ${hover ? "drop-hover" : ""}`}>
         <div className="cover-preview">
-          {isCover || isBack ? (
+          {isCover || isBack || isWrap ? (
             <div className={`picker-case ${caseStyle === "physical" ? "physical" : ""}`}>
               {isBack
                 ? <BackCase game={game} caseStyle={caseStyle} showBand={showBand} />
@@ -166,6 +168,7 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
                 <button data-nav className="btn" onClick={() => search(query)} disabled={searching}>بحث</button>
               </div>
             </div>
+            {isWrap && <p className="muted">كل خيار غلاف كامل لنفس اللعبة ونفس الجهاز: الخلف والجنب والأمام، ويلتف على العلبة قطعة وحدة.</p>}
             {searching ? <div className="spinner small" /> : options && options.length === 0 ? (
               <p className="muted">لم يُعثر على صور لهذا الاسم. جرّب الاسم الإنجليزي الكامل للعبة، أو أضف صورتك بالطرق في الأسفل.</p>
             ) : options && (
@@ -173,10 +176,17 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
                 {options.map((o, i) => (
                   <button key={o.url} data-nav data-nav-row={`g${Math.floor(i / perRow)}`} data-autofocus={i === 0 || undefined}
                     className="art-item" onClick={() => fromUrl(o.url)} title={o.source}>
-                    <img src={o.thumb} alt="" loading="lazy" onError={(e) => ((e.target as HTMLElement).parentElement!.style.display = "none")} />
+                    {o.url.startsWith("set|") ? <WrapStrip set={o.url} /> : <img src={o.thumb} alt="" loading="lazy" onError={(e) => ((e.target as HTMLElement).parentElement!.style.display = "none")} />}
                     <span className="art-source">{o.source}</span>
                   </button>
                 ))}
+              </div>
+            )}
+            {isWrap && (
+              <div className="btn-row">
+                <button data-nav data-nav-row="w" className="btn" onClick={() => api.openUrl(`https://www.thecoverproject.net/view.php?searchstring=${encodeURIComponent(game.title)}`).catch(() => {})}>The Cover Project</button>
+                <button data-nav data-nav-row="w" className="btn" onClick={() => api.openUrl(`https://www.mobygames.com/search/?q=${encodeURIComponent(game.title)}&type=game`).catch(() => {})}>MobyGames</button>
+                <button data-nav data-nav-row="w" className="btn" onClick={() => webSearch(`${game.title} ${platformName} full cover scan`)}>🔍 Google</button>
               </div>
             )}
             {isBack && (
@@ -202,5 +212,17 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/** A full cover made of separate scans, shown the way it is printed: back, spine, front. */
+function WrapStrip({ set }: { set: string }) {
+  const [, front, spine, back] = set.split("|");
+  return (
+    <span className="wrap-strip">
+      {back ? <img src={back} alt="" loading="lazy" /> : <i />}
+      {spine && <img className="spine" src={spine} alt="" loading="lazy" />}
+      <img src={front} alt="" loading="lazy" />
+    </span>
   );
 }

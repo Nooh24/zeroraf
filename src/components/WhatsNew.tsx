@@ -7,7 +7,7 @@ import type { Release } from "../lib/changelog";
 export function WhatsNew({ releases, onClose }: { releases: Release[]; onClose: () => void }) {
   const lang = getLang();
   return (
-    <Dialog title="ما الجديد في ZERORAF" onClose={onClose} wide className="whats-new">
+    <Dialog title="ما الجديد في ARCADE N&H" onClose={onClose} wide className="whats-new">
       <div data-no-tr dir={lang === "en" ? "ltr" : "rtl"}>
         {releases.map((r) => (
           <section key={r.version} className="whats-new-version">

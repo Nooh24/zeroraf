@@ -1,0 +1,384 @@
+//! Full box covers (back | spine | front), for the exact game on the exact
+//! platform:
+//!  * GameTDB: one full scan per game id (Wii, GameCube, Wii U, Switch, DS,
+//!    3DS, PS3). The id comes from the disc / ROM itself; without one, from
+//!    GameTDB's own title list for that console.
+//!  * Everything else (PS1, PS2, PSP, Xbox, PC boxes...): LaunchBox's front,
+//!    spine and back scans of the same game, put together. For PS1 / PS2 the
+//!    front comes by serial (xlenore) and missing sides from the OPL art pack
+//!    on archive.org, also by serial.
+//! MobyGames and The Cover Project refuse automatic downloads, so the app
+//! only opens their pages for the user.
+
+use crate::art::{self, similarity, AUTO_MATCH};
+use crate::launchbox::{self, ImgKind};
+use crate::models::{ArtOption, Game};
+use crate::{covers, db, paths};
+use rusqlite::Connection;
+use std::collections::HashMap;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::Path;
+use std::sync::Mutex;
+use std::time::Duration;
+
+/// Prefix of an option made of separate scans: "set|front|spine|back".
+pub const SET: &str = "set|";
+
+/// (folder on art.gametdb.com, file type, title list) of a platform.
+fn tdb(platform: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    Some(match platform {
+        "wii" | "gamecube" => ("wii", "png", "wiitdb"),
+        "wiiu" => ("wiiu", "jpg", "wiiutdb"),
+        "switch" => ("switch", "jpg", "switchtdb"),
+        "nds" => ("ds", "jpg", "dstdb"),
+        "3ds" => ("3ds", "jpg", "3dstdb"),
+        "ps3" => ("ps3", "jpg", "ps3tdb"),
+        _ => return None,
+    })
+}
+
+/// "ID = Title" lines of a GameTDB list.
+pub fn parse_titles(text: &str) -> Vec<(String, String)> {
+    text.lines()
+        .filter_map(|l| l.split_once(" = "))
+        .filter(|(id, _)| *id != "TITLES")
+        .map(|(id, t)| (id.trim().to_string(), t.trim().to_string()))
+        .collect()
+}
+
+/// GameTDB's title list of one console, kept on disk for 30 days.
+fn titles(list: &str) -> Vec<(String, String)> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    let _g = LOCK.lock().unwrap();
+    let dir = paths::data_dir().join("cache").join("gametdb");
+    let file = dir.join(format!("{list}.txt"));
+    let fresh = std::fs::metadata(&file)
+        .and_then(|m| m.modified())
+        .is_ok_and(|t| t.elapsed().is_ok_and(|e| e < Duration::from_secs(30 * 86400)));
+    if !fresh {
+        if let Ok(b) = covers::download(&format!("https://www.gametdb.com/{list}.txt?LANG=EN")) {
+            let text = String::from_utf8_lossy(&b).to_string();
+            if text.starts_with("TITLES") {
+                let _ = std::fs::create_dir_all(&dir);
+                let _ = std::fs::write(&file, text);
+            }
+        }
+    }
+    parse_titles(&std::fs::read_to_string(&file).unwrap_or_default())
+}
+
+/// Region folders to look in for a GameTDB id, likeliest first.
+pub fn regions(platform: &str, id: &str) -> Vec<&'static str> {
+    let first = match platform {
+        "ps3" => match id.get(2..3) {
+            Some("U") => "US",
+            Some("E") => "EN",
+            Some("J") => "JA",
+            Some("K") => "KO",
+            _ => "US",
+        },
+        "switch" => "US",
+        _ => match id.get(3..4) {
+            Some("E") => "US",
+            Some("J") => "JA",
+            Some("K") => "KO",
+            Some("D") => "DE",
+            Some("F") => "FR",
+            Some("S") => "ES",
+            Some("I") => "IT",
+            _ => "EN",
+        },
+    };
+    let mut v = vec![first];
+    for r in ["US", "EN", "JA"] {
+        if !v.contains(&r) {
+            v.push(r);
+        }
+    }
+    v
+}
+
+/// The game's id as GameTDB writes it, from its serial.
+fn own_id(game: &Game) -> Option<String> {
+    let s: String = game.serial.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_uppercase();
+    let ok = match game.platform.as_str() {
+        "wii" | "gamecube" => s.len() == 6,
+        "nds" | "3ds" => s.len() == 4,
+        "ps3" => s.len() == 9,
+        _ => false,
+    };
+    ok.then_some(s)
+}
+
+/// GameTDB ids for a game: its own id first, then ids with the same title.
+fn tdb_ids(game: &Game, query: Option<&str>, loose: bool) -> Vec<String> {
+    let Some((_, _, list)) = tdb(&game.platform) else { return vec![] };
+    let mut out: Vec<String> = vec![];
+    let query = query.map(str::trim).filter(|q| !q.is_empty());
+    if query.is_none() {
+        out.extend(own_id(game));
+    }
+    let title = query.unwrap_or(&game.title);
+    let mut hits: Vec<(f32, u8, String)> = titles(list)
+        .into_iter()
+        // Wii and GameCube share one list: GameCube ids start with G, D or P.
+        .filter(|(id, _)| match game.platform.as_str() {
+            "gamecube" => id.len() == 6 && id.starts_with(['G', 'D', 'P']),
+            "wii" => id.len() == 6 && !id.starts_with(['G', 'D']),
+            _ => true,
+        })
+        .map(|(id, t)| (similarity(title, &t), region_order(&game.platform, &id), id))
+        .filter(|(s, _, _)| *s >= if loose { 0.6 } else { AUTO_MATCH })
+        .collect();
+    hits.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+    for (_, _, id) in hits.into_iter().take(if loose { 8 } else { 3 }) {
+        if !out.contains(&id) {
+            out.push(id);
+        }
+    }
+    out
+}
+
+fn region_order(platform: &str, id: &str) -> u8 {
+    match regions(platform, id)[0] {
+        "US" => 0,
+        "EN" => 1,
+        "JA" | "KO" => 3,
+        _ => 2,
+    }
+}
+
+/// Does this address answer with a picture?
+fn exists(url: &str) -> bool {
+    reqwest::blocking::Client::builder()
+        .user_agent(covers::USER_AGENT)
+        .timeout(Duration::from_secs(12))
+        .build()
+        .and_then(|c| c.head(url).send())
+        .is_ok_and(|r| r.status().is_success())
+}
+
+/// The full scan of one GameTDB id: the large one, else the normal one.
+fn tdb_scan(platform: &str, id: &str) -> Option<ArtOption> {
+    let (dir, ext, _) = tdb(platform)?;
+    for size in ["coverfullHQ", "coverfull"] {
+        for r in regions(platform, id) {
+            let url = format!("https://art.gametdb.com/{dir}/{size}/{r}/{id}.{ext}");
+            if exists(&url) {
+                return Some(ArtOption { thumb: url.clone(), url, width: 0, height: 0, source: "GameTDB".into() });
+            }
+        }
+    }
+    None
+}
+
+/// Address of one picture in the OPL Manager art pack (PS1 / PS2, by serial).
+pub fn opl_url(platform: &str, serial: &str, part: &str) -> Option<String> {
+    let dir = match platform {
+        "ps1" => "PS1",
+        "ps2" => "PS2",
+        _ => return None,
+    };
+    // "SLUS-21583" -> "SLUS_215.83"
+    let (a, n) = serial.split_once('-')?;
+    if a.len() != 4 || n.len() != 5 {
+        return None;
+    }
+    let id = format!("{a}_{}.{}", &n[..3], &n[3..]);
+    Some(format!("https://archive.org/download/OPLM_ART_2024_09/OPLM_ART_2024_09.zip/{dir}%2F{id}%2F{id}_{part}.png"))
+}
+
+/// Front, spine and back scans of the same game, as one option. The front
+/// may be missing (then only the sides are filled in).
+fn scan_set(game: &Game, query: Option<&str>, loose: bool) -> Vec<ArtOption> {
+    let title = query.map(str::trim).filter(|q| !q.is_empty()).unwrap_or(&game.title);
+    let mut out = vec![];
+    for (score, g) in launchbox::find(title, &game.platform).into_iter().take(if loose { 3 } else { 1 }) {
+        if !loose && score < AUTO_MATCH {
+            break;
+        }
+        let Ok(imgs) = launchbox::images(&g.id) else { continue };
+        // Sides of the same release: prefer the region that has the spine.
+        let spines = launchbox::pick(&imgs, &[ImgKind::Spine]);
+        let region = spines.first().map(|s| s.region.clone());
+        let one = |kinds: &[ImgKind]| -> String {
+            let v = launchbox::pick(&imgs, kinds);
+            v.iter().find(|i| Some(&i.region) == region.as_ref()).or(v.first()).map(|i| i.url.clone()).unwrap_or_default()
+        };
+        let (mut front, mut spine, mut back) = (one(&[ImgKind::Front, ImgKind::FrontReconstructed]), one(&[ImgKind::Spine]), one(&[ImgKind::Back]));
+        if out.is_empty() && query.is_none() {
+            if let Some(s) = art::serial_cover(game).into_iter().next().filter(|s| exists(&s.url)) {
+                front = s.url;
+            }
+            if spine.is_empty() {
+                spine = opl_url(&game.platform, &game.serial, "LAB").filter(|u| exists(u)).unwrap_or_default();
+            }
+            if back.is_empty() {
+                back = opl_url(&game.platform, &game.serial, "COV2").filter(|u| exists(u)).unwrap_or_default();
+            }
+        }
+        if !front.is_empty() && (!spine.is_empty() || !back.is_empty()) {
+            out.push(ArtOption { url: format!("{SET}{front}|{spine}|{back}"), thumb: front, width: 0, height: 0, source: format!("{} · LaunchBox", g.title) });
+        }
+    }
+    // Not on LaunchBox, but known by serial.
+    if out.is_empty() && query.is_none() {
+        if let Some(front) = art::serial_cover(game).into_iter().next().filter(|s| exists(&s.url)) {
+            let side = |p: &str| opl_url(&game.platform, &game.serial, p).filter(|u| exists(u)).unwrap_or_default();
+            let (spine, back) = (side("LAB"), side("COV2"));
+            if !spine.is_empty() || !back.is_empty() {
+                out.push(ArtOption { url: format!("{SET}{}|{spine}|{back}", front.url), thumb: front.url, width: 0, height: 0, source: game.serial.clone() });
+            }
+        }
+    }
+    out
+}
+
+/// Every full cover for the picker, best first.
+pub fn options(game: &Game, query: Option<&str>) -> Vec<ArtOption> {
+    let mut v: Vec<ArtOption> = tdb_ids(game, query, true).iter().filter_map(|id| tdb_scan(&game.platform, id)).collect();
+    v.extend(scan_set(game, query, true));
+    let mut seen = std::collections::HashSet::new();
+    v.retain(|o| seen.insert(o.url.clone()));
+    v
+}
+
+/// The full cover to use without asking: the exact id or the exact title only.
+fn best(game: &Game) -> Option<ArtOption> {
+    tdb_ids(game, None, false)
+        .iter()
+        .find_map(|id| tdb_scan(&game.platform, id))
+        .or_else(|| scan_set(game, None, false).into_iter().next())
+}
+
+/// A downloaded full cover, ready to store.
+pub enum Wrap {
+    Full(Vec<u8>),
+    Set { front: Vec<u8>, spine: Option<Vec<u8>>, back: Option<Vec<u8>> },
+}
+
+pub fn fetch(url: &str) -> Result<Wrap, String> {
+    let Some(set) = url.strip_prefix(SET) else { return Ok(Wrap::Full(covers::download(url)?)) };
+    let mut p = set.split('|');
+    let front = covers::download(p.next().unwrap_or_default())?;
+    let mut side = || p.next().filter(|u| !u.is_empty()).and_then(|u| covers::download(u).ok());
+    Ok(Wrap::Set { front, spine: side(), back: side() })
+}
+
+/// Store a full cover. `front` false keeps the game's current front (one the
+/// user chose, or a PC game's store art) and fills in only the sides.
+pub fn store(conn: &Connection, id: i64, w: &Wrap, source: &str, front: bool) -> Result<(), String> {
+    match w {
+        Wrap::Full(b) => art::apply_wrap(conn, id, b, source, front),
+        Wrap::Set { front: f, spine, back } => {
+            if front {
+                covers::apply(conn, id, f, source, "wrap", true)?;
+            }
+            if let Some(s) = spine {
+                art::apply_spine(id, &image::load_from_memory(s).map_err(|e| e.to_string())?)?;
+            }
+            if let Some(b) = back {
+                art::apply_back(conn, id, b)?;
+            }
+            db::touch(conn, id)
+        }
+    }
+}
+
+/// Ids already looked up (id -> when), so each game is asked for once a month.
+fn tried_file() -> std::path::PathBuf {
+    paths::data_dir().join("cache").join("wraps-tried.json")
+}
+
+/// Forget which games were looked up ("find missing covers now").
+pub fn reset_tried() {
+    let _ = std::fs::remove_file(tried_file());
+}
+
+/// Fill in full covers for the games on the shelf that have none.
+pub fn auto_fill(db_m: &Mutex<Connection>, on_progress: &dyn Fn()) {
+    let (settings, games) = {
+        let conn = db_m.lock().unwrap();
+        (db::get_settings(&conn), db::list_games(&conn).unwrap_or_default())
+    };
+    if !settings.auto_art {
+        return;
+    }
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let mut tried: HashMap<String, u64> = std::fs::read_to_string(tried_file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    let mut changed = 0;
+    for game in games {
+        if !game.installed || game.merged_into.is_some() || game.cover_spine.is_some() {
+            continue;
+        }
+        let key = game.id.to_string();
+        if tried.get(&key).is_some_and(|t| now.saturating_sub(*t) < 30 * 86400) {
+            continue;
+        }
+        if let Some(opt) = best(&game) {
+            if let Ok(w) = fetch(&opt.url) {
+                let conn = db_m.lock().unwrap();
+                // A picture the user chose meanwhile is never replaced, and PC
+                // games keep their store art on the front.
+                let mine = db::cover_state(&conn, game.id).map(|(s, _)| covers::priority(&s)).unwrap_or(9) >= 2;
+                let pc = game.platform == "pc" && game.cover_source != "none";
+                if store(&conn, game.id, &w, "online", !mine && !pc).is_ok() {
+                    changed += 1;
+                }
+            }
+        }
+        tried.insert(key, now);
+        if let Ok(s) = serde_json::to_string(&tried) {
+            let _ = std::fs::create_dir_all(tried_file().parent().unwrap_or(Path::new("")));
+            let _ = std::fs::write(tried_file(), s);
+        }
+        if changed >= 3 {
+            on_progress();
+            changed = 0;
+        }
+    }
+    if changed > 0 {
+        on_progress();
+    }
+}
+
+/// Game id stored in a Nintendo disc or ROM image ("RMGE01", "ADME"), so its
+/// covers are the ones of this exact game and region.
+pub fn read_rom_id(path: &Path, platform: &str) -> Option<String> {
+    let mut f = std::fs::File::open(path).ok()?;
+    let mut at = |off: u64, n: usize| -> Option<Vec<u8>> {
+        let mut b = vec![0u8; n];
+        f.seek(SeekFrom::Start(off)).ok()?;
+        f.read_exact(&mut b).ok()?;
+        Some(b)
+    };
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    let raw = match platform {
+        "wii" | "gamecube" => {
+            // Where the disc header sits in each kind of image.
+            let off = match ext.as_str() {
+                "iso" | "gcm" => 0,
+                "wbfs" => 0x200,
+                "ciso" => 0x8000,
+                "rvz" | "wia" => 0x58,
+                _ => return None,
+            };
+            let h = at(off, 0x20)?;
+            if h[0x18..0x1c] != [0x5D, 0x1C, 0x9E, 0xA3] && h[0x1c..0x20] != [0xC2, 0x33, 0x9F, 0x3D] {
+                return None;
+            }
+            h[..6].to_vec()
+        }
+        "nds" if ext == "nds" => at(0x0C, 4)?,
+        "3ds" if matches!(ext.as_str(), "3ds" | "cci") => {
+            // "CTR-P-AREE" in the first partition's header.
+            let code = at(0x4150, 10)?;
+            if !code.starts_with(b"CTR-") {
+                return None;
+            }
+            code[6..10].to_vec()
+        }
+        _ => return None,
+    };
+    raw.iter().all(u8::is_ascii_alphanumeric).then(|| String::from_utf8_lossy(&raw).to_ascii_uppercase())
+}

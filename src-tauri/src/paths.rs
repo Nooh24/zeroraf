@@ -43,6 +43,11 @@ pub fn back_cover(id: i64) -> Option<String> {
     let p = back_dir().join(format!("{id}.jpg"));
     p.is_file().then(|| p.to_string_lossy().into_owned())
 }
+/// Spine of a game's box, cut from a full cover (wrap) the user set.
+pub fn spine_cover(id: i64) -> Option<String> {
+    let p = back_dir().join(format!("{id}_spine.jpg"));
+    p.is_file().then(|| p.to_string_lossy().into_owned())
+}
 pub fn icons_dir() -> PathBuf {
     covers_dir().join("_icons")
 }

@@ -7,6 +7,27 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.1.0",
+    ar: [
+      "الاسم والشعار الجديد: ARCADE N&H.",
+      "أغلفة كاملة تلقائياً (خلف + جنب + أمام) لنفس اللعبة ونفس الجهاز، وسكان العلبة يظهر كامل بدون قص.",
+      "إنجازات ألعاب المحاكيات من RetroAchievements (الإعدادات ← المحاكيات)، وإشعار أول ما تحصل على إنجاز في ألعاب المحاكيات و Steam.",
+      "قفل الأطفال: L3 + R3 معاً (أو Ctrl + L) يمنع الخروج من البرنامج.",
+      "زر إغلاق البرنامج، وصفحة لإرسال الملاحظات، في الصفحة اللي تحت المجلدات.",
+      "حركة جديدة عند تشغيل أي لعبة: العلبة تطير باتجاهك والشاشة تظلم وتبدأ اللعبة.",
+      "أزلنا بطاقة «تابع اللعب» من شاشة المنصات.",
+    ],
+    en: [
+      "New name and logo: ARCADE N&H.",
+      "Full covers on their own (back + spine + front) for the exact game and platform, and box scans are shown whole.",
+      "Achievements for emulator games from RetroAchievements (Settings → Emulators), and a notification as soon as you unlock one in emulator and Steam games.",
+      "Kids lock: L3 + R3 together (or Ctrl + L) keeps the app from being left.",
+      "Close the app, and a page to send us feedback, on the page below the folders.",
+      "A new animation when a game starts: its box flies at you, the screen goes dark and the game opens.",
+      "The Continue playing card is gone from the platform screen.",
+    ],
+  },
+  {
     version: "0.9.2",
     ar: ["صفحة الإعدادات والثيمات وصفحة الساعات والإنجازات صارت أكبر وأوضح، والحقوق أكبر."],
     en: ["The settings and themes page and the hours and achievements page are bigger and clearer, with bigger credits."],

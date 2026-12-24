@@ -206,6 +206,12 @@ let guideMode: GuideMode = "combo";
 export function setGuideMode(m: GuideMode) { guideMode = m; }
 let comboLatch = false;
 const deferred = new Set<Action>();
+// L3 + R3 (both sticks pressed in) together: the kids lock. Each stick
+// alone acts on release, so pressing the pair never also opens anything.
+let lockLatch = false;
+const deferredSticks = new Set<Action>();
+/** Kids lock combo: L3 + R3 on a pad, Ctrl + L on the keyboard. */
+export const LOCK_EVENT = "arcade-lock-combo";
 
 function poll(t: number) {
   // Only the window in front gets the pad: nothing reaches ZERORAF while a
@@ -215,6 +221,8 @@ function poll(t: number) {
     held.clear();
     deferred.clear();
     comboLatch = false;
+    deferredSticks.clear();
+    lockLatch = false;
     requestAnimationFrame(poll);
     return;
   }
@@ -247,6 +255,21 @@ function poll(t: number) {
       for (const a of ["select", "start"] as Action[]) {
         if (now.has(a)) { deferred.add(a); now.delete(a); }
         else if (deferred.has(a)) { deferred.delete(a); dispatch(a, true); }
+      }
+    }
+  }
+  {
+    const l = now.has("l3"), r = now.has("r3");
+    if (l && r && !lockLatch) { lockLatch = true; window.dispatchEvent(new CustomEvent(LOCK_EVENT)); }
+    if (lockLatch) {
+      if (!l && !r) lockLatch = false;
+      deferredSticks.clear();
+      now.delete("l3");
+      now.delete("r3");
+    } else {
+      for (const a of ["l3", "r3"] as Action[]) {
+        if (now.has(a)) { deferredSticks.add(a); now.delete(a); }
+        else if (deferredSticks.has(a)) { deferredSticks.delete(a); dispatch(a, true); }
       }
     }
   }
@@ -361,6 +384,11 @@ export function startInput() {
   if (polling) return;
   polling = true;
   window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "l") {
+      e.preventDefault();
+      if (!e.repeat) window.dispatchEvent(new CustomEvent(LOCK_EVENT));
+      return;
+    }
     const a = keyToAction(e);
     if (!a) return;
     e.preventDefault();

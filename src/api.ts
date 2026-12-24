@@ -53,6 +53,11 @@ export interface ManualGameInput {
 }
 
 export const api = {
+  /** Full cover (back | spine | front): from a file, a link or pasted bytes; nothing = remove. */
+  setWrap: (id: number, src: { path?: string; url?: string; data?: string }) =>
+    call<Game>("set_wrap", { id, path: src.path ?? null, url: src.url ?? null, data: src.data ?? null }),
+  quitApp: () => call<void>("quit_app"),
+  raCheck: (user: string, key: string) => call<string>("ra_check", { user, key }),
   listGames: () => call<Game[]>("list_games"),
   updateGame: (game: Game) => call<Game>("update_game", { game }),
   addManualGame: (input: ManualGameInput) => call<Game>("add_manual_game", { input }),

@@ -12,7 +12,7 @@ const GRID_DIMENSIONS: &str = "600x900,342x482,660x930";
 
 fn get(key: &str, path: &str) -> Result<Value, String> {
     let client = reqwest::blocking::Client::builder()
-        .user_agent("ZERORAF/0.2")
+        .user_agent(crate::covers::USER_AGENT)
         .timeout(std::time::Duration::from_secs(20))
         .build()
         .map_err(|e| e.to_string())?;

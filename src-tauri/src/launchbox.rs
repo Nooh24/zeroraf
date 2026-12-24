@@ -28,6 +28,7 @@ pub enum ImgKind {
     Front,
     FrontReconstructed,
     Back,
+    Spine,
     Fanart,
     Screenshot,
     TitleScreen,
@@ -166,6 +167,8 @@ pub fn parse_images(html: &str) -> Vec<LbImage> {
             ImgKind::Front
         } else if title.contains("Box - Back Image") {
             ImgKind::Back
+        } else if title.contains("Box - Spine Image") {
+            ImgKind::Spine
         } else if title.contains("Fanart - Background") {
             ImgKind::Fanart
         } else if title.contains("Screenshot - Gameplay") {
@@ -194,7 +197,7 @@ pub fn search(term: &str) -> Result<Vec<LbGame>, String> {
 }
 
 pub fn images(game_id: &str) -> Result<Vec<LbImage>, String> {
-    cached(&format!("i_{game_id}"), || Ok(parse_images(&fetch(&format!("{SITE}/games/images/{}", encode(game_id)))?)))
+    cached(&format!("i2_{game_id}"), || Ok(parse_images(&fetch(&format!("{SITE}/games/images/{}", encode(game_id)))?)))
 }
 
 /// LaunchBox platform names for one of our platform codes (None = any).

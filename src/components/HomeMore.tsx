@@ -28,9 +28,11 @@ interface Props {
   onApply: (s: Settings) => void;
   profile: Profile | null;
   onProfiles: () => void;
+  onFeedback: () => void;
+  onQuit: () => void;
 }
 
-export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, profile, onProfiles }: Props) {
+export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, profile, onProfiles, onFeedback, onQuit }: Props) {
   const pads = usePadBatteries();
   const themes = [...BUILT_IN, ...(settings.themes ?? [])];
   // col 0 = settings (left), col 1 = themes (right).
@@ -38,8 +40,8 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
   const [row, setRow] = useState(0);
   const since = useRef(0);
   useEffect(() => { if (active) { since.current = performance.now(); setCol(0); setRow(0); } }, [active]);
-  // Right column: the profile, the music switch, then the themes.
-  const EXTRA = 2;
+  // Right column: profile, music, feedback, close the app, then the themes.
+  const EXTRA = 4;
   const len = col === 0 ? TABS.length : themes.length + EXTRA;
   const r = Math.min(row, len - 1);
   const toggleMusic = () => onApply({ ...settings, music: !settings.music });
@@ -48,6 +50,8 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
     if (col === 0) onOpenSettings(TABS[r]);
     else if (r === 0) onProfiles();
     else if (r === 1) toggleMusic();
+    else if (r === 2) onFeedback();
+    else if (r === 3) onQuit();
     else { onApply(applyLook(settings, themes[r - EXTRA].look)); play("select"); }
   };
 
@@ -100,13 +104,21 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
             الموسيقى
             <span className={`more-switch ${settings.music ? "on" : ""}`} aria-hidden><i /></span>
           </button>
+          <button className={`more-item ${focus(1, 2)}`} tabIndex={-1}
+            onMouseEnter={() => { setCol(1); setRow(2); }} onClick={onFeedback}>
+            <span className="more-icon" aria-hidden>✉</span>أرسل ملاحظة أو اقتراح<span className="more-go" aria-hidden>‹</span>
+          </button>
+          <button className={`more-item ${focus(1, 3)}`} tabIndex={-1}
+            onMouseEnter={() => { setCol(1); setRow(3); }} onClick={onQuit}>
+            <span className="more-icon" aria-hidden>⏻</span>إغلاق البرنامج<span className="more-go" aria-hidden>‹</span>
+          </button>
         </div>
-        <div className="more-box">
-          <h3>يدات التحكم</h3>
-          {pads.length ? (
+        {pads.length > 0 && (
+          <div className="more-box">
+            <h3>يدات التحكم</h3>
             <div className="more-pads">{pads.map((b, n) => <PadBatteryOne key={b.id ?? n} b={b} n={pads.length > 1 ? n + 1 : undefined} />)}</div>
-          ) : <p className="muted">لا توجد يد متصلة.</p>}
-        </div>
+          </div>
+        )}
         <div className="more-box more-themes-box">
           <h3>الثيمات</h3>
           <div className="more-themes">
@@ -120,7 +132,7 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
           </div>
         </div>
         <div className="more-credits" dir="ltr" data-no-tr>
-          <b>ZERORAF</b> · by Nooh24 · KIRA
+          <b>ARCADE N&H</b> · by Nooh24 · KIRA
         </div>
       </section>
     </div>

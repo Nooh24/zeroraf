@@ -93,6 +93,70 @@ pub fn retroarch_cores(emu: &EmulatorProfile) -> Vec<String> {
     v
 }
 
+/// Serial of a PlayStation 1 / 2 disc image, read from SYSTEM.CNF on the
+/// disc ("BOOT2 = cdrom0:\\SLUS_219.38;1" -> "SLUS-21938"). Works on plain
+/// .iso images (2048-byte sectors) and raw .bin / .img images (2352-byte
+/// sectors); compressed images (.chd, .cso) are skipped.
+pub fn read_disc_serial(path: &Path) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(path).ok()?;
+    // (sector size, offset of the user data inside a sector)
+    let layouts = [(2048u64, 0u64), (2352, 24), (2352, 16)];
+    let read = |f: &mut std::fs::File, sec: u64, size: u64, off: u64, len: usize| -> Option<Vec<u8>> {
+        let mut out = Vec::with_capacity(len);
+        let mut s = sec;
+        while out.len() < len {
+            f.seek(SeekFrom::Start(s * size + off)).ok()?;
+            let mut buf = vec![0u8; 2048];
+            f.read_exact(&mut buf).ok()?;
+            out.extend_from_slice(&buf);
+            s += 1;
+        }
+        out.truncate(len);
+        Some(out)
+    };
+    for (size, off) in layouts {
+        let Some(pvd) = read(&mut f, 16, size, off, 2048) else { continue };
+        if &pvd[1..6] != b"CD001" {
+            continue;
+        }
+        let root = &pvd[156..190];
+        let lba = u32::from_le_bytes(root[2..6].try_into().ok()?) as u64;
+        let len = (u32::from_le_bytes(root[10..14].try_into().ok()?) as usize).min(64 * 2048);
+        let dir = read(&mut f, lba, size, off, len)?;
+        let mut i = 0;
+        while i < dir.len() {
+            let rec = dir[i] as usize;
+            if rec == 0 {
+                // Records never cross a sector: skip to the next one.
+                i = (i / 2048 + 1) * 2048;
+                continue;
+            }
+            if i + 33 > dir.len() || i + rec > dir.len() {
+                break;
+            }
+            let nlen = dir[i + 32] as usize;
+            let name = String::from_utf8_lossy(&dir[i + 33..(i + 33 + nlen).min(dir.len())]).to_ascii_uppercase();
+            if name.starts_with("SYSTEM.CNF") {
+                let flba = u32::from_le_bytes(dir[i + 2..i + 6].try_into().ok()?) as u64;
+                let flen = (u32::from_le_bytes(dir[i + 10..i + 14].try_into().ok()?) as usize).min(4096);
+                let cnf = read(&mut f, flba, size, off, flen)?;
+                return serial_from_cnf(&String::from_utf8_lossy(&cnf));
+            }
+            i += rec;
+        }
+        return None;
+    }
+    None
+}
+
+/// "BOOT2 = cdrom0:\SLUS_219.38;1" (or BOOT for PS1) -> "SLUS-21938".
+pub fn serial_from_cnf(cnf: &str) -> Option<String> {
+    let re = regex::Regex::new(r"(?i)BOOT2?\s*=\s*cdrom0?:\\?([A-Z]{4})[_-](\d{3})\.?(\d{2})").ok()?;
+    let c = re.captures(cnf)?;
+    Some(format!("{}-{}{}", c[1].to_ascii_uppercase(), &c[2], &c[3]))
+}
+
 /// Extract region / serial from No-Intro / Redump style names:
 /// "Game Name (USA) [SLUS-20312]" -> ("USA", "SLUS-20312")
 fn region_serial(name: &str) -> (String, String) {
@@ -238,6 +302,14 @@ pub fn scan_profile(emu: &EmulatorProfile) -> Vec<ScannedGame> {
                 continue;
             }
             g.platform = if emu.preset == "retroarch" { retro_platform(&ext).to_string() } else { emu.platform.clone() };
+            if g.serial.is_empty() && matches!(g.platform.as_str(), "ps1" | "ps2") {
+                if let Some(s) = read_disc_serial(&f) {
+                    g.serial = s;
+                }
+            }
+            if g.serial.is_empty() {
+                g.serial = crate::wraps::read_rom_id(&f, &g.platform).unwrap_or_default();
+            }
             g.launch_type = "emulator".into();
             g.rom_path = f.to_string_lossy().to_string();
             g.emulator_id = Some(emu.id);

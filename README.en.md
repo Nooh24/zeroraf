@@ -1,4 +1,4 @@
-# ZERORAF
+# ARCADE N&H
 
 [العربية](README.md) · **English**
 
@@ -10,7 +10,7 @@ A console-style game launcher for Windows, made to be used with a controller fir
 
 ## Download
 
-Get the latest `ZERORAF_x.y.z_x64-setup.exe` from [Releases](https://github.com/Nooh24/zeroraf/releases/latest). After that, updates arrive inside the app.
+Get the latest `ARCADE-NH_x.y.z_x64-setup.exe` from [Releases](https://github.com/Nooh24/zeroraf/releases/latest). After that, updates arrive inside the app.
 
 ## Screenshots
 
@@ -19,6 +19,15 @@ Get the latest `ZERORAF_x.y.z_x64-setup.exe` from [Releases](https://github.com/
 | ![The shelf](docs/screenshots/shelf.jpg) | ![Themes](docs/screenshots/themes.jpg) |
 | **Quick menu (Guide button)** | **Help** |
 | ![Quick menu](docs/screenshots/quick-menu.jpg) | ![Help](docs/screenshots/help.jpg) |
+
+## New in 1.1
+
+- **New name and logo:** ARCADE N&H.
+- **Full covers on their own** (back + spine + front) from GameTDB and LaunchBox, matched to the game and its platform, with box scans shown whole.
+- **Achievements for emulator games** from your RetroAchievements account, and a notification while playing when you unlock one (emulators and Steam).
+- **Kids lock:** L3 + R3 together, or Ctrl + L.
+- **Close the app and send feedback** from the page below the folders.
+- **A new animation when a game starts**, and the Continue playing card is gone.
 
 ## New in 0.9
 
@@ -29,7 +38,7 @@ Get the latest `ZERORAF_x.y.z_x64-setup.exe` from [Releases](https://github.com/
 - **Pages under pages:** press down. Under the shelf is a page with the game's hours and achievements; under the platform screen, the settings, controllers and themes. The whole screen slides, nothing shrinks, and a strip under the app name shows which level you are on.
 - **Hours and achievements from the official launchers:** Steam and GOG Galaxy play time, and Steam achievements with their pictures, read from this PC with no sign-in.
 - **Every controller** shows with its own battery, and several PlayStation pads work at once.
-- **ZERORAF kept apart from the game:** it only reacts and plays sounds while it is in front, and browsing it over a running game mutes the game until you go back.
+- **ARCADE N&H kept apart from the game:** it only reacts and plays sounds while it is in front, and browsing it over a running game mutes the game until you go back.
 - **Reorder the platform folders** in Customize → Position.
 
 ## Features
@@ -90,6 +99,6 @@ Your data is kept in `%APPDATA%\GameShelf`.
 
 Developers: Nooh24 · KIRA
 
-ZERORAF is proprietary, not open source. The code is published to be read. Personal use is free; copying, modifying, republishing, selling it or using its name needs written permission. See [LICENSE](LICENSE).
+ARCADE N&H is proprietary, not open source. The code is published to be read. Personal use is free; copying, modifying, republishing, selling it or using its name needs written permission. See [LICENSE](LICENSE).
 
-Game and platform names and their covers belong to their owners. ZERORAF is not affiliated with Sony, Microsoft, Nintendo or any other company.
+Game and platform names and their covers belong to their owners. ARCADE N&H is not affiliated with Sony, Microsoft, Nintendo or any other company.

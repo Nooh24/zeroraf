@@ -110,6 +110,7 @@ fn spawn_followups(app: &AppHandle) {
             let _ = app2.emit("library-changed", ());
         };
         crate::art::auto_fill(&state.db, &notify);
+        crate::wraps::auto_fill(&state.db, &notify);
         scanners::fill_sizes(&state.db);
         notify();
     });
@@ -119,6 +120,7 @@ fn spawn_followups(app: &AppHandle) {
 #[tauri::command]
 pub fn refresh_art(app: AppHandle, state: State<'_, AppState>) -> R<()> {
     db::reset_art_tried(&state.db.lock().unwrap())?;
+    crate::wraps::reset_tried();
     spawn_followups(&app);
     Ok(())
 }
@@ -338,9 +340,38 @@ pub async fn set_back_from_bytes(app: AppHandle, id: i64, data: String) -> R<Gam
     .await
 }
 
+/// Full cover (back | spine | front) from a file, a link (or one of the
+/// picker's options) or pasted bytes; nothing = remove.
+#[tauri::command]
+pub async fn set_wrap(app: AppHandle, id: i64, path: Option<String>, url: Option<String>, data: Option<String>) -> R<Game> {
+    blocking(&app, move |app| {
+        use crate::wraps::{self, Wrap};
+        let state = app.state::<AppState>();
+        let wrap = if let Some(p) = path {
+            Wrap::Full(std::fs::read(&p).map_err(|e| format!("{p}: {e}"))?)
+        } else if let Some(u) = url {
+            wraps::fetch(u.trim())?
+        } else if let Some(d) = data {
+            Wrap::Full(base64::engine::general_purpose::STANDARD.decode(d.trim()).map_err(|e| e.to_string())?)
+        } else {
+            // Remove: the spine and back go; the front stays.
+            let conn = state.db.lock().unwrap();
+            let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}_spine.jpg")));
+            let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}.jpg")));
+            db::touch(&conn, id)?;
+            return db::get_game(&conn, id);
+        };
+        let conn = state.db.lock().unwrap();
+        wraps::store(&conn, id, &wrap, "user", true)?;
+        db::get_game(&conn, id)
+    })
+    .await
+}
+
 /// Open a web page in the default browser (http/https only).
 #[tauri::command]
 pub fn open_url(url: String) -> R<()> {
+    not_locked()?;
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err("رابط غير مسموح".into());
     }
@@ -358,6 +389,9 @@ pub async fn art_options(app: AppHandle, id: i64, kind: String, query: Option<St
             let conn = state.db.lock().unwrap();
             (db::get_settings(&conn).sgdb_key, db::get_game(&conn, id)?)
         };
+        if kind == "wrap" {
+            return Ok(crate::wraps::options(&game, query.as_deref()));
+        }
         Ok(crate::art::options(&game, crate::art::Kind::parse(&kind), &key, query.as_deref()))
     })
     .await
@@ -373,18 +407,46 @@ pub async fn rescan_cover_folder(app: AppHandle) -> R<usize> {
 
 #[tauri::command]
 pub fn get_settings(state: State<'_, AppState>) -> Settings {
-    db::get_settings(&state.db.lock().unwrap())
+    let s = db::get_settings(&state.db.lock().unwrap());
+    s
+}
+
+/// Turn the kids lock on or off (window, quitting and keyboard).
+pub fn set_child_lock(on: bool) {
+    CHILD_LOCK.store(on, std::sync::atomic::Ordering::Relaxed);
+    crate::kiosk::set(on);
+}
+
+/// Kids lock: while on, the window cannot be closed (Alt+F4 included) and
+/// the app cannot be quit from the quick menu.
+pub static CHILD_LOCK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Refuses anything that would leave the app while the kids lock is on.
+fn not_locked() -> R<()> {
+    if CHILD_LOCK.load(std::sync::atomic::Ordering::Relaxed) {
+        return Err("قفل الأطفال مفعّل".into());
+    }
+    Ok(())
+}
+
+/// Quit the app (the quick menu's "Close ARCADE N&H").
+#[tauri::command]
+pub fn quit_app(app: AppHandle) -> R<()> {
+    not_locked()?;
+    app.exit(0);
+    Ok(())
 }
 
 #[tauri::command]
 pub fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> R<Settings> {
     db::save_settings(&state.db.lock().unwrap(), &settings)?;
+    set_child_lock(settings.child_lock);
     crate::guide::set_mode(&settings.guide_mode);
     if let Err(e) = crate::set_autostart(settings.autostart) {
         log::warn!("autostart: {e}");
     }
     if let Some(w) = app.get_webview_window("main") {
-        let _ = w.set_fullscreen(settings.fullscreen);
+        let _ = w.set_fullscreen(settings.fullscreen || settings.child_lock);
     }
     Ok(settings)
 }
@@ -432,6 +494,7 @@ pub fn perf_stats(state: State<'_, AppState>) -> R<PerfStats> {
 
 #[tauri::command]
 pub fn open_data_dir() -> R<()> {
+    not_locked()?;
     std::process::Command::new("explorer.exe")
         .arg(paths::data_dir())
         .spawn()
@@ -514,10 +577,21 @@ pub fn set_gamebar_button(on: bool) -> R<()> {
 /// (Steam, GOG Galaxy). Reads files, so it runs off the UI thread.
 #[tauri::command]
 pub async fn game_extras(state: State<'_, AppState>, id: i64) -> R<crate::extras::GameExtras> {
-    let g = db::get_game(&state.db.lock().unwrap(), id).map_err(|e| e.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || crate::extras::for_game(&g.source, &g.source_id))
+    let (g, s) = {
+        let conn = state.db.lock().unwrap();
+        (db::get_game(&conn, id).map_err(|e| e.to_string())?, db::get_settings(&conn))
+    };
+    tauri::async_runtime::spawn_blocking(move || crate::extras::load(&g, &s))
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Check a RetroAchievements account (Settings).
+#[tauri::command]
+pub async fn ra_check(user: String, key: String) -> R<String> {
+    tauri::async_runtime::spawn_blocking(move || crate::extras::ra_check(user.trim(), key.trim()))
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?
 }
 
 /// Steam's recorded play time into the library (active profile).
@@ -576,6 +650,7 @@ pub fn close_game(state: State<'_, AppState>, id: i64) -> R<()> {
 /// Sleep, restart or shut down the PC (the UI asks for confirmation first).
 #[tauri::command]
 pub fn power(action: String) -> R<()> {
+    not_locked()?;
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

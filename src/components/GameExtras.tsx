@@ -10,6 +10,8 @@ import { IGNORED, useActions } from "../input/input";
 import { SLIDE_MS } from "./Levels";
 
 const cache = new Map<number, GameExtras>();
+/** Forget a game's figures (it was just played: hours and unlocks changed). */
+export function forgetExtras(id: number) { cache.delete(id); }
 
 export function useGameExtras(game: Game | undefined, active: boolean) {
   const [data, setData] = useState<GameExtras | null>(() => (game ? cache.get(game.id) ?? null : null));
@@ -75,7 +77,7 @@ export function GameExtrasPage({ game, active, onUp }: Props) {
         <h2 className="extras-title">{game.title}</h2>
 
         <div className="extras-stats">
-          <Stat label="اللعب في ZERORAF" value={formatPlaytime(game.playtime)} />
+          <Stat label="اللعب في ARCADE N&H" value={formatPlaytime(game.playtime)} />
           {data?.launcherMinutes != null && <Stat label={`اللعب في ${data.launcher}`} value={formatPlaytime(data.launcherMinutes * 60)} />}
           <Stat label="آخر مرة" value={lastPlayed ? formatDate(lastPlayed) : "لم تُلعب بعد"} />
           {ach && <Stat label="الإنجازات" value={`${ach.achieved} / ${ach.total}`} />}
@@ -111,9 +113,11 @@ export function GameExtrasPage({ game, active, onUp }: Props) {
 
 function noAchievements(game: Game, data: GameExtras): string {
   if (data.launcher === "Steam") return "لا توجد إنجازات محفوظة لهذه اللعبة. إن كان لها إنجازات، افتح صفحتها في Steam مرة واحدة وستظهر هنا.";
+  if (data.launcher === "RetroAchievements") return "لم تُلعب هذه اللعبة بحسابك في RetroAchievements بعد، أو اسمها هناك مختلف.";
   if (data.launcher) return `${data.launcher} لا يحفظ الإنجازات على جهازك، لذلك تظهر هنا الساعات فقط.`;
+  if (game.source.startsWith("emu:")) return "لإنجازات ألعاب المحاكيات: اربط حسابك في RetroAchievements من الإعدادات ← المحاكيات، وفعّل الإنجازات داخل المحاكي نفسه.";
   if (game.source === "steam" || game.source === "gog") return "لم يُعثر على بيانات المنصة على هذا الجهاز.";
-  return "هذه المنصة تحفظ الساعات والإنجازات على الإنترنت فقط، فيظهر هنا ما سجّله ZERORAF.";
+  return "هذه المنصة تحفظ الساعات والإنجازات على الإنترنت فقط، فيظهر هنا ما سجّله ARCADE N&H.";
 }
 
 function Stat({ label, value }: { label: string; value: string }) {

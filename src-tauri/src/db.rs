@@ -167,7 +167,7 @@ pub fn open_at(path: &std::path::Path) -> DbResult<Connection> {
 const GAME_COLS: &str = "id, source, source_id, title, platform, launch_type, launch_target, args, work_dir, \
     run_as_admin, pre_script, post_script, install_dir, install_size, region, serial, tags, badges, favorite, \
     hidden, installed, cover_full, cover_thumb, cover_source, background, colors, emulator_id, core, rom_path, \
-    playtime, last_played, added_at, updated_at, merged_into, status, rating, bg_x, bg_y, adult";
+    playtime, last_played, added_at, updated_at, merged_into, status, rating, bg_x, bg_y, adult, cover_origin";
 /// Number of columns in GAME_COLS (queries that select more read after them).
 fn game_col_count() -> usize {
     GAME_COLS.split(',').count()
@@ -208,6 +208,7 @@ fn row_to_game(r: &Row) -> rusqlite::Result<Game> {
         cover_source: r.get(23)?,
         background: r.get(24)?,
         cover_back: crate::paths::back_cover(r.get(0)?),
+        cover_spine: crate::paths::spine_cover(r.get(0)?),
         colors: json_vec(r.get(25)?),
         emulator_id: r.get(26)?,
         core: r.get(27)?,
@@ -222,6 +223,7 @@ fn row_to_game(r: &Row) -> rusqlite::Result<Game> {
         bg_x: r.get(36)?,
         bg_y: r.get(37)?,
         adult: r.get::<_, i64>(38)? != 0,
+        box_scan: crate::covers::is_box_scan(&r.get::<_, String>(39)?),
     })
 }
 

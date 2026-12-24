@@ -82,7 +82,7 @@ if (many) {
 
 let settings: Settings = {
   scanners: { steam: true, epic: true, gog: true, xbox: true, ea: true, ubisoft: true, battlenet: true, amazon: true, riot: true, itch: true, emulators: true },
-  indieFolders: [], accentColor: "#5ab0ff", animationSpeed: 1, showPerf: true, autostart: false,
+  indieFolders: [], childLock: false, raUser: "", raKey: "", achievementAlerts: true, accentColor: "#5ab0ff", animationSpeed: 1, showPerf: true, autostart: false,
   fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
   intro: true, homeScreen: true, updateUrl: "",
@@ -262,5 +262,8 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
       return { launcher: "Steam", launcherMinutes: 8281, launcherLastPlayed: 1797832893, achievements: { total: 48, achieved: 5, list } };
     }
   }
+  if (cmd === "set_wrap") { const g = byId(args.id); g.updatedAt++; return { ...g }; }
+  if (cmd === "quit_app") { console.log("[mock] quit"); return null; }
+  if (cmd === "ra_check") { if (!(args.key as string)) throw "اسم المستخدم أو مفتاح RetroAchievements غير صحيح"; return args.user; }
   throw new Error(`mock: unknown command ${cmd}`);
 }

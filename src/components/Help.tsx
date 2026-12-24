@@ -13,14 +13,14 @@ const PAGES: Page[] = [
     title: { ar: "البداية", en: "Getting started" },
     body: {
       ar: [
-        "عند التشغيل يفحص ZERORAF الألعاب المثبتة في Steam وEpic وGOG وXbox وEA وUbisoft وBattle.net وAmazon وRiot وitch، ويضعها على الرف.",
-        "شاشة المنصات تعرض مجلداً لكل منصة، ومجلد «كل الألعاب»، وبطاقة «تابع اللعب» لآخر لعبة. اختر مجلداً وادخل عليه لترى ألعابه على الرف.",
+        "عند التشغيل يفحص ARCADE N&H الألعاب المثبتة في Steam وEpic وGOG وXbox وEA وUbisoft وBattle.net وAmazon وRiot وitch، ويضعها على الرف.",
+        "شاشة المنصات تعرض مجلداً لكل منصة، ومجلد «كل الألعاب». اختر مجلداً وادخل عليه لترى ألعابه على الرف.",
         "على الرف: الأسهم للتنقل، و Enter أو A للتشغيل، و Esc أو B للرجوع لشاشة المنصات.",
         "تعمل الواجهة كلها بيد التحكم (Xbox وPS4 وPS5) أو بالكيبورد والماوس.",
       ],
       en: [
-        "On start ZERORAF scans the games installed in Steam, Epic, GOG, Xbox, EA, Ubisoft, Battle.net, Amazon, Riot and itch, and puts them on the shelf.",
-        "The platform screen shows a folder for each platform, an \"All games\" folder, and a \"Continue\" card for your last game. Open a folder to see its games on the shelf.",
+        "On start ARCADE N&H scans the games installed in Steam, Epic, GOG, Xbox, EA, Ubisoft, Battle.net, Amazon, Riot and itch, and puts them on the shelf.",
+        "The platform screen shows a folder for each platform, and an \"All games\" folder. Open a folder to see its games on the shelf.",
         "On the shelf: arrows to browse, Enter or A to play, Esc or B to go back to the platform screen.",
         "Everything works with a controller (Xbox, PS4, PS5) or with keyboard and mouse.",
       ],
@@ -39,6 +39,7 @@ const PAGES: Page[] = [
         "RT / S و LT / A: تنقّل سريع 10 ألعاب لليمين أو اليسار (اضغط للآخر). تقدر تغيّر أي حرف من الإعدادات ← عام ← أزرار الكيبورد",
         "حرّك العصا اليمنى على الرف: تلفّ العلبة مكانها بين الألعاب. R3 / R يفتح عرض العلبة الكامل (وفي شاشة المنصات R3 = «وش ألعب؟»)",
         "Select + Start معاً: القائمة السريعة (الرجوع للعبة أو إغلاقها، الإطفاء...)، حتى وأنت داخل اللعبة",
+        "L3 + R3 معاً (أو Ctrl + L): قفل الأطفال. يمنع إغلاق البرنامج والخروج منه (زر Windows و Alt+Tab و Alt+F4) وإطفاء الجهاز من القائمة. يُفتح بنفس الزرين ورمز ولي الأمر، فحط رمزاً لملفك من الملفات الشخصية. Ctrl+Alt+Del يبقى شغال لأنه من Windows نفسه.",
         "L3 / C: التخصيص  •  Select + Start معاً / H: القائمة السريعة",
         "↓ تحت: صفحة الساعات والإنجازات تحت الرف، والإعدادات والثيمات تحت شاشة المنصات  •  ↑ أو B: رجوع لفوق",
         "الأزرار التي ليس لها عمل في الشاشة الحالية لا تفعل شيئاً. والأزرار المتاحة تظهر دائماً في الشريط أسفل الشاشة.",
@@ -52,6 +53,7 @@ const PAGES: Page[] = [
         "RT / S and LT / A: fast moves, 10 games right or left (pull all the way). Any key can be changed in Settings → General → Keyboard keys",
         "Move the right stick on the shelf to turn the box in place. R3 / R opens the full box view (on the platform screen R3 = \"What to play?\")",
         "Select + Start together: the quick menu (back to the game or close it, power...), even from inside a game",
+        "L3 + R3 together (or Ctrl + L): kids lock. It stops the app being closed or left (Windows key, Alt+Tab, Alt+F4) and the PC being turned off from the menu. The same buttons and a parent's PIN open it, so set a PIN on your profile. Ctrl+Alt+Del still works, as it belongs to Windows itself.",
         "L3 / C: customise  •  Select + Start together / H: quick menu",
         "Down: the hours and achievements page under the shelf, and settings and themes under the platform screen  •  Up or B: back up",
         "Buttons with no job on the current screen do nothing. The ones you can use are always shown in the bar at the bottom.",
@@ -64,14 +66,14 @@ const PAGES: Page[] = [
     body: {
       ar: [
         "ألعاب المتاجر تُضاف تلقائياً. اختر المتاجر من الإعدادات ← المنصات، أو «إعادة فحص الألعاب المثبتة» من القائمة.",
-        "مجلد فيه ألعاب كثيرة: القائمة ← «إضافة مجلد ألعاب». يفحص ZERORAF كل ما بداخله، وتقدر تسحب المجلد وتفلته على الرف مباشرة.",
+        "مجلد فيه ألعاب كثيرة: القائمة ← «إضافة مجلد ألعاب». يفحص ARCADE N&H كل ما بداخله، وتقدر تسحب المجلد وتفلته على الرف مباشرة.",
         "إذا وجد أكثر من ملف تشغيل للعبة، اختر الصحيح من «مراجعة ألعاب المجلدات».",
         "لعبة واحدة: القائمة ← «إضافة لعبة واحدة يدوياً»، وتقبل ملف exe أو اختصاراً أو رابطاً مثل steam://.",
         "لدمج نسختين من نفس اللعبة: إعدادات اللعبة ← «دمج مع لعبة أخرى».",
       ],
       en: [
         "Store games are added automatically. Choose the stores in Settings → Platforms, or use \"Scan for installed games\" in the menu.",
-        "A folder with many games: Menu → \"Add a games folder\". ZERORAF scans everything inside; you can also drop the folder on the shelf.",
+        "A folder with many games: Menu → \"Add a games folder\". ARCADE N&H scans everything inside; you can also drop the folder on the shelf.",
         "If a game has more than one exe, pick the right one in \"Review folder games\".",
         "One game: Menu → \"Add one game by hand\". It takes an exe, a shortcut or a link like steam://.",
         "To merge two copies of the same game: Game settings → \"Merge with another game\".",
@@ -102,7 +104,7 @@ const PAGES: Page[] = [
         "تُجلب الأغلفة والخلفيات تلقائياً من Steam وLaunchBox وlibretro، ومن SteamGridDB إذا أضفت مفتاحك في الإعدادات ← الأغلفة.",
         "لتغييرها: إعدادات اللعبة (X) ← تغيير الغلاف أو الغلاف الخلفي أو الخلفية. اختر من النتائج، أو اسحب صورة، أو الصقها بـ Ctrl+V، أو اكتب رابطها.",
         "في شاشة «تغيير الخلفية» تحرّك الصورة يميناً ويساراً وفوق وتحت بالأسهم أو بسحبها.",
-        "تقدر تضع صوراً في مجلد covers باسم اللعبة، فيلتقطها ZERORAF تلقائياً.",
+        "تقدر تضع صوراً في مجلد covers باسم اللعبة، فيلتقطها ARCADE N&H تلقائياً.",
       ],
       en: [
         "Covers and backgrounds are fetched from Steam, LaunchBox and libretro, and from SteamGridDB if you add your key in Settings → Covers.",
@@ -153,17 +155,17 @@ const PAGES: Page[] = [
     title: { ar: "أثناء اللعب", en: "While playing" },
     body: {
       ar: [
-        "Select + Start معاً (أو H في الكيبورد) يفتح القائمة السريعة، حتى وأنت داخل اللعبة. تقدر تخليها بزر Xbox / PS من الإعدادات ← الشكل والصوت. القائمة فيها: الرجوع للعبة، أو إغلاقها، أو تصفح ZERORAF وهي شغالة، أو سكون الجهاز أو إعادة تشغيله أو إطفاؤه.",
+        "Select + Start معاً (أو H في الكيبورد) يفتح القائمة السريعة، حتى وأنت داخل اللعبة. تقدر تخليها بزر Xbox / PS من الإعدادات ← الشكل والصوت. القائمة فيها: الرجوع للعبة، أو إغلاقها، أو تصفح ARCADE N&H وهي شغالة، أو سكون الجهاز أو إعادة تشغيله أو إطفاؤه.",
         "تذكير الراحة (الإعدادات ← عام): إشعار بعد مدة لعب تختارها. إذا كان «عدم الإزعاج» يعمل تلقائياً أثناء الألعاب في Windows، تجد الإشعار في مركز الإشعارات؛ أوقفه من إعدادات Windows ← النظام ← الإشعارات ليظهر فوق اللعبة.",
         "بطارية كل يد تحكم متصلة تظهر أعلى الشاشة بجانب الساعة.",
-        "وأنت تتصفح ZERORAF فوق لعبة شغالة، صوت اللعبة ينكتم ويرجع لما ترجع لها. ZERORAF ما يستجيب ليد التحكم إلا وهو في المقدمة، لكن اللعبة نفسها قد تقرأ اليد حتى وهي خلفه، وهذا من اللعبة لا من ZERORAF.",
+        "وأنت تتصفح ARCADE N&H فوق لعبة شغالة، صوت اللعبة ينكتم ويرجع لما ترجع لها. ARCADE N&H ما يستجيب ليد التحكم إلا وهو في المقدمة، لكن اللعبة نفسها قد تقرأ اليد حتى وهي خلفه، وهذا من اللعبة لا من ARCADE N&H.",
         "Discord: فعّل «يلعب الآن» وأضف Application ID ليرى أصحابك ما تلعبه.",
       ],
       en: [
-        "Select + Start together (or H on the keyboard) opens the quick menu, even from inside a game; Settings can switch it to the Xbox / PS button. It offers: back to the game, close it, browse ZERORAF while it runs, or sleep, restart or shut down the PC.",
+        "Select + Start together (or H on the keyboard) opens the quick menu, even from inside a game; Settings can switch it to the Xbox / PS button. It offers: back to the game, close it, browse ARCADE N&H while it runs, or sleep, restart or shut down the PC.",
         "Break reminder (Settings → General): a notification after a play time you choose. If Windows turns on Do Not Disturb during games, the reminder goes to the notification centre; turn that off in Windows Settings → System → Notifications to see it over the game.",
         "Every connected controller's battery shows at the top, next to the clock.",
-        "While you browse ZERORAF over a running game, the game is muted until you go back. ZERORAF only reacts to the controller while it is in front, but a game may still read the pad behind it; that is the game's doing, not ZERORAF's.",
+        "While you browse ARCADE N&H over a running game, the game is muted until you go back. ARCADE N&H only reacts to the controller while it is in front, but a game may still read the pad behind it; that is the game's doing, not ARCADE N&H's.",
         "Discord: turn on \"Playing\" and add an Application ID so friends see what you play.",
       ],
     },
@@ -180,7 +182,7 @@ const PAGES: Page[] = [
       ],
       en: [
         "Settings → Data → \"Save a backup\": one zip file with everything. Keep it on a USB stick or in the cloud.",
-        "\"Restore a backup\" replaces the current data and restarts ZERORAF. It works on a new PC or under another Windows user too.",
+        "\"Restore a backup\" replaces the current data and restarts ARCADE N&H. It works on a new PC or under another Windows user too.",
         "\"Get play time from Steam\" adds the hours Steam recorded.",
         "Updates arrive inside the app: Settings → Updates → \"Check for updates\".",
       ],
@@ -193,7 +195,7 @@ const PAGES: Page[] = [
       ar: [
         "لعبة لم تظهر: أعد الفحص من القائمة، أو أضف مجلدها أو أضفها يدوياً.",
         "غلاف خاطئ: إعدادات اللعبة ← تغيير الغلاف، وابحث بالاسم الإنجليزي الكامل.",
-        "يد التحكم لا تستجيب: حرّك العصا أو اضغط زراً وZERORAF في المقدمة. يدا PS4 وPS5 تعملان مباشرة بالكيبل أو البلوتوث بدون برامج إضافية.",
+        "يد التحكم لا تستجيب: حرّك العصا أو اضغط زراً وARCADE N&H في المقدمة. يدا PS4 وPS5 تعملان مباشرة بالكيبل أو البلوتوث بدون برامج إضافية.",
         "أطراف الواجهة مقصوصة في التلفزيون: كبّر «هامش التلفزيون» من الإعدادات ← الشكل والصوت.",
         "خطأ في التحديث: نزّل آخر نسخة من github.com/Nooh24/zeroraf/releases وثبّتها فوق الحالية، فبياناتك لا تُحذف.",
         "كل بياناتك في المجلد %APPDATA%\\GameShelf (الإعدادات ← عام ← فتح مجلد البيانات).",
@@ -201,7 +203,7 @@ const PAGES: Page[] = [
       en: [
         "A game is missing: scan again from the menu, or add its folder, or add it by hand.",
         "Wrong cover: Game settings → Change cover, and search with the game's full English name.",
-        "The controller doesn't respond: move a stick or press a button with ZERORAF in front. PS4 and PS5 pads work directly over cable or Bluetooth, with no extra software.",
+        "The controller doesn't respond: move a stick or press a button with ARCADE N&H in front. PS4 and PS5 pads work directly over cable or Bluetooth, with no extra software.",
         "Edges cut off on a TV: raise \"TV margin\" in Settings → Look & sound.",
         "An update fails: download the latest version from github.com/Nooh24/zeroraf/releases and install it over the current one. Your data is kept.",
         "All your data is in %APPDATA%\\GameShelf (Settings → General → Open the data folder).",

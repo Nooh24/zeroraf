@@ -125,11 +125,11 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
           <Toggle label="فحص الألعاب عند تشغيل البرنامج" checked={s.scanOnStart} onChange={(v) => set("scanOnStart", v)} />
           <Toggle label="شاشة المنصات عند التشغيل (PC، Xbox، PS1…PS5…)" checked={s.homeScreen} onChange={(v) => set("homeScreen", v)} />
           <Toggle label="انترو التشغيل (صورة وصوت)" checked={s.intro} onChange={(v) => set("intro", v)} />
-          <Toggle label="تصغير ZERORAF أثناء اللعب" checked={s.minimizeOnLaunch} onChange={(v) => set("minimizeOnLaunch", v)} />
+          <Toggle label="تصغير ARCADE N&H أثناء اللعب" checked={s.minimizeOnLaunch} onChange={(v) => set("minimizeOnLaunch", v)} />
           <Toggle label="اسأل «من يلعب؟» عند التشغيل (إذا كان هناك أكثر من ملف شخصي)" checked={s.askProfile} onChange={(v) => set("askProfile", v)} />
           <Toggle label="إظهار «يلعب الآن» في Discord" checked={s.discord} onChange={(v) => set("discord", v)} />
           {s.discord && (
-            <Field label="Discord Application ID" hint="أنشئ تطبيقاً باسم ZERORAF في discord.com/developers ← Applications، وانسخ الـ Application ID هنا. يظهر لأصحابك: يلعب ZERORAF، مع اسم اللعبة والمنصة ووقت اللعب.">
+            <Field label="Discord Application ID" hint="أنشئ تطبيقاً باسم ARCADE N&H في discord.com/developers ← Applications، وانسخ الـ Application ID هنا. يظهر لأصحابك: يلعب ARCADE N&H، مع اسم اللعبة والمنصة ووقت اللعب.">
               <input data-nav dir="ltr" aria-label="Discord Application ID" value={s.discordAppId} inputMode="numeric"
                 onChange={(e) => set("discordAppId", e.target.value.replace(/\D/g, ""))} placeholder="123456789012345678" />
             </Field>
@@ -216,7 +216,7 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
 
       {tab === "المنصات" && (
         <section>
-          <p className="muted">اختر المنصات التي يفحصها ZERORAF تلقائياً.</p>
+          <p className="muted">اختر المنصات التي يفحصها ARCADE N&H تلقائياً.</p>
           {SCANNERS.map(([k, label]) => (
             <Toggle key={k} label={label} checked={s.scanners[k] !== false} onChange={(v) => set("scanners", { ...s.scanners, [k]: v })} />
           ))}
@@ -247,7 +247,12 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
         </section>
       )}
 
-      {tab === "المحاكيات" && <EmulatorTab onChanged={onEmulatorsChanged} toast={toast} />}
+      {tab === "المحاكيات" && <>
+        <EmulatorTab onChanged={onEmulatorsChanged} toast={toast} />
+        <RetroAccount user={s.raUser ?? ""} apiKey={s.raKey ?? ""} toast={toast}
+          onChange={(u, k) => setS((x) => ({ ...x, raUser: u, raKey: k }))} />
+        <Toggle label="إشعار وأنا ألعب عند الحصول على إنجاز (ألعاب المحاكيات و Steam)" checked={s.achievementAlerts} onChange={(v) => set("achievementAlerts", v)} />
+      </>}
 
       {tab === "الأغلفة" && (
         <section>
@@ -255,8 +260,8 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
             <input data-nav dir="ltr" aria-label="مفتاح SteamGridDB" type="password" value={s.sgdbKey} onChange={(e) => set("sgdbKey", e.target.value)} />
           </Field>
           <Toggle label="جلب الأغلفة والخلفيات تلقائياً من الإنترنت (Steam، libretro، SteamGridDB)" checked={s.autoArt} onChange={(v) => set("autoArt", v)} />
-          <p className="muted">الأغلفة تأتي من مكتبة Steam ومكتبة libretro (لألعاب المحاكيات)، ومن SteamGridDB إذا أضفت المفتاح. لتغيير غلاف أو خلفية لعبة: اضغط X على اللعبة ← تغيير الغلاف / تغيير الخلفية.</p>
-          <p className="muted">أو ضع صوراً في مجلد covers باسم اللعبة (مثل covers/Hollow Knight.png) وسيلتقطها ZERORAF تلقائياً.</p>
+          <p className="muted">الأغلفة تأتي من مكتبة Steam ومكتبة libretro (لألعاب المحاكيات)، وأغلفة PS1 و PS2 برقم السيريال من مكتبة xlenore (يقرأ البرنامج الرقم من ملف اللعبة نفسه)، ومن SteamGridDB إذا أضفت المفتاح. والغلاف الكامل (خلف + جنب + أمام) يجي تلقائياً من GameTDB و LaunchBox حسب اللعبة وجهازها. لتغييره: X على اللعبة ← غلاف كامل. لتغيير غلاف أو خلفية لعبة: اضغط X على اللعبة ← تغيير الغلاف / تغيير الخلفية.</p>
+          <p className="muted">أو ضع صوراً في مجلد covers باسم اللعبة (مثل covers/Hollow Knight.png) وسيلتقطها ARCADE N&H تلقائياً.</p>
           <div className="btn-row">
             <button data-nav data-nav-row="cv" className="btn" onClick={async () => { await api.saveSettings(s); onSaved(s); await api.refreshArt(); toast("جارٍ البحث عن أغلفة وخلفيات لكل الألعاب…"); }}>البحث عن الأغلفة الناقصة الآن</button>
             <button data-nav data-nav-row="cv" className="btn" onClick={() => api.openDataDir()}>فتح مجلد البيانات</button>
@@ -391,7 +396,7 @@ function UpdateTab({ url, onUrl, toast }: { url: string; onUrl: (v: string) => v
   return (
     <section>
       <p>الإصدار الحالي: <b dir="ltr">{version || "—"}</b></p>
-      <p className="muted">يتحقق ZERORAF من وجود إصدار جديد عند كل تشغيل، ويظهر لك شريط «تحديث جديد متوفر». التحديث يُنزَّل ويُثبَّت من داخل البرنامج ثم يعيد تشغيله، بدون تحميل المثبّت من جديد. لا يُقبل إلا تحديث موقّع بمفتاح ZERORAF.</p>
+      <p className="muted">يتحقق ARCADE N&H من وجود إصدار جديد عند كل تشغيل، ويظهر لك شريط «تحديث جديد متوفر». التحديث يُنزَّل ويُثبَّت من داخل البرنامج ثم يعيد تشغيله، بدون تحميل المثبّت من جديد. لا يُقبل إلا تحديث موقّع بمفتاح ARCADE N&H.</p>
       <div className="btn-row">
         <button data-nav data-nav-row="u" className="btn primary" disabled={state === "checking" || state === "installing"} onClick={check}>
           {state === "checking" ? "جارٍ التحقق…" : "التحقق من التحديثات"}
@@ -413,7 +418,7 @@ function UpdateTab({ url, onUrl, toast }: { url: string; onUrl: (v: string) => v
       </div>
       {showNews && <WhatsNew releases={CHANGELOG} onClose={() => setShowNews(false)} />}
       <div className="about">
-        <h3 dir="ltr">ZERORAF <small className="muted">{APP_VERSION}</small></h3>
+        <h3 dir="ltr">ARCADE N&H <small className="muted">{APP_VERSION}</small></h3>
         <p dir="ltr" className="muted">© 2026 Nooh24 & KIRA. All rights reserved. · جميع الحقوق محفوظة</p>
         <p dir="ltr" className="muted" data-no-tr>Developed by Nooh24 · KIRA</p>
         <div className="btn-row">
@@ -426,7 +431,7 @@ function UpdateTab({ url, onUrl, toast }: { url: string; onUrl: (v: string) => v
           <p>Cairo © 2009 The Cairo Project Authors · Tajawal © Google Inc. · IBM Plex Sans Arabic © 2019 IBM Corp.</p>
           <p>Inter © 2016 The Inter Project Authors · Poppins © 2020 The Poppins Project Authors · Rajdhani © 2014 Indian Type Foundry</p>
         </div>
-        <p className="muted">برنامج مملوك لمطوّريه. يُمنع نسخه أو تعديله أو إعادة توزيعه أو بيعه بدون إذن كتابي. اسم ZERORAF وشعاره علامتان لمطوّري البرنامج. أسماء المنصات والألعاب والأغلفة ملك لأصحابها.</p>
+        <p className="muted">برنامج مملوك لمطوّريه. يُمنع نسخه أو تعديله أو إعادة توزيعه أو بيعه بدون إذن كتابي. اسم ARCADE N&H وشعاره علامتان لمطوّري البرنامج. أسماء المنصات والألعاب والأغلفة ملك لأصحابها.</p>
         <p dir="ltr" className="muted">github.com/Nooh24/zeroraf</p>
       </div>
     </section>
@@ -443,7 +448,7 @@ function DataTab({ toast }: { toast: (msg: string, error?: boolean) => void }) {
     let dest: string | null = null;
     try {
       const { save } = await import("@tauri-apps/plugin-dialog");
-      dest = await save({ defaultPath: `ZERORAF-backup-${day}.zip`, filters: [{ name: "ZIP", extensions: ["zip"] }] });
+      dest = await save({ defaultPath: `ARCADE-NH-backup-${day}.zip`, filters: [{ name: "ZIP", extensions: ["zip"] }] });
     } catch { dest = null; }
     if (!dest) return;
     setBusy("backup");
@@ -460,7 +465,7 @@ function DataTab({ toast }: { toast: (msg: string, error?: boolean) => void }) {
   const restore = async () => {
     if (!confirmRestore) return;
     setBusy("restore");
-    try { await api.backupRestore(confirmRestore); } // ZERORAF restarts
+    try { await api.backupRestore(confirmRestore); } // ARCADE N&H restarts
     catch (e) { toast(String(e), true); setBusy(""); setConfirmRestore(null); }
   };
   const steam = async () => {
@@ -482,7 +487,7 @@ function DataTab({ toast }: { toast: (msg: string, error?: boolean) => void }) {
       </div>
       {confirmRestore && (
         <div className="confirm-box">
-          <p>ستُستبدل كل بيانات ZERORAF الحالية بما في النسخة، ثم يُعاد تشغيل البرنامج. متأكد؟</p>
+          <p>ستُستبدل كل بيانات ARCADE N&H الحالية بما في النسخة، ثم يُعاد تشغيل البرنامج. متأكد؟</p>
           <div className="btn-row">
             <button data-nav data-nav-row="rc" className="btn danger" disabled={busy === "restore"} onClick={restore}>نعم، استعد النسخة</button>
             <button data-nav data-nav-row="rc" className="btn" onClick={() => setConfirmRestore(null)}>إلغاء</button>
@@ -490,7 +495,7 @@ function DataTab({ toast }: { toast: (msg: string, error?: boolean) => void }) {
         </div>
       )}
       <h3>وقت اللعب من Steam</h3>
-      <p className="muted">يأخذ الساعات التي سجّلها Steam لألعابك ويضيفها للملف الشخصي الحالي. إذا كان الوقت في ZERORAF أكبر يبقى كما هو.</p>
+      <p className="muted">يأخذ الساعات التي سجّلها Steam لألعابك ويضيفها للملف الشخصي الحالي. إذا كان الوقت في ARCADE N&H أكبر يبقى كما هو.</p>
       <button data-nav className="btn" disabled={!!busy} onClick={steam}>{busy === "steam" ? "جارٍ القراءة…" : "⏱ سحب وقت اللعب من Steam"}</button>
     </section>
   );
@@ -616,5 +621,34 @@ function KeyBindings({ value, onChange }: { value: Partial<Record<Action, string
       </div>
       {Object.keys(value).length > 0 && <button data-nav className="btn small" onClick={() => onChange({})}>المفاتيح الأصلية</button>}
     </div>
+  );
+}
+
+/** RetroAchievements account: achievements of emulator games. */
+function RetroAccount({ user, apiKey, onChange, toast }: {
+  user: string; apiKey: string; onChange: (user: string, key: string) => void; toast: (m: string, e?: boolean) => void;
+}) {
+  const [checking, setChecking] = useState(false);
+  const check = async () => {
+    setChecking(true);
+    try { toast(`✓ الحساب صحيح: ${await api.raCheck(user, apiKey)}`); }
+    catch (e) { toast(String(e), true); }
+    finally { setChecking(false); }
+  };
+  return (
+    <section>
+      <h3>إنجازات المحاكيات (RetroAchievements)</h3>
+      <p className="muted">تظهر إنجازات ألعاب المحاكيات في صفحة الساعات والإنجازات تحت الرف، من حسابك في retroachievements.org. فعّل الإنجازات وسجّل دخولك داخل المحاكي نفسه (RetroArch، PCSX2، DuckStation، PPSSPP، Dolphin…)، ثم اكتب هنا اسمك ومفتاح Web API من صفحة الإعدادات في الموقع.</p>
+      <Field label="اسم المستخدم">
+        <input data-nav dir="ltr" aria-label="اسم مستخدم RetroAchievements" value={user} onChange={(e) => onChange(e.target.value, apiKey)} />
+      </Field>
+      <Field label="مفتاح Web API" hint="retroachievements.org ← Settings ← Keys. يبقى على جهازك ولا يُرسل إلا لموقع RetroAchievements.">
+        <input data-nav dir="ltr" type="password" aria-label="مفتاح RetroAchievements" value={apiKey} onChange={(e) => onChange(user, e.target.value)} />
+      </Field>
+      <div className="btn-row">
+        <button data-nav data-nav-row="ra" className="btn" disabled={!user.trim() || !apiKey.trim() || checking} onClick={check}>{checking ? "جارٍ التحقق…" : "تحقق من الحساب"}</button>
+        <button data-nav data-nav-row="ra" className="btn" onClick={() => api.openUrl("https://retroachievements.org/settings").catch(() => {})}>فتح صفحة المفتاح</button>
+      </div>
+    </section>
   );
 }

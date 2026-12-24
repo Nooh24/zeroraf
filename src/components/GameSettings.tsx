@@ -88,6 +88,7 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
           </div>
           <button data-nav className="btn block" onClick={() => onChangeArt("cover")}>🖼 تغيير الغلاف</button>
           <button data-nav className="btn block" onClick={() => onChangeArt("back")}>🔁 تغيير الغلاف الخلفي</button>
+          <button data-nav className="btn block" onClick={() => onChangeArt("wrap")}>📖 غلاف كامل (خلف + جنب + أمام)</button>
           <button data-nav className="btn block" onClick={() => onChangeArt("background")}>🌄 تغيير الخلفية</button>
         </div>
         <div className="settings-main">
@@ -158,7 +159,7 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
               </div>
             </Field>
             <Toggle label="التشغيل كمسؤول" checked={g.runAsAdmin} onChange={(v) => set("runAsAdmin", v)} />
-            <Field label="سكربت قبل التشغيل" hint="أمر أو ملف bat/ps1 ينتظر ZERORAF انتهاءه">
+            <Field label="سكربت قبل التشغيل" hint="أمر أو ملف bat/ps1 ينتظر ARCADE N&H انتهاءه">
               <input data-nav dir="ltr" aria-label="سكربت قبل التشغيل" value={g.preScript} onChange={(e) => set("preScript", e.target.value)} />
             </Field>
             <Field label="سكربت بعد الإغلاق">

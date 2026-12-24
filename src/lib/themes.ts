@@ -23,7 +23,7 @@ export function applyLook(s: Settings, look: Partial<Settings>): Settings {
 
 /** Ready-made themes (only the keys they change). */
 export const BUILT_IN: SavedTheme[] = [
-  { name: "ZERORAF", look: { accentColor: "#5ab0ff", soundPack: "classic", musicStyle: "platform", shelfLayout: "arc", focusStyle: "pop", caseStyle: "physical", homeBg: "game", homeBgDim: 0.55, bgStrength: 0.6 } },
+  { name: "ARCADE N&H", look: { accentColor: "#5ab0ff", soundPack: "classic", musicStyle: "platform", shelfLayout: "arc", focusStyle: "pop", caseStyle: "physical", homeBg: "game", homeBgDim: 0.55, bgStrength: 0.6 } },
   { name: "نيون", look: { accentColor: "#ff3df0", soundPack: "space", musicStyle: "synthwave", shelfLayout: "coverflow", focusStyle: "pop", homeBg: "game", homeBgDim: 0.7, bgStrength: 0.45 } },
   { name: "هادئ", look: { accentColor: "#6fd3a8", soundPack: "soft", musicStyle: "calm", shelfLayout: "arc", focusStyle: "flat", homeBg: "game", homeBgDim: 0.6, bgStrength: 0.5, animationSpeed: 0.8 } },
   { name: "ريترو", look: { accentColor: "#ffb347", soundPack: "retro", musicStyle: "chiptune", shelfLayout: "big", focusStyle: "pop", caseStyle: "physical", bgStrength: 0.65 } },

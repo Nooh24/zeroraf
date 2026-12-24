@@ -5604,7 +5604,7 @@ dependencies = [
 
 [[package]]
 name = "zeroraf"
-version = "0.9.2"
+version = "1.1.0"
 dependencies = [
  "base64 0.22.1",
  "hidapi",

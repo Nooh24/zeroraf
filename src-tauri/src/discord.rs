@@ -148,9 +148,9 @@ fn set_activity(p: &mut std::fs::File, title: &str, platform: &str, start: i64) 
             "pid": std::process::id(),
             "activity": {
                 "details": title,
-                "state": format!("{platform} · ZERORAF"),
+                "state": format!("{platform} · ARCADE N&H"),
                 "timestamps": { "start": start },
-                "assets": { "large_image": "zeroraf", "large_text": "ZERORAF" }
+                "assets": { "large_image": "zeroraf", "large_text": "ARCADE N&H" }
             }
         },
         "nonce": format!("{start}")

@@ -88,9 +88,9 @@ fn add_file(zip: &mut zip::ZipWriter<fs::File>, path: &Path, name: &str, opts: z
 /// Check `src` is a ZERORAF backup and unpack it into `data/restore_pending`.
 pub fn stage(data: &Path, src: &Path) -> Result<(), String> {
     let file = fs::File::open(src).map_err(|e| e.to_string())?;
-    let mut zip = zip::ZipArchive::new(file).map_err(|_| "هذا الملف ليس نسخة احتياطية من ZERORAF".to_string())?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|_| "هذا الملف ليس نسخة احتياطية من ARCADE N&H".to_string())?;
     if zip.by_name(DB_NAME).is_err() {
-        return Err("هذا الملف ليس نسخة احتياطية من ZERORAF".into());
+        return Err("هذا الملف ليس نسخة احتياطية من ARCADE N&H".into());
     }
     let pending = data.join(PENDING);
     let _ = fs::remove_dir_all(&pending);

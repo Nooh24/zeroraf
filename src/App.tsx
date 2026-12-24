@@ -2,7 +2,7 @@
 // or to whichever overlay is open, and reacts to backend events.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ArtKind, EmulatorProfile, Game, Profile, Profiles, Settings, SortMode } from "./types";
+import type { Achievement, ArtKind, EmulatorProfile, Game, Profile, Profiles, Settings, SortMode } from "./types";
 import { StatsScreen } from "./components/StatsScreen";
 import { ProfilePicker } from "./components/ProfilePicker";
 import { configureMusic, playMusic, stopMusic } from "./lib/music";
@@ -15,11 +15,14 @@ import { WhatsNew } from "./components/WhatsNew";
 import { APP_VERSION, CHANGELOG, changesSince, type Release } from "./lib/changelog";
 import { GuideMenu } from "./components/GuideMenu";
 import { ButtonGlyph } from "./components/ButtonGlyph";
-import { GameExtrasPage } from "./components/GameExtras";
+import { Feedback } from "./components/Feedback";
+import { AchievementToast } from "./components/AchievementToast";
+import { LaunchZoom, ZOOM_MS, zoomFrom, type ZoomFrom } from "./components/LaunchZoom";
+import { GameExtrasPage, forgetExtras } from "./components/GameExtras";
 import type { Tab as SettingsTab } from "./components/AppSettings";
 import { LevelPeek, useLevelLock } from "./components/Levels";
 import { api, fileUrl, onEvent, ready } from "./api";
-import { IGNORED, setGuideMode, setKeyBindings, setNativePad, setNativeStick, useActions } from "./input/input";
+import { IGNORED, LOCK_EVENT, setGuideMode, setKeyBindings, setNativePad, setNativeStick, useActions } from "./input/input";
 import { Home, folderKeys } from "./components/Home";
 import { Boot, MediaIntro } from "./components/Boot";
 import { configureSound, play } from "./lib/sound";
@@ -41,11 +44,12 @@ import { listenDrop, pickFile } from "./lib/files";
 import { gamesCount, jumpIndex, jumpLabel, visibleGames } from "./lib/library";
 
 const LOCKED_OVERLAYS = new Set<string>(["game", "cover", "app", "add", "indie", "customize"]);
-type Overlay = null | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "guide";
+type Overlay = null | "feedback" | "quit" | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "guide";
 type View = "loading" | "intro" | "home" | "boot" | "shelf";
 interface Toast { id: number; msg: string; error?: boolean }
 
 const DEFAULT_SETTINGS: Settings = {
+  childLock: false, raUser: "", raKey: "", achievementAlerts: true,
   scanners: {}, indieFolders: [], accentColor: "#5ab0ff", animationSpeed: 1, showPerf: false,
   autostart: false, fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
@@ -88,6 +92,10 @@ export default function App() {
     else setOverlayRaw(o);
   }, [guard]);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  // Achievements unlocked while playing, shown once you are back.
+  const [unlocks, setUnlocks] = useState<{ id: number; items: Achievement[] }[]>([]);
+  // Browser preview only: show the popup by hand.
+  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__unlock = setUnlocks;
   const [scanning, setScanning] = useState(false);
   const [running, setRunning] = useState<number | null>(null);
   // "Browse ZERORAF while the game runs": hide the running screen but keep
@@ -182,7 +190,12 @@ export default function App() {
     started.current = true;
     (async () => {
       await ready();
-      const s = await api.getSettings().catch(() => DEFAULT_SETTINGS);
+      let s = await api.getSettings().catch(() => DEFAULT_SETTINGS);
+      // The 1.0.0 trial changed the default blue: put it back.
+      if (s.seenVersion === "1.0.0" && s.accentColor.toLowerCase() === "#35e0ff") {
+        s = { ...s, accentColor: "#5ab0ff" };
+        api.saveSettings(s).catch(() => {});
+      }
       setSettings(s);
       configureSound(s.sounds, s.soundVolume, s.soundPack);
       setLanguage(s.language === "en" ? "en" : "ar");
@@ -213,12 +226,14 @@ export default function App() {
   useEffect(() => {
     const subs = [
       onEvent<{ id: number }>("game-started", ({ id }) => setRunning(id)),
-      onEvent<{ id: number; sessionSecs: number }>("game-exited", ({ sessionSecs }) => {
+      onEvent<{ id: number; sessionSecs: number }>("game-exited", ({ id, sessionSecs }) => {
         setRunning(null);
+        forgetExtras(id);
         reload();
         if (sessionSecs > 60) toast(`جلسة لعب: ${Math.round(sessionSecs / 60)} دقيقة`);
       }),
-      onEvent<{ id: number; message: string }>("launch-error", ({ message }) => { setRunning(null); toast(message, true); }),
+      onEvent<{ id: number; items: Achievement[] }>("achievement-unlocked", (u) => { forgetExtras(u.id); setUnlocks((q) => [...q, u]); }),
+      onEvent<{ id: number; message: string }>("launch-error", ({ message }) => { setRunning(null); setZoom(null); toast(message, true); }),
       onEvent("library-changed", () => reload()),
       // Guide / Home: the quick menu (back to the game, close it, power).
       onEvent("guide-pressed", () => setOverlay("guide")),
@@ -234,6 +249,33 @@ export default function App() {
     window.addEventListener("zeroraf-guide", open);
     return () => window.removeEventListener("zeroraf-guide", open);
   }, []);
+
+  // Kids lock (L3 + R3, or Ctrl + L): the app cannot be closed or left.
+  // Turning it on is instant; turning it off needs a grown-up's PIN when a
+  // grown-up profile has one.
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const [lockPin, setLockPin] = useState(false);
+  const setLock = useCallback((on: boolean) => {
+    const next = { ...settingsRef.current, childLock: on };
+    setSettings(next);
+    api.saveSettings(next).then(setSettings).catch((e) => toast(String(e), true));
+    // Full screen while locked, so the taskbar is out of reach.
+    api.setFullscreen(on || next.fullscreen).catch(() => {});
+    play(on ? "select" : "back");
+    toast(on ? "🔒 قفل الأطفال مفعّل. للفتح: L3 + R3" : "🔓 انفتح قفل الأطفال");
+  }, [toast]);
+  const toggleLock = useCallback(async () => {
+    if (!settingsRef.current.childLock) return setLock(true);
+    const p = await api.listProfiles().catch(() => null);
+    if (p?.profiles.some((x) => !x.kids && x.hasPin)) setLockPin(true);
+    else setLock(false);
+  }, [setLock]);
+  useEffect(() => {
+    const h = () => { toggleLock(); };
+    window.addEventListener(LOCK_EVENT, h);
+    return () => window.removeEventListener(LOCK_EVENT, h);
+  }, [toggleLock]);
 
   useEffect(() => { setGuideMode(settings.guideMode ?? "combo"); }, [settings.guideMode]);
 
@@ -331,14 +373,26 @@ export default function App() {
     if (g) setSelectedId(g.id);
   }, [list]);
 
+  // Starting a game: its box flies at the screen (LaunchZoom), then it opens.
+  const [zoom, setZoom] = useState<(ZoomFrom & { leaving?: boolean }) | null>(null);
+  const launching = useRef(false);
   const launch = useCallback(async (g: Game | undefined) => {
-    if (!g) return;
-    toast(`جارٍ تشغيل ${g.title}…`);
+    if (!g || launching.current) return;
+    launching.current = true;
     play("launch");
     rumble("launch");
-    try { await api.launchGame(g.id); }
-    catch (e) { play("error"); toast(`تعذّر التشغيل: ${e}`, true); }
+    setZoom(zoomFrom(g));
+    await new Promise((r) => setTimeout(r, ZOOM_MS));
+    try {
+      await api.launchGame(g.id);
+      // Black for a moment, so the game opens from the dark.
+      await new Promise((r) => setTimeout(r, 900));
+      setZoom((z) => z && { ...z, leaving: true });
+      setTimeout(() => setZoom(null), 420);
+    } catch (e) { setZoom(null); play("error"); toast(`تعذّر التشغيل: ${e}`, true); }
+    finally { launching.current = false; }
   }, [toast]);
+  useActions(() => undefined, zoom !== null && !zoom.leaving);
 
   const patchGame = useCallback((g: Game) => setGames((all) => all.map((x) => (x.id === g.id ? g : x))), []);
 
@@ -473,7 +527,7 @@ export default function App() {
     <div className="app">
       {view === "loading" && <div className="boot" />}
       {view === "intro" && (
-        <Boot variant="intro" title="ZERORAF" colors={["#5ab0ff", "#02060d"]}
+        <Boot variant="intro" title="ARCADE N&H" colors={["#5ab0ff", "#02060d"]}
           onDone={() => setView(settings.homeScreen ? "home" : "shelf")} />
       )}
       {view === "boot" && bootGroup && settings.folders?.[bootGroup]?.intro && (
@@ -486,7 +540,8 @@ export default function App() {
 
       {homeVisible && (
         <Home games={shown} lastGroup={filter.startsWith("group:") ? filter.slice(6) : null} onEnter={enterGroup}
-          onMenu={() => setOverlay("menu")} onSettings={openSettings} onApplySettings={applySettings} onLaunch={launch}
+          onMenu={() => setOverlay("menu")} onSettings={openSettings} onApplySettings={applySettings}
+          onFeedback={() => setOverlay("feedback")} onQuit={() => setOverlay("quit")}
           onProfiles={() => setOverlay("profiles")} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile}
           settings={settings} onCustomize={(f) => { setCustomFolder(f); setOverlay("customize"); }} />
       )}
@@ -629,9 +684,28 @@ export default function App() {
             return true;
           }} />
       )}
-      {overlay === "guide" && (
-        <GuideMenu game={runningGame} toast={toast} onClose={() => setOverlay(null)}
+      {lockPin && (
+        <PinPad title="فتح قفل الأطفال" hint="أدخل رمز ملف أحد الكبار."
+          onCancel={() => setLockPin(false)}
+          onSubmit={async (pin) => {
+            if (!(await api.checkParentPin(pin))) return false;
+            setLockPin(false);
+            setLock(false);
+            return true;
+          }} />
+      )}
+      {settings.childLock && view !== "intro" && <div className="lock-badge" title="قفل الأطفال">🔒</div>}
+      {overlay === "feedback" && <Feedback onClose={() => setOverlay(null)} toast={toast} />}
+      {(overlay === "guide" || overlay === "quit") && (
+        <GuideMenu key={overlay} askQuit={overlay === "quit"} game={runningGame} toast={toast} onClose={() => setOverlay(null)}
+          locked={settings.childLock} onToggleLock={() => { setOverlay(null); toggleLock(); }}
           onOpenZeroraf={() => { setOverlay(null); setBrowsing(true); }} />
+      )}
+
+      {zoom && <LaunchZoom from={zoom} leaving={!!zoom.leaving} caseStyle={settings.caseStyle} showBand={settings.showBand} />}
+      {unlocks.length > 0 && running === null && !zoom && (
+        <AchievementToast key={unlocks[0].id + unlocks[0].items[0].id} game={games.find((g) => g.id === unlocks[0].id)?.title ?? ""} items={unlocks[0].items}
+          onDone={() => setUnlocks((q) => q.slice(1))} />
       )}
 
       <OnScreenKeyboard />
@@ -663,11 +737,11 @@ function RunningScreen({ title, active, onBack, onMenu, onBrowse }: {
       <div className="running-card">
         <div className="pulse" />
         <div>قيد التشغيل: <b dir="auto">{title}</b></div>
-        <small>يرجع ZERORAF تلقائياً بعد إغلاق اللعبة.</small>
+        <small>يرجع ARCADE N&H تلقائياً بعد إغلاق اللعبة.</small>
         <div className="running-actions">
           <button className="btn primary" onClick={onBack}><ButtonGlyph b="a" /> الرجوع للعبة</button>
           <button className="btn" onClick={onMenu}><ButtonGlyph b="start" /> القائمة السريعة</button>
-          <button className="btn" onClick={onBrowse}><ButtonGlyph b="y" /> تصفح ZERORAF</button>
+          <button className="btn" onClick={onBrowse}><ButtonGlyph b="y" /> تصفح ARCADE N&H</button>
         </div>
       </div>
     </div>

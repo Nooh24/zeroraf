@@ -15,3 +15,9 @@ dist-installers
 .claude
 .vscode
 .env
+
+# Design sources (big renders); the app ships its own compressed copies
+design/intro/*.mp4
+design/intro/*.html
+design/logo/arcade-nh/*-original.png
+design/logo/arcade-nh/*-enhanced.png

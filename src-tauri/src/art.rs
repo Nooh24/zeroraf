@@ -45,7 +45,7 @@ impl Kind {
 
 /// Minimum similarity to apply art automatically (the picker shows less exact
 /// matches too).
-const AUTO_MATCH: f32 = 0.82;
+pub const AUTO_MATCH: f32 = 0.82;
 
 /// Words of a title for matching: lower-case, brackets dropped, roman numbers
 /// as digits, "the" / "edition"-style noise removed.
@@ -96,7 +96,7 @@ pub fn similarity(a: &str, b: &str) -> f32 {
 
 fn client() -> Result<reqwest::blocking::Client, String> {
     reqwest::blocking::Client::builder()
-        .user_agent("ZERORAF/0.2 (game launcher)")
+        .user_agent(covers::USER_AGENT)
         .timeout(Duration::from_secs(25))
         .build()
         .map_err(|e| e.to_string())
@@ -245,6 +245,30 @@ fn libretro_repo(platform: &str) -> Option<&'static str> {
     })
 }
 
+/// PS1 / PS2 front covers named by serial (xlenore's psx-covers / ps2-covers
+/// on GitHub, the same ones the PCSX2 and DuckStation cover downloaders use).
+pub fn serial_cover(game: &Game) -> Vec<ArtOption> {
+    if game.platform == "ps3" {
+        let s: String = game.serial.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_uppercase();
+        if s.len() != 9 {
+            return vec![];
+        }
+        let url = format!("https://raw.githubusercontent.com/aldostools/resources/master/COV/{s}.JPG");
+        return vec![ArtOption { thumb: url.clone(), url, width: 0, height: 0, source: "serial".into() }];
+    }
+    let repo = match game.platform.as_str() {
+        "ps2" => "ps2-covers",
+        "ps1" => "psx-covers",
+        _ => return vec![],
+    };
+    let s = game.serial.trim().to_ascii_uppercase();
+    if !regex::Regex::new(r"^[A-Z]{4}-\d{5}$").unwrap().is_match(&s) {
+        return vec![];
+    }
+    let url = format!("https://raw.githubusercontent.com/xlenore/{repo}/main/covers/default/{s}.jpg");
+    vec![ArtOption { thumb: url.clone(), url, width: 0, height: 0, source: "serial".into() }]
+}
+
 /// File list of one repo (Named_Boxarts / Named_Snaps / Named_Titles),
 /// cached on disk for two weeks: the GitHub API allows 60 calls an hour.
 fn libretro_index(repo: &str) -> Result<Vec<String>, String> {
@@ -381,6 +405,7 @@ pub fn options(game: &Game, kind: Kind, sgdb_key: &str, query: Option<&str>) -> 
         }
     }
     if kind == Kind::Cover {
+        v.extend(serial_cover(game));
         v.extend(libretro(game, query, kind));
     }
     v.extend(launchbox_opts(game, query, kind, true));
@@ -420,6 +445,7 @@ fn best(game: &Game, kind: Kind, sgdb_key: &str) -> Vec<ArtOption> {
         v.extend(launchbox_opts(game, None, kind, false));
     } else {
         if kind == Kind::Cover {
+            v.extend(serial_cover(game));
             v.extend(libretro(game, None, kind));
         }
         v.extend(launchbox_opts(game, None, kind, false));
@@ -459,6 +485,50 @@ pub fn apply_back(conn: &Connection, id: i64, bytes: &[u8]) -> Result<(), String
     let mut w = std::io::BufWriter::new(file);
     let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut w, 90);
     image::DynamicImage::ImageRgb8(img.to_rgb8()).write_with_encoder(enc).map_err(|e| e.to_string())?;
+    db::touch(conn, id)
+}
+
+/// Where the spine sits in a full cover (back | spine | front, left to
+/// right) of `w` x `h`: (front width, spine width). DVD, Blu-ray, Switch, DS
+/// and 3DS inserts all give the spine about 5.1% of the width.
+pub fn wrap_split(w: u32, _h: u32) -> (u32, u32) {
+    let spine = (w as f32 * 0.051).round().max(1.0) as u32;
+    let front = (w - spine) / 2;
+    (front, w - front * 2)
+}
+
+/// Save the spine of the box as covers\_back\<id>_spine.jpg.
+pub fn apply_spine(id: i64, img: &image::DynamicImage) -> Result<(), String> {
+    // Some spine scans lie on their side.
+    let img = if img.width() > img.height() { img.rotate90() } else { img.clone() };
+    let img = if img.height() > 1400 { img.resize(400, 1400, image::imageops::FilterType::Lanczos3) } else { img };
+    paths::ensure_dirs().map_err(|e| e.to_string())?;
+    let file = std::fs::File::create(paths::back_dir().join(format!("{id}_spine.jpg"))).map_err(|e| e.to_string())?;
+    let mut w = std::io::BufWriter::new(file);
+    let jpg = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut w, 90);
+    image::DynamicImage::ImageRgb8(img.to_rgb8()).write_with_encoder(jpg).map_err(|e| e.to_string())
+}
+
+/// A full cover: the picture is wrapped around the box as one piece (its
+/// right part on the front, the middle strip on the spine, the left part on
+/// the back). `front` false leaves the current front as it is.
+pub fn apply_wrap(conn: &Connection, id: i64, bytes: &[u8], source: &str, front: bool) -> Result<(), String> {
+    let img = image::load_from_memory(bytes).map_err(|e| format!("الصورة غير صالحة: {e}"))?;
+    let (w, h) = (img.width(), img.height());
+    if (w as f32) < h as f32 * 1.1 {
+        return Err("هذه ليست صورة غلاف كامل: الغلاف الكامل أعرض من طوله (خلف + جنب + أمام).".into());
+    }
+    let (face_w, spine) = wrap_split(w, h);
+    let enc = |part: image::DynamicImage| -> Result<Vec<u8>, String> {
+        let mut out = std::io::Cursor::new(Vec::new());
+        part.write_to(&mut out, image::ImageFormat::Png).map_err(|e| e.to_string())?;
+        Ok(out.into_inner())
+    };
+    if front {
+        crate::covers::apply(conn, id, &enc(img.crop_imm(w - face_w, 0, face_w, h))?, source, "wrap", true)?;
+    }
+    apply_back(conn, id, &enc(img.crop_imm(0, 0, face_w, h))?)?;
+    apply_spine(id, &img.crop_imm(face_w, 0, spine, h))?;
     db::touch(conn, id)
 }
 

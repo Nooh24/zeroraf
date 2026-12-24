@@ -389,6 +389,137 @@ fn profile_pin_and_kids() {
 }
 
 #[test]
+fn ps2_serial_from_system_cnf() {
+    use crate::scanners::emulators::serial_from_cnf;
+    assert_eq!(serial_from_cnf("BOOT2 = cdrom0:\\SLUS_219.38;1\r\nVER = 1.00\r\n").as_deref(), Some("SLUS-21938"));
+    assert_eq!(serial_from_cnf("BOOT = cdrom:\\SCES_123.45;1").as_deref(), Some("SCES-12345"));
+    assert_eq!(serial_from_cnf("nothing"), None);
+}
+
+#[test]
+fn ps2_serial_from_iso_image() {
+    // A tiny ISO 9660 image: volume descriptor at sector 16, root directory
+    // at sector 18 with one file, SYSTEM.CNF, at sector 19.
+    let mut img = vec![0u8; 20 * 2048];
+    let pvd = 16 * 2048;
+    img[pvd] = 1;
+    img[pvd + 1..pvd + 6].copy_from_slice(b"CD001");
+    let root = pvd + 156;
+    img[root] = 34;
+    img[root + 2..root + 6].copy_from_slice(&18u32.to_le_bytes());
+    img[root + 10..root + 14].copy_from_slice(&2048u32.to_le_bytes());
+    let dir = 18 * 2048;
+    let name = b"SYSTEM.CNF;1";
+    img[dir] = (33 + name.len()) as u8;
+    img[dir + 2..dir + 6].copy_from_slice(&19u32.to_le_bytes());
+    let cnf = b"BOOT2 = cdrom0:\\SLUS_219.38;1\r\n";
+    img[dir + 10..dir + 14].copy_from_slice(&(cnf.len() as u32).to_le_bytes());
+    img[dir + 32] = name.len() as u8;
+    img[dir + 33..dir + 33 + name.len()].copy_from_slice(name);
+    img[19 * 2048..19 * 2048 + cnf.len()].copy_from_slice(cnf);
+    let p = std::env::temp_dir().join("arcade-serial-test.iso");
+    std::fs::write(&p, &img).unwrap();
+    let got = crate::scanners::emulators::read_disc_serial(&p);
+    let _ = std::fs::remove_file(&p);
+    assert_eq!(got.as_deref(), Some("SLUS-21938"));
+}
+
+#[test]
+fn retroachievements_progress() {
+    let v: serde_json::Value = serde_json::from_str(r#"{
+      "Title": "Some Game", "NumDistinctPlayers": 200,
+      "Achievements": {
+        "11": {"ID": 11, "Title": "First", "Description": "Start", "BadgeName": "123", "NumAwarded": 150, "DisplayOrder": 1, "DateEarned": "2024-05-01 18:30:00"},
+        "12": {"ID": 12, "Title": "Second", "Description": "Go on", "BadgeName": "124", "NumAwarded": 20, "DisplayOrder": 2}
+      }}"#).unwrap();
+    let a = crate::extras::parse_ra_progress(&v);
+    assert_eq!((a.total, a.achieved), (2, 1));
+    assert_eq!(a.list[0].name, "First");
+    assert_eq!(a.list[0].unlocked_at, 1714588200);
+    assert_eq!(a.list[0].rarity, 75.0);
+    assert!(a.list[1].image.ends_with("124_lock.png"));
+}
+
+#[test]
+fn retroachievements_finds_the_game() {
+    use crate::extras::{parse_ra_games, ra_match};
+    let v = serde_json::json!([
+        {"ID": 1, "Title": "Crash Bandicoot"}, {"ID": 2, "Title": "Crash Bandicoot 2: Cortex Strikes Back"},
+        {"ID": 3, "Title": "~Hack~ Crash Bandicoot"}, {"ID": 4, "Title": "Pokemon Ruby Version | Pokemon Sapphire Version"}
+    ]);
+    let l = parse_ra_games(&v);
+    assert_eq!(l.len(), 3);
+    assert_eq!(ra_match("Crash Bandicoot", &l), Some(1));
+    assert_eq!(ra_match("Crash Bandicoot 2 - Cortex Strikes Back (USA)", &l), Some(2));
+    assert_eq!(ra_match("Pokemon Sapphire Version", &l), Some(4));
+    assert_eq!(ra_match("Tetris", &l), None);
+}
+
+#[test]
+fn new_achievements_only_once() {
+    use crate::extras::{newly_unlocked, Achievement};
+    let a = |id: &str, at: i64| Achievement { id: id.into(), achieved: at > 0, unlocked_at: at, ..Default::default() };
+    let mut seen = None;
+    assert!(newly_unlocked(&mut seen, &[a("old", 50), a("x", 0)], 100).is_empty());
+    let got = newly_unlocked(&mut seen, &[a("old", 50), a("x", 120)], 100);
+    assert_eq!(got.len(), 1);
+    assert!(newly_unlocked(&mut seen, &[a("old", 50), a("x", 120)], 100).is_empty());
+}
+
+#[cfg(windows)]
+#[test]
+fn kids_lock_keys() {
+    use crate::kiosk::blocked;
+    assert!(blocked(0x5B, false, false)); // Windows
+    assert!(blocked(0x09, true, false)); // Alt+Tab
+    assert!(blocked(0x73, true, false)); // Alt+F4
+    assert!(blocked(0x1B, false, true)); // Ctrl+Esc
+    assert!(!blocked(0x09, false, false) && !blocked(0x1B, false, false) && !blocked(0x73, false, false));
+}
+
+#[test]
+fn wrap_split_finds_the_spine() {
+    let (front, spine) = crate::art::wrap_split(2000, 1080);
+    assert_eq!((front, spine), (949, 102));
+    assert_eq!(front * 2 + spine, 2000);
+}
+
+#[test]
+fn gametdb_ids_and_links() {
+    use crate::wraps::{opl_url, parse_titles, read_rom_id, regions};
+    let t = parse_titles("TITLES = https://www.gametdb.com (type: Switch)\r\nAAAAA = The Legend of Zelda: Breath of the Wild\r\n");
+    assert_eq!(t, vec![("AAAAA".to_string(), "The Legend of Zelda: Breath of the Wild".to_string())]);
+    assert_eq!(regions("wii", "RMGP01")[0], "EN");
+    assert_eq!(regions("ps3", "BLUS30443")[0], "US");
+    assert!(opl_url("ps2", "SLUS-21583", "LAB").unwrap().ends_with("PS2%2FSLUS_215.83%2FSLUS_215.83_LAB.png"));
+    assert!(opl_url("ps2", "", "LAB").is_none());
+    let mut img = vec![0u8; 0x240];
+    img[0x200..0x206].copy_from_slice(b"RMGE01");
+    img[0x218..0x21c].copy_from_slice(&[0x5D, 0x1C, 0x9E, 0xA3]);
+    let p = std::env::temp_dir().join("arcade-id-test.wbfs");
+    std::fs::write(&p, &img).unwrap();
+    let id = read_rom_id(&p, "wii");
+    let _ = std::fs::remove_file(&p);
+    assert_eq!(id.as_deref(), Some("RMGE01"));
+}
+
+/// Real downloads: one game per kind of source.
+#[test]
+#[ignore]
+fn live_full_covers() {
+    for (title, platform, serial) in [
+        ("Demon's Souls", "ps3", "BLUS30443"), ("The Legend of Zelda: Breath of the Wild", "switch", ""),
+        ("Super Mario Galaxy", "wii", ""), ("Animal Crossing: Wild World", "nds", ""),
+        ("Crash of the Titans", "ps2", "SLUS-21583"), ("God of War II", "ps2", ""), ("Halo 3", "x360", ""), ("Super Smash Bros. Melee", "gamecube", ""),
+    ] {
+        let g = crate::models::Game { title: title.into(), platform: platform.into(), serial: serial.into(), ..Default::default() };
+        let o = crate::wraps::options(&g, None);
+        println!("{platform} {title}: {}", o.iter().map(|x| x.url.as_str()).take(2).collect::<Vec<_>>().join("\n    "));
+        assert!(!o.is_empty(), "{title}");
+    }
+}
+
+#[test]
 fn steam_librarycache_achievements() {
     let text = r#"[["friends",{}],["achievements",{"version":2,"data":{
         "vecHighlight":[{"strID":"A","strName":"First","strDescription":"d","strImage":"https://x/a.jpg","bAchieved":true,"rtUnlocked":1700000500,"flAchieved":50.5}],

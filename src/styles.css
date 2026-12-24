@@ -1056,3 +1056,56 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
   .bottombar:not(.home-hints) .hint { font-size: 11px; gap: 4px; }
   .bottombar:not(.home-hints) .hint .glyph, .bottombar:not(.home-hints) .hint kbd { transform: scale(0.9); }
 }
+
+/* ---------- 1.1: full covers ---------- */
+.cd-spine.art, .v-spine.art { background-size: 100% 100%; background-position: center; }
+.wrap-strip { direction: ltr; display: flex; width: 100%; height: 100%; align-items: stretch; background: #0b0d12; }
+.art-item .wrap-strip img { flex: 1 1 0; min-width: 0; width: auto; height: 100%; object-fit: cover; }
+.art-item .wrap-strip img.spine { flex: 0 0 6%; object-fit: fill; }
+.art-item .wrap-strip i { flex: 1 1 0; }
+
+/* ---------- 1.1: starting a game ---------- */
+.launch-zoom { position: fixed; inset: 0; z-index: 90; overflow: hidden; }
+.launch-zoom.leaving { opacity: 0; transition: opacity 400ms ease; }
+.lz-black { position: absolute; inset: 0; background: #000; animation: lz-black var(--zoom-ms) linear both; }
+.lz-box { position: absolute; animation: lz-box var(--zoom-ms) cubic-bezier(.55, 0, .85, .45) both; will-change: transform, filter, opacity; }
+.lz-box .case { animation: none; box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55); }
+.lz-box .case-depth { display: none; }
+@keyframes lz-black { 0%, 35% { opacity: 0; } 70% { opacity: 0.72; } 95%, 100% { opacity: 1; } }
+@keyframes lz-box {
+  0% { transform: none; filter: none; opacity: 1; }
+  45% { filter: blur(0); }
+  72% { opacity: 1; }
+  100% { transform: translate(var(--to-x), var(--to-y)) scale(1.55); filter: blur(9px); opacity: 0; }
+}
+
+/* ---------- 1.1: feedback, kids lock ---------- */
+.lock-badge { position: fixed; bottom: calc(76px + var(--safe, 0px)); left: 22px; z-index: 40; font-size: 20px; opacity: 0.75; pointer-events: none; }
+.guide-lock { margin: 0 0 8px; padding: 10px 14px; border-radius: 12px; background: rgba(255, 210, 122, 0.12); color: #ffd98f; }
+.feedback-kinds { display: flex; gap: 8px; margin: 6px 0 12px; }
+.feedback-kinds .chip { border: 1px solid var(--line); background: rgba(255,255,255,0.05); color: inherit; border-radius: 999px; padding: 7px 16px; cursor: pointer; font-size: 15px; }
+.feedback-kinds .chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.feedback-text { width: 100%; resize: vertical; min-height: 140px; background: rgba(0,0,0,0.3); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 16px; line-height: 1.6; }
+.feedback-send { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+/* "New achievement!" */
+.ach-toast {
+  position: fixed; top: calc(84px + var(--safe, 0px)); left: 50%; transform: translateX(-50%); z-index: 95; direction: rtl;
+  display: flex; align-items: center; gap: 16px; min-width: min(520px, 90vw); padding: 14px 20px 14px 24px; cursor: pointer;
+  background: linear-gradient(100deg, color-mix(in srgb, #120a28 80%, #000), color-mix(in srgb, #ff5fa2 22%, #120a28));
+  border: 2px solid var(--accent); border-radius: 18px;
+  box-shadow: 0 0 0 1px #fff2 inset, 0 0 34px color-mix(in srgb, var(--accent) 55%, transparent), 0 18px 50px rgba(0,0,0,0.6);
+  animation: ach-in 4.2s cubic-bezier(.2,.9,.3,1.2) both;
+}
+.ach-toast-badge { position: relative; width: 72px; height: 72px; flex: none; display: grid; place-items: center; font-size: 40px; }
+.ach-toast-badge img { width: 72px; height: 72px; border-radius: 12px; image-rendering: pixelated; box-shadow: 0 0 18px color-mix(in srgb, #ff5fa2 60%, transparent); }
+.ach-toast-ring { position: absolute; inset: -8px; border-radius: 18px; border: 2px solid #ff5fa2; animation: ach-ring 1.2s ease-out 3; }
+.ach-toast-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ach-toast-text small { color: #ffd27a; font-weight: 800; font-size: 14px; letter-spacing: 0.02em; }
+.ach-toast-text b { font-size: 22px; text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 50%, transparent); }
+.ach-toast-text span { color: #c8cfe0; font-size: 15px; }
+@keyframes ach-in { 0% { opacity: 0; transform: translate(-50%, -30px) scale(0.85); } 8% { opacity: 1; transform: translate(-50%, 0) scale(1.03); } 12% { transform: translate(-50%, 0) scale(1); } 90% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -20px); } }
+@keyframes ach-ring { 0% { opacity: 0.9; transform: scale(0.9); } 100% { opacity: 0; transform: scale(1.35); } }
+/* The lower page: four entries above the themes, so those stay compact. */
+.more-side { gap: clamp(8px, 1.4vh, 14px); }
+.more-me { padding-block: clamp(6px, 1vh, 10px); gap: 2px; }
+.more-me .more-item { padding-block: clamp(3px, 0.7vh, 10px); }

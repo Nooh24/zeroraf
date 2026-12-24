@@ -84,7 +84,10 @@ pub fn launch(app: &AppHandle, id: i64) -> Result<(), String> {
                 if settings.discord {
                     crate::discord::playing(&settings.discord_app_id, &game.title, &crate::discord::platform_label(&game.platform));
                 }
+                let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+                crate::extras::watch(app2.clone(), game.clone(), settings.clone(), done.clone());
                 track(&app2, &game, pid);
+                done.store(true, std::sync::atomic::Ordering::Relaxed);
                 crate::discord::clear();
             }
             Err(message) => {

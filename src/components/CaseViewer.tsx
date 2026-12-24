@@ -7,7 +7,8 @@ import type { Game } from "../types";
 import { BackCase, GameCase } from "./GameCase";
 import { ButtonGlyph } from "./ButtonGlyph";
 import { IGNORED, fireAction, getRightStick, useActions } from "../input/input";
-import { caseBand, caseRatio } from "../lib/platforms";
+import { caseBand } from "../lib/platforms";
+import { useBoxRatio } from "../lib/boxShape";
 import { fallbackColors } from "../lib/color";
 import { fileUrl } from "../api";
 
@@ -34,7 +35,7 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
     return () => window.removeEventListener("resize", on);
   }, []);
   const H = size;
-  const W = H * caseRatio(game.platform, caseStyle);
+  const W = H * useBoxRatio(game, caseStyle);
   const D = H * (caseStyle === "physical" ? 0.075 : 0.035);
 
   // Frame loop: right stick + easing.
@@ -124,10 +125,14 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
             <BackCase game={game} caseStyle={caseStyle} showBand={showBand} />
           </div>
           {/* spine (left when facing the front) */}
+          {game.coverSpine ? (
+            <div className="vf v-spine" style={{ width: D, height: H, left: (W - D) / 2, transform: `rotateY(-90deg) translateZ(${W / 2}px)`, background: `center / 100% 100% url("${fileUrl(game.coverSpine, game.updatedAt)}")` }} />
+          ) : (
           <div className="vf v-spine" style={{ width: D, height: H, left: (W - D) / 2, transform: `rotateY(-90deg) translateZ(${W / 2}px)`, background: `linear-gradient(90deg, ${cb}, ${ca} 50%, ${cb})` }}>
             {showBand && <div className="v-spine-band" style={{ background: p.color, color: p.text }}>{p.label}</div>}
             <div className="v-spine-title" dir="auto" style={{ fontSize: Math.max(9, D * 0.42) }}>{game.title}</div>
           </div>
+          )}
           {/* opening edge (right) */}
           <div className="vf v-edge" style={{ width: D, height: H, left: (W - D) / 2, transform: `rotateY(90deg) translateZ(${W / 2}px)` }} />
           {/* top and bottom */}

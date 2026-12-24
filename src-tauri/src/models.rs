@@ -38,6 +38,13 @@ pub struct Game {
     /// Back of the box (covers\_back\<id>.jpg), set by the user.
     #[serde(default)]
     pub cover_back: Option<String>,
+    /// Spine cut from a full cover (back | spine | front), if one was set.
+    #[serde(default)]
+    pub cover_spine: Option<String>,
+    /// The cover is a scan of the real box (its own platform strip included),
+    /// so the app shows it whole and draws no strip of its own.
+    #[serde(default)]
+    pub box_scan: bool,
     pub colors: Vec<String>,
     pub emulator_id: Option<i64>,
     pub core: String,
@@ -208,6 +215,13 @@ pub struct Settings {
     pub key_bindings: HashMap<String, String>,
     /// TV mode: keep everything this far (% of the screen) from the edges.
     pub tv_margin: f64,
+    /// Kids lock: the app cannot be closed or left until it is unlocked.
+    pub child_lock: bool,
+    /// RetroAchievements account (user name and the user's own Web API key).
+    pub ra_user: String,
+    pub ra_key: String,
+    /// Windows notification when a game unlocks an achievement.
+    pub achievement_alerts: bool,
 }
 
 /// One platform folder's look on the platform screen. Empty = default.
@@ -283,6 +297,10 @@ impl Default for Settings {
             folder_order: Vec::new(),
             key_bindings: HashMap::new(),
             tv_margin: 0.0,
+            child_lock: false,
+            ra_user: String::new(),
+            ra_key: String::new(),
+            achievement_alerts: true,
             scanners: HashMap::new(),
             indie_folders: vec![],
             accent_color: "#5ab0ff".into(),
