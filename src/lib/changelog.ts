@@ -18,6 +18,7 @@ export const CHANGELOG: Release[] = [
       "انترو جديد للبرنامج، وألعاب PC تأخذ غلاف نسخة PlayStation، وإذا ما لها نسخة تأخذ غلاف Xbox.",
       "البحث عن الأغلفة مفتوح: كل النتائج من كل الأجهزة، بدون حد.",
       "Start (أو M) يحفظ التغييرات في أي صفحة إعدادات أو تخصيص.",
+      "زر «تخصيص ثيم جديد» مع الثيمات في الصفحة الرئيسية، والدخول لأي مجلد يبدأ من نصه.",
       "أي غلاف أو خلفية علبة تحطها أو تحذفها بنفسك ما يغيرها البرنامج أبداً.",
     ],
     en: [
@@ -30,6 +31,7 @@ export const CHANGELOG: Release[] = [
       "A new opening intro, and PC games get their PlayStation cover, or the Xbox one when there is none.",
       "Cover search is open: every result from every platform, no limit.",
       "Start (or M) saves your changes in any settings or customise page.",
+      "Make a new theme from the themes on the home page, and a folder opens on the game in its middle.",
       "Any cover or box back you set or remove yourself is never changed by the app.",
     ],
   },

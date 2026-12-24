@@ -30,9 +30,10 @@ interface Props {
   onProfiles: () => void;
   onFeedback: () => void;
   onQuit: () => void;
+  onNewTheme: () => void;
 }
 
-export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, profile, onProfiles, onFeedback, onQuit }: Props) {
+export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, profile, onProfiles, onFeedback, onQuit, onNewTheme }: Props) {
   const pads = usePadBatteries();
   const themes = [...BUILT_IN, ...(settings.themes ?? [])];
   // col 0 = settings (left), col 1 = themes (right).
@@ -40,9 +41,9 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
   const [row, setRow] = useState(0);
   const since = useRef(0);
   useEffect(() => { if (active) { since.current = performance.now(); setCol(0); setRow(0); } }, [active]);
-  // Right column: profile, music, feedback, close the app, then the themes.
+  // Right column: profile, music, feedback, close the app, the themes, then "new theme".
   const EXTRA = 4;
-  const len = col === 0 ? TABS.length : themes.length + EXTRA;
+  const len = col === 0 ? TABS.length : themes.length + EXTRA + 1;
   const r = Math.min(row, len - 1);
   const toggleMusic = () => onApply({ ...settings, music: !settings.music });
 
@@ -52,6 +53,7 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
     else if (r === 1) toggleMusic();
     else if (r === 2) onFeedback();
     else if (r === 3) onQuit();
+    else if (r === themes.length + EXTRA) onNewTheme();
     else { onApply(applyLook(settings, themes[r - EXTRA].look)); play("select"); }
   };
 
@@ -61,7 +63,7 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
       case "up": if (r === 0) return onUp(); setRow(r - 1); return;
       case "down": if (r >= len - 1) return IGNORED; setRow(r + 1); return;
       case "left": if (col === 0) return IGNORED; setCol(0); setRow(Math.min(r, TABS.length - 1)); return;
-      case "right": if (col === 1) return IGNORED; setCol(1); setRow(Math.min(r, themes.length + EXTRA - 1)); return;
+      case "right": if (col === 1) return IGNORED; setCol(1); setRow(Math.min(r, themes.length + EXTRA)); return;
       case "a": return activate();
       case "b": return onUp();
       case "guide": case "start": return false;
@@ -72,7 +74,7 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
   // Keep the focused line in view (long lists on short screens).
   useEffect(() => {
     if (active) document.querySelector(".home-more .focused")?.scrollIntoView({ block: "nearest" });
-  }, [active, col, r]);
+  }, [active, col, r, themes.length]);
 
   const focus = (c: number, n: number) => (active && col === c && r === n ? "focused" : "");
 
@@ -95,7 +97,7 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
           <button className={`more-item more-profile ${focus(1, 0)}`} tabIndex={-1}
             onMouseEnter={() => { setCol(1); setRow(0); }} onClick={onProfiles}>
             {profile && <Avatar profile={profile} small />}
-            <span className="more-profile-text"><small>الملف الشخصي</small><b dir="auto">{profile?.name ?? "—"}</b></span>
+            <span className="more-profile-text"><small>الملف الشخصي</small><b><bdi>{profile?.name ?? "—"}</bdi></b></span>
             <span className="more-go" aria-hidden>‹</span>
           </button>
           <button className={`more-item ${focus(1, 1)}`} tabIndex={-1}
@@ -130,6 +132,10 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
               </button>
             ))}
           </div>
+          <button className={`more-theme new ${focus(1, themes.length + EXTRA)}`} tabIndex={-1}
+            onMouseEnter={() => { setCol(1); setRow(themes.length + EXTRA); }} onClick={onNewTheme}>
+            <i aria-hidden>＋</i>تخصيص ثيم جديد
+          </button>
         </div>
         <div className="more-credits" dir="ltr" data-no-tr>
           <b>ARCADE N&H</b> · by Nooh24 · KIRA

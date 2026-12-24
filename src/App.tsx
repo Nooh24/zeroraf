@@ -24,6 +24,7 @@ import { LevelPeek, useLevelLock } from "./components/Levels";
 import { api, fileUrl, onEvent, ready } from "./api";
 import { IGNORED, LOCK_EVENT, setGuideMode, setKeyBindings, setNativePad, setNativeStick, useActions } from "./input/input";
 import { Home, folderKeys } from "./components/Home";
+import { ThemeEditor } from "./components/ThemeEditor";
 import { AppIntro, Boot, MediaIntro } from "./components/Boot";
 import { configureSound, play } from "./lib/sound";
 import { groupInfo } from "./lib/platforms";
@@ -43,8 +44,8 @@ import { glowColor } from "./lib/color";
 import { listenDrop, pickFile } from "./lib/files";
 import { gamesCount, jumpIndex, jumpLabel, visibleGames } from "./lib/library";
 
-const LOCKED_OVERLAYS = new Set<string>(["game", "cover", "app", "add", "indie", "customize"]);
-type Overlay = null | "feedback" | "quit" | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "guide";
+const LOCKED_OVERLAYS = new Set<string>(["game", "cover", "app", "add", "indie", "customize", "theme"]);
+type Overlay = null | "feedback" | "quit" | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "theme" | "guide";
 type View = "loading" | "intro" | "home" | "boot" | "shelf";
 interface Toast { id: number; msg: string; error?: boolean }
 
@@ -351,8 +352,11 @@ export default function App() {
     toast(`مرحباً ${p.name}`);
   }, [reload, toast]);
 
-  // Home screen -> platform: boot animation, then that platform's shelf.
+  const toMiddle = useRef(false);
+  // Home screen -> platform: boot animation, then that platform's shelf, with
+  // the game in the middle of the folder selected.
   const enterGroup = useCallback((key: string | null) => {
+    toMiddle.current = true;
     setFilter(key ? `group:${key}` : "all");
     setQuery("");
     if (key) { setBootGroup(key); setView("boot"); }
@@ -369,6 +373,11 @@ export default function App() {
   // Kids profile: games marked "adults only" are left out everywhere.
   const shown = useMemo(() => (kidsMode ? games.filter((g) => !g.adult) : games), [games, kidsMode]);
   const list = useMemo(() => visibleGames(shown, filter, sort, showHidden && !kidsMode, query), [shown, filter, sort, showHidden, kidsMode, query]);
+  useEffect(() => {
+    if (!toMiddle.current) return;
+    toMiddle.current = false;
+    if (list.length) setSelectedId(list[Math.floor(list.length / 2)].id);
+  });
   const index = Math.max(0, list.findIndex((g) => g.id === selectedId));
   const game = list[index] as Game | undefined;
 
@@ -549,7 +558,7 @@ export default function App() {
       {homeVisible && (
         <Home games={shown} lastGroup={filter.startsWith("group:") ? filter.slice(6) : null} onEnter={enterGroup}
           onMenu={() => setOverlay("menu")} onSettings={openSettings} onApplySettings={applySettings} onLaunch={launch}
-          onFeedback={() => setOverlay("feedback")} onQuit={() => setOverlay("quit")}
+          onFeedback={() => setOverlay("feedback")} onQuit={() => setOverlay("quit")} onNewTheme={() => setOverlay("theme")}
           onProfiles={() => setOverlay("profiles")} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile}
           settings={settings} onCustomize={(f) => { setCustomFolder(f); setOverlay("customize"); }} />
       )}
@@ -643,6 +652,9 @@ export default function App() {
         <CustomizePanel settings={settings} onChange={setSettings} onClose={() => setOverlay(null)} toast={toast} focus={view === "home" ? "home" : "shelf"} folder={view === "home" ? customFolder : null}
           folderOrder={folderKeys(shown, settings)}
           art={(() => { const g = [...games].filter((x) => x.background).sort((a, b) => b.lastPlayed - a.lastPlayed)[0]; return g ? fileUrl(g.background, g.updatedAt) : null; })()} />
+      )}
+      {overlay === "theme" && (
+        <ThemeEditor settings={settings} onPreview={setSettings} onSave={applySettings} onClose={() => setOverlay(null)} toast={toast} />
       )}
       {overlay === "stats" && <StatsScreen profileName={profile?.name ?? ""} onClose={() => setOverlay(null)} />}
       {(overlay === "profiles" || overlay === "whoplays") && (
