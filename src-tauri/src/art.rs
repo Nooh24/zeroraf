@@ -100,18 +100,47 @@ const EDITIONS: [&str; 22] = [
     "directors", "director", "cut", "pc", "windows", "steam", "launch", "limited", "remaster",
 ];
 
+/// Edition words that count even without "Edition" after them. (Not "Gold" or
+/// "Anniversary": "Tomb Raider: Anniversary" is a game of its own.)
+const ALWAYS_EDITIONS: [&str; 9] = ["enhanced", "legacy", "directors", "director", "cut", "pc", "windows", "steam", "remaster"];
+
 /// Title words with edition names and publisher prefixes taken out.
 fn core_words(name: &str) -> Vec<String> {
-    let low = name.to_lowercase().replace(['’', '\''], "").replace("game of the year", "").replace("tom clancys", "").replace("sid meiers", "");
+    let low: String = name.to_lowercase().chars().filter(|c| !matches!(c, '’' | '\'')).map(plain_letter).collect();
+    let low = low.replace("game of the year", "").replace("tom clancys", "").replace("sid meiers", "");
+    let edition = |w: &str| if low.contains("edition") { EDITIONS.contains(&w) } else { ALWAYS_EDITIONS.contains(&w) };
     let all = words(&low);
-    let kept: Vec<String> = all.iter().filter(|w| !EDITIONS.contains(&w.as_str())).map(|w| if w == "v" { "5".into() } else { w.clone() }).collect();
+    let kept: Vec<String> = all.iter().filter(|w| !edition(w)).map(|w| if w == "v" { "5".into() } else { w.clone() }).collect();
     if kept.is_empty() { all } else { kept }
+}
+
+fn plain_letter(c: char) -> char {
+    match c {
+        'à'..='å' | 'ā' => 'a',
+        'ç' => 'c',
+        'è'..='ë' | 'ē' => 'e',
+        'ì'..='ï' => 'i',
+        'ñ' => 'n',
+        'ò'..='ö' | 'ø' | 'ō' => 'o',
+        'ù'..='ü' | 'ū' => 'u',
+        c => c,
+    }
+}
+
+/// A year in brackets: "Dead Space (2008)" is not the new "Dead Space".
+fn bracket_year(name: &str) -> Option<String> {
+    name.split(['(', '[']).skip(1).filter_map(|p| p.split([')', ']']).next()).flat_map(|p| p.split(|c: char| !c.is_alphanumeric())).find(|w| {
+        w.len() == 4 && w.parse::<u32>().is_ok_and(|y| (1970..2100).contains(&y))
+    }).map(str::to_string)
 }
 
 /// Are these two names the same game? Only the edition may differ: "Call of
 /// Duty" is not "Call of Duty: Black Ops". Used wherever art is applied
 /// without asking, so no game ever gets another game's cover.
 pub fn same_game(a: &str, b: &str) -> bool {
+    if bracket_year(a) != bracket_year(b) {
+        return false;
+    }
     let (a, b) = (core_words(a).concat(), core_words(b).concat());
     !a.is_empty() && a == b
 }

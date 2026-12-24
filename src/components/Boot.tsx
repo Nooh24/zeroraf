@@ -208,11 +208,20 @@ export function MediaIntro({ src, onDone, volume = 1, onFail }: { src: string; o
     return () => { clearTimeout(t); window.removeEventListener("pointerdown", onClick); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Playback that is refused gives no error event: show the fallback instead.
+  const player = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = player.current;
+    if (!v) return;
+    v.volume = Math.max(0, Math.min(1, volume));
+    v.play().catch((e) => { if (e?.name === "NotAllowedError") (onFail ?? finish)(); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className={`media-intro ${leaving ? "leaving" : ""}`}>
       {video
         ? <video src={src} autoPlay playsInline onEnded={finish} onError={onFail ?? finish} muted={volume === 0}
-            ref={(v) => { if (v) v.volume = Math.max(0, Math.min(1, volume)); }} />
+            ref={player} />
         : <img src={src} alt="" draggable={false} onError={finish} />}
       <div className="skip">أي زر للتخطي</div>
     </div>

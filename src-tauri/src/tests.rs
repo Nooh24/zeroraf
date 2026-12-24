@@ -521,8 +521,9 @@ fn live_full_covers() {
         ("Crash of the Titans", "ps2", "SLUS-21583"), ("God of War II", "ps2", ""), ("Halo 3", "x360", ""), ("Super Smash Bros. Melee", "gamecube", ""),
     ] {
         let g = crate::models::Game { title: title.into(), platform: platform.into(), serial: serial.into(), ..Default::default() };
+        let t = std::time::Instant::now();
         let o = crate::wraps::options(&g, None, 0).unwrap();
-        println!("{platform} {title}: {}", o.iter().map(|x| x.url.as_str()).take(2).collect::<Vec<_>>().join("\n    "));
+        println!("{platform} {title} ({:.1}s, {}): {}", t.elapsed().as_secs_f32(), o.len(), o.iter().map(|x| x.url.as_str()).take(2).collect::<Vec<_>>().join("\n    "));
         assert!(!o.is_empty(), "{title}");
     }
 }
@@ -588,6 +589,10 @@ fn automatic_art_is_the_same_game_only() {
         ("The Witcher® 3: Wild Hunt - Game of the Year Edition", "The Witcher 3: Wild Hunt"),
         ("Tom Clancy's Rainbow Six® Siege", "Rainbow Six Siege"),
         ("DEATH STRANDING DIRECTOR'S CUT", "Death Stranding"),
+        ("Legend of Zelda, The - Breath of the Wild (USA)", "The Legend of Zelda: Breath of the Wild"),
+        ("Pokemon Platinum", "Pokémon Platinum"),
+        ("Ratchet & Clank", "Ratchet and Clank"),
+        ("Skyrim Special Edition", "Skyrim"),
         ("Assassin’s Creed IV Black Flag", "Assassin's Creed IV: Black Flag"),
     ] {
         assert!(same_game(a, b), "{a} = {b}");
@@ -599,6 +604,11 @@ fn automatic_art_is_the_same_game_only() {
         ("Halo", "Halo Wars"),
         ("Portal", "Portal Knights"),
         ("", "Anything"),
+        ("Resident Evil 4 (2005)", "Resident Evil 4"),
+        ("STAR WARS Battlefront II (Classic, 2005)", "Star Wars Battlefront II"),
+        ("Dead Space (2008)", "Dead Space"),
+        ("Tomb Raider: Anniversary", "Tomb Raider"),
+        ("Mortal Kombat Gold", "Mortal Kombat"),
     ] {
         assert!(!same_game(a, b), "{a} != {b}");
     }
@@ -630,8 +640,8 @@ fn live_pc_boxes() {
         "Halo Infinite", "Call of Duty®", "The Witcher 3: Wild Hunt", "Counter-Strike 2", "VALORANT", "God of War", "EA SPORTS FC™ 25", "Fortnite",
     ] {
         match crate::wraps::console_box(t) {
-            Some((o, c)) => println!("{t} -> {c}: {} | {}", o.source, o.url.replace("https://images.launchbox-app.com/", "")),
-            None => println!("{t} -> none"),
+            Ok(Some((o, c))) => println!("{t} -> {c}: {} | {}", o.source, o.url.replace("https://images.launchbox-app.com/", "")),
+            r => println!("{t} -> none {:?}", r.err()),
         }
     }
 }

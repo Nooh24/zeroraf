@@ -223,22 +223,34 @@ fn own_set(game: &Game) -> Option<ArtOption> {
 
 /// The box a PC game has on PlayStation, else on Xbox (exact name only).
 /// Gives the option and the console it is from.
-pub fn console_box(title: &str) -> Option<(ArtOption, String)> {
-    launchbox::console_versions(title).into_iter().find_map(|g| {
-        let (front, spine, back) = sides(&launchbox::images(&g.id).ok()?);
-        (!front.is_empty()).then(|| (set_option(front, &spine, &back, format!("{} · {}", g.title, g.platform)), g.platform.clone()))
-    })
+/// (An error, not Xbox, when the PlayStation page could not be read.)
+pub fn console_box(title: &str) -> Result<Option<(ArtOption, String)>, String> {
+    for g in launchbox::console_versions(title)? {
+        let (front, spine, back) = sides(&launchbox::images(&g.id)?);
+        if !front.is_empty() {
+            return Ok(Some((set_option(front, &spine, &back, format!("{} · {}", g.title, g.platform)), g.platform)));
+        }
+    }
+    Ok(None)
 }
 
 /// One page of full covers for the picker, best first; None past the end.
 pub fn options(game: &Game, query: Option<&str>, page: usize) -> Option<Vec<ArtOption>> {
-    let found = art::lb_page(game, query, page);
-    if page > 0 && found.is_none() {
+    const IDS: usize = 12;
+    // The two sites are asked at the same time.
+    let (found, scans) = std::thread::scope(|s| {
+        let lb = s.spawn(|| art::lb_page(game, query, page));
+        let ids: Vec<String> = tdb_ids(game, query, true).into_iter().skip(page * IDS).take(IDS).collect();
+        let any = !ids.is_empty();
+        let jobs: Vec<_> = ids.into_iter().map(|id| s.spawn(move || tdb_scan(&game.platform, &id))).collect();
+        let scans = any.then(|| jobs.into_iter().filter_map(|j| j.join().ok().flatten()).collect::<Vec<_>>());
+        (lb.join().ok().flatten(), scans)
+    });
+    if page > 0 && found.is_none() && scans.is_none() {
         return None;
     }
-    let mut v: Vec<ArtOption> = vec![];
+    let mut v: Vec<ArtOption> = scans.unwrap_or_default();
     if page == 0 {
-        v.extend(tdb_ids(game, query, true).iter().take(12).filter_map(|id| tdb_scan(&game.platform, id)));
         if query.is_none() && !art::is_pc(game) {
             v.extend(own_set(game));
         }
@@ -256,13 +268,13 @@ pub fn options(game: &Game, query: Option<&str>, page: usize) -> Option<Vec<ArtO
 
 /// The full cover to use without asking, and where it is from: the exact id
 /// or the exact title only.
-fn best(game: &Game) -> Option<(ArtOption, String)> {
+fn best(game: &Game) -> Result<Option<(ArtOption, String)>, String> {
     if art::is_pc(game) {
-        if let Some((o, console)) = console_box(&game.title) {
-            return Some((o, format!("{CONSOLE}{console}")));
+        if let Some((o, console)) = console_box(&game.title)? {
+            return Ok(Some((o, format!("{CONSOLE}{console}"))));
         }
     }
-    tdb_ids(game, None, false).iter().find_map(|id| tdb_scan(&game.platform, id)).or_else(|| own_set(game)).map(|o| (o, "wrap".into()))
+    Ok(tdb_ids(game, None, false).iter().find_map(|id| tdb_scan(&game.platform, id)).or_else(|| own_set(game)).map(|o| (o, "wrap".into())))
 }
 
 /// Origin of a PC game's cover that is the PlayStation or Xbox box.
@@ -293,6 +305,10 @@ pub fn store(conn: &Connection, id: i64, w: &Wrap, source: &str, origin: &str, f
                 // The old side strip belonged to another box.
                 if spine.is_none() {
                     let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}_spine.jpg")));
+                }
+                // So did the PC box's back, behind a console front.
+                if back.is_none() && origin.starts_with(CONSOLE) {
+                    let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}.jpg")));
                 }
             }
             if let Some(s) = spine {
@@ -329,6 +345,7 @@ pub fn auto_fill(db_m: &Mutex<Connection>, on_progress: &dyn Fn()) {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let mut tried: HashMap<String, u64> = std::fs::read_to_string(tried_file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     let mut changed = 0;
+    let mut failed = 0;
     for game in games {
         if !game.installed || game.merged_into.is_some() {
             continue;
@@ -341,11 +358,24 @@ pub fn auto_fill(db_m: &Mutex<Connection>, on_progress: &dyn Fn()) {
         if done {
             continue;
         }
+        // A PC-only game that has its scans: look for a console box weekly.
+        let wait = if pc && game.cover_spine.is_some() { 7 * 86400 } else { 86400 };
         let key = game.id.to_string();
-        if tried.get(&key).is_some_and(|t| now.saturating_sub(*t) < 86400) {
+        if tried.get(&key).is_some_and(|t| now.saturating_sub(*t) < wait) {
             continue;
         }
-        if let Some((opt, origin)) = best(&game) {
+        let found = match best(&game) {
+            Ok(f) => f,
+            Err(_) => {
+                // The site did not answer: not counted as tried.
+                failed += 1;
+                if failed >= 3 {
+                    break;
+                }
+                continue;
+            }
+        };
+        if let Some((opt, origin)) = found {
             if let Ok(w) = fetch(&opt.url) {
                 let conn = db_m.lock().unwrap();
                 // A picture the user chose meanwhile is never replaced; a game

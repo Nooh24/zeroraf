@@ -64,6 +64,10 @@ fn fetch(url: &str) -> Result<String, String> {
         *last = Some(Instant::now());
     }
     let resp = client()?.get(url).send().map_err(|e| e.to_string())?;
+    // How the site says "nothing found".
+    if resp.status().as_u16() == 404 {
+        return Ok(String::new());
+    }
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status()));
     }
@@ -188,6 +192,11 @@ pub fn parse_images(html: &str) -> Vec<LbImage> {
 
 /// Every result for a name, on every platform (the site gives 100 a page).
 pub fn search(term: &str) -> Result<Vec<LbGame>, String> {
+    search_all(term, false)
+}
+
+/// `whole`: a page that fails to load is an error, not a shorter list.
+fn search_all(term: &str, whole: bool) -> Result<Vec<LbGame>, String> {
     let term = term.replace(['™', '®', '©'], "");
     let term = term.trim();
     if term.is_empty() {
@@ -200,7 +209,7 @@ pub fn search(term: &str) -> Result<Vec<LbGame>, String> {
         });
         let got = match got {
             Ok(v) => v,
-            Err(e) if page == 1 => return Err(e),
+            Err(e) if page == 1 || whole => return Err(e),
             Err(_) => break,
         };
         let (full, before) = (got.len() >= 100, all.len());
@@ -226,10 +235,14 @@ fn console_rank(platform: &str) -> Option<usize> {
 }
 
 /// The PlayStation versions of a PC game, then the Xbox ones: the same game
-/// by its exact name only, never a lookalike.
-pub fn console_versions(title: &str) -> Vec<LbGame> {
-    let list: Vec<LbGame> = terms(title).iter().flat_map(|t| search(t).unwrap_or_default()).collect();
-    sort_consoles(title, list)
+/// by its exact name only, never a lookalike. An error when the site did not
+/// answer, so a missing page never looks like "no PlayStation version".
+pub fn console_versions(title: &str) -> Result<Vec<LbGame>, String> {
+    let mut list = vec![];
+    for t in terms(title) {
+        list.extend(search_all(&t, true)?);
+    }
+    Ok(sort_consoles(title, list))
 }
 
 pub fn sort_consoles(title: &str, list: Vec<LbGame>) -> Vec<LbGame> {

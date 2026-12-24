@@ -76,7 +76,9 @@ pub fn search(key: &str, game: &Game, query: Option<&str>, kind: Kind, page: usi
     let custom_query = query.map(str::trim).filter(|q| !q.is_empty() && *q != game.title);
     if game.source == "steam" && custom_query.is_none() {
         if let Ok(v) = list(key, &format!("/{what}/steam/{}{filter}", game.source_id)) {
-            if !v.is_empty() || page > 0 {
+            // Past the end of the list by app id (when it has one): done.
+            let first = format!("/{what}/steam/{}{}", game.source_id, filter.replace(&format!("&page={page}"), "&page=0"));
+            if !v.is_empty() || (page > 0 && list(key, &first).is_ok_and(|f| !f.is_empty())) {
                 return Ok(v);
             }
         }
