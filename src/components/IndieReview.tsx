@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import type { IndieCandidate } from "../types";
 import { api } from "../api";
-import { Dialog } from "./Dialog";
+import { Dialog, SaveButton } from "./Dialog";
 import { formatBytes } from "../lib/color";
 import { gamesCount } from "../lib/library";
 
@@ -52,7 +52,7 @@ export function IndieReview({ hasFolders, onClose, onAdded, onOpenSettings, toas
   return (
     <Dialog title="الألعاب المكتشفة في المجلدات" onClose={onClose} wide
       footer={<div className="btn-row">
-        <button data-nav data-nav-row="f" className="btn primary" onClick={add} disabled={!rows}>إضافة المحدد</button>
+        <SaveButton row="f" onClick={add} disabled={!rows} label="إضافة المحدد" />
         <button data-nav data-nav-row="f" className="btn" onClick={onClose}>إلغاء</button>
       </div>}>
       {!rows ? <div className="spinner" /> : rows.length === 0 ? <p>لم يُعثر على ألعاب جديدة.</p> : (

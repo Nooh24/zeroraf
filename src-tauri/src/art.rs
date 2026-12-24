@@ -643,7 +643,8 @@ pub fn auto_fill(db_m: &Mutex<Connection>, on_progress: &dyn Fn()) {
         }
         // LaunchBox also has the back of the box: fill it when it's missing.
         // (Not the PC box's back behind a PlayStation or Xbox front.)
-        if crate::paths::back_cover(game.id).is_none() && !(is_pc(&game) && game.box_scan) {
+        let own = crate::wraps::users_box(&db_m.lock().unwrap(), game.id);
+        if !own && crate::paths::back_cover(game.id).is_none() && !(is_pc(&game) && game.box_scan) {
             for opt in launchbox_exact(&game, Kind::Back).into_iter().take(1) {
                 if let Ok(bytes) = covers::download(&opt.url) {
                     let conn = db_m.lock().unwrap();

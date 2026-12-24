@@ -333,6 +333,12 @@ pub fn reset_tried() {
     let _ = std::fs::remove_file(tried_file());
 }
 
+/// Did the user choose (or remove) this game's cover, back or full cover?
+/// Then nothing automatic may change any side of its box.
+pub fn users_box(conn: &Connection, id: i64) -> bool {
+    paths::is_own_box(id) || db::cover_state(conn, id).map(|(s, _)| covers::priority(&s) >= 2).unwrap_or(true)
+}
+
 /// Fill in full covers for the games on the shelf that have none.
 pub fn auto_fill(db_m: &Mutex<Connection>, on_progress: &dyn Fn()) {
     let (settings, games) = {
@@ -353,9 +359,11 @@ pub fn auto_fill(db_m: &Mutex<Connection>, on_progress: &dyn Fn()) {
         // PC games get their console box in place of the store's picture;
         // the user's own pictures always stay.
         let pc = art::is_pc(&game);
-        let (cover, from) = db::cover_state(&db_m.lock().unwrap(), game.id).unwrap_or_default();
-        let done = if pc { covers::priority(&cover) >= 2 || from.starts_with(CONSOLE) } else { game.cover_spine.is_some() };
-        if done {
+        let (own, from) = {
+            let conn = db_m.lock().unwrap();
+            (users_box(&conn, game.id), db::cover_state(&conn, game.id).map(|(_, o)| o).unwrap_or_default())
+        };
+        if own || if pc { from.starts_with(CONSOLE) } else { game.cover_spine.is_some() } {
             continue;
         }
         // A PC-only game that has its scans: look for a console box weekly.
@@ -378,11 +386,13 @@ pub fn auto_fill(db_m: &Mutex<Connection>, on_progress: &dyn Fn()) {
         if let Some((opt, origin)) = found {
             if let Ok(w) = fetch(&opt.url) {
                 let conn = db_m.lock().unwrap();
-                // A picture the user chose meanwhile is never replaced; a game
-                // that is only on PC keeps its store art on the front.
-                let mine = db::cover_state(&conn, game.id).map(|(s, _)| covers::priority(&s)).unwrap_or(9) >= 2;
+                // The user may have chosen a picture meanwhile.
+                if users_box(&conn, game.id) {
+                    continue;
+                }
+                // A game that is only on PC keeps its store art on the front.
                 let keep = pc && !origin.starts_with(CONSOLE) && game.cover_source != "none";
-                if store(&conn, game.id, &w, "online", &origin, !mine && !keep).is_ok() {
+                if store(&conn, game.id, &w, "online", &origin, !keep).is_ok() {
                     changed += 1;
                 }
             }

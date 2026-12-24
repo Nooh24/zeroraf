@@ -40,6 +40,7 @@ const EN: Record<string, string> = {
   "القائمة": "Menu",
   "رجوع": "Back",
   "حفظ": "Save",
+  "حفظ التغييرات": "Save changes",
   "إلغاء": "Cancel",
   "حذف": "Delete",
   "تعديل": "Edit",

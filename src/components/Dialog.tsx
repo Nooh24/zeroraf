@@ -20,7 +20,15 @@ export function Dialog({ title, onClose, children, wide, footer, className, onAc
   const style = usePadStyle();
   useFocusNav(ref, true, {
     onBack: onClose,
-    onAction,
+    onAction: (a) => {
+      if (onAction?.(a)) return true;
+      if (a !== "start") return false;
+      // START presses the save button on screen (a form inside the page before
+      // the page's own).
+      const save = [".dialog-body [data-save]", ".dialog-foot [data-save]"].map((q) => ref.current?.querySelector<HTMLButtonElement>(q)).find((b) => b && !b.disabled);
+      save?.click();
+      return true;
+    },
     // Keyboard users type directly; controller users get the on-screen keyboard.
     onEditText: onEditText ?? ((el) => { if (style !== "keyboard") editWithKeyboard(el); else el.focus(); }),
   });
@@ -35,6 +43,15 @@ export function Dialog({ title, onClose, children, wide, footer, className, onAc
         {footer && <div className="dialog-foot">{footer}</div>}
       </div>
     </div>
+  );
+}
+
+/** The save button of a form: START (M on the keyboard) presses it from anywhere in the dialog. */
+export function SaveButton({ onClick, row, label = "حفظ التغييرات", disabled }: { onClick: () => void; row?: string; label?: string; disabled?: boolean }) {
+  return (
+    <button data-nav data-save data-nav-row={row} className="btn primary save-btn" onClick={onClick} disabled={disabled}>
+      <ButtonGlyph b="start" /> <span>{label}</span>
+    </button>
   );
 }
 

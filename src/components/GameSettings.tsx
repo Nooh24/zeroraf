@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { ArtKind, EmulatorProfile, Game, PlayStatus } from "../types";
 import { STATUSES } from "../lib/status";
 import { api } from "../api";
-import { Dialog, Field, Toggle } from "./Dialog";
+import { Dialog, Field, Toggle, SaveButton } from "./Dialog";
 import { GameCase } from "./GameCase";
 import { PLATFORMS } from "../lib/platforms";
 import { formatPlaytime } from "../lib/color";
@@ -77,7 +77,7 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
   return (
     <Dialog title="إعدادات اللعبة" onClose={onClose} wide
       footer={<div className="btn-row">
-        <button data-nav data-nav-row="f" className="btn primary" onClick={save}>حفظ</button>
+        <SaveButton row="f" onClick={save} />
         <button data-nav data-nav-row="f" className="btn" onClick={onClose}>إلغاء</button>
         <button data-nav data-nav-row="f" className="btn danger" onClick={del}>حذف من المكتبة</button>
       </div>}>

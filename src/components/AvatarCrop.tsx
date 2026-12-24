@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { AvatarCrop as Crop } from "../api";
-import { Dialog, Field } from "./Dialog";
+import { Dialog, Field, SaveButton } from "./Dialog";
 
 interface Props {
   src: string; // displayable URL of the full picture
@@ -48,7 +48,7 @@ export function AvatarCrop({ src, onDone, onCancel }: Props) {
   return (
     <Dialog title="تعديل حدود الصورة" onClose={onCancel}
       footer={<>
-        <button data-nav data-nav-row="ft" className="btn primary" onClick={done}>تم</button>
+        <SaveButton row="ft" onClick={done} label="تم" />
         <button data-nav data-nav-row="ft" className="btn" onClick={onCancel}>إلغاء</button>
       </>}>
       <p className="muted">اسحب الصورة داخل الدائرة، وكبّرها أو صغّرها بعجلة الماوس أو بالشريط.</p>

@@ -17,6 +17,8 @@ export const CHANGELOG: Release[] = [
       "حركة جديدة عند تشغيل أي لعبة: العلبة تطير باتجاهك والشاشة تظلم وتبدأ اللعبة.",
       "انترو جديد للبرنامج، وألعاب PC تأخذ غلاف نسخة PlayStation، وإذا ما لها نسخة تأخذ غلاف Xbox.",
       "البحث عن الأغلفة مفتوح: كل النتائج من كل الأجهزة، بدون حد.",
+      "Start (أو M) يحفظ التغييرات في أي صفحة إعدادات أو تخصيص.",
+      "أي غلاف أو خلفية علبة تحطها أو تحذفها بنفسك ما يغيرها البرنامج أبداً.",
     ],
     en: [
       "New name and logo: ARCADE N&H.",
@@ -27,6 +29,8 @@ export const CHANGELOG: Release[] = [
       "A new animation when a game starts: its box flies at you, the screen goes dark and the game opens.",
       "A new opening intro, and PC games get their PlayStation cover, or the Xbox one when there is none.",
       "Cover search is open: every result from every platform, no limit.",
+      "Start (or M) saves your changes in any settings or customise page.",
+      "Any cover or box back you set or remove yourself is never changed by the app.",
     ],
   },
   {

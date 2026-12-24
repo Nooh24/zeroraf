@@ -650,21 +650,15 @@ fn live_pc_boxes() {
 }
 
 #[test]
-fn guessed_covers_are_looked_up_again() {
+fn the_users_box_is_never_touched() {
     let conn = rusqlite::Connection::open_in_memory().unwrap();
     conn.execute_batch(
-        "CREATE TABLE games(id INTEGER, source TEXT, platform TEXT, cover_source TEXT, cover_origin TEXT, cover_full TEXT, cover_thumb TEXT, art_tried INTEGER);
-         INSERT INTO games VALUES
-         (900001,'manual','pc','online','https://images.launchbox-app.com/a.jpg','f','t',5),
-         (900002,'steam','pc','online','https://cdn.cloudflare.steamstatic.com/a.jpg','f','t',5),
-         (900003,'epic','pc','user','https://images.launchbox-app.com/a.jpg','f','t',5),
-         (900004,'emu:1','ps2','online','https://thumbnails.libretro.com/a.png','f','t',5),
-         (900005,'emu:1','ps2','online','wrap','f','t',5),
-         (900006,'epic','pc','folder','x','f','t',5);",
+        "CREATE TABLE games(id INTEGER, cover_source TEXT, cover_origin TEXT);
+         INSERT INTO games VALUES (900001,'user','paste|1'), (900002,'user','cleared'), (900003,'folder','x'),
+         (900004,'none',''), (900005,'local','x'), (900006,'online','x');",
     )
     .unwrap();
-    crate::db::drop_guessed_art(&conn);
-    let mut st = conn.prepare("SELECT id FROM games WHERE cover_source='none' AND cover_full IS NULL ORDER BY id").unwrap();
-    let ids: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().filter_map(Result::ok).collect();
-    assert_eq!(ids, [900001, 900005]);
+    let own = |id| crate::wraps::users_box(&conn, id);
+    assert!(own(900001) && own(900002) && own(900003), "chosen, removed, covers folder");
+    assert!(!own(900004) && !own(900005) && !own(900006), "automatic ones may be improved");
 }

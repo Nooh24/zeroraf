@@ -10,7 +10,7 @@ import { Dialog, Field } from "./Dialog";
 import { Avatar } from "./Avatar";
 import { IMAGE_FILTER, pickFile } from "../lib/files";
 import { PinPad } from "./PinPad";
-import { Toggle } from "./Dialog";
+import { SaveButton, Toggle } from "./Dialog";
 
 const COLORS = ["#5ab0ff", "#ff6b7a", "#4fd18b", "#f2b84b", "#b48cff", "#ff9e4a", "#3fd6d0", "#e86fd0"];
 
@@ -173,7 +173,7 @@ export function ProfilePicker({ onClose, onSwitched, toast, welcome, childLock }
             </div>
           </Field>
           <div className="btn-row">
-            <button data-nav data-nav-row="pe" className="btn primary" onClick={save}>حفظ</button>
+            <SaveButton row="pe" onClick={save} />
             <button data-nav data-nav-row="pe" className="btn" onClick={() => setEdit(null)}>إلغاء</button>
           </div>
         </div>

@@ -374,7 +374,8 @@ function keyToAction(e: KeyboardEvent): Action | null {
     case "pageup": return "lt";
     case "pagedown": return "rt";
     case "home": return "guide";
-    case "tab": return "start";
+    // In a dialog Tab keeps moving between the fields (START saves there).
+    case "tab": return document.querySelector(".dialog") ? null : "start";
     case "/": return "select";
   }
   return null;

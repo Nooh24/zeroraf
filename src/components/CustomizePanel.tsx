@@ -5,7 +5,7 @@
 import { useRef } from "react";
 import type { FolderStyle, Settings, ShelfLayout } from "../types";
 import { api, fileUrl } from "../api";
-import { Dialog, Field, Toggle } from "./Dialog";
+import { Dialog, Field, Toggle, SaveButton } from "./Dialog";
 import { IMAGE_FILTER, INTRO_FILTER, LOGO_FILTER, pickFile } from "../lib/files";
 import { BgPosition } from "./BgPosition";
 import { moveFolder } from "./Home";
@@ -210,7 +210,8 @@ export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, f
   );
 
   return (
-    <Dialog title={focus === "home" ? "تخصيص شاشة المنصات" : "تخصيص رف الألعاب"} onClose={close} className="side">
+    <Dialog title={focus === "home" ? "تخصيص شاشة المنصات" : "تخصيص رف الألعاب"} onClose={close} className="side"
+      footer={<div className="btn-row"><SaveButton onClick={() => { close(); toast("تم الحفظ"); }} /></div>}>
       <p className="muted">تُطبَّق التغييرات مباشرة، وتُحفظ عند الإغلاق.</p>
       <div className="customize-body">
         {focus === "home" ? [folderSection, home, hiddenSection] : shelf}

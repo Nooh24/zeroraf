@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Game } from "../types";
 import { api, ManualGameInput } from "../api";
-import { Dialog, Field } from "./Dialog";
+import { Dialog, Field, SaveButton } from "./Dialog";
 import { PLATFORMS } from "../lib/platforms";
 import { pickFile } from "../lib/files";
 
@@ -45,7 +45,7 @@ export function AddGame({ onClose, onAdded, toast, onAddFolder }: Props) {
   return (
     <Dialog title="إضافة لعبة" onClose={onClose}
       footer={<div className="btn-row">
-        <button data-nav data-nav-row="f" className="btn primary" onClick={add}>إضافة</button>
+        <SaveButton row="f" onClick={add} label="إضافة" />
         <button data-nav data-nav-row="f" className="btn" onClick={onClose}>إلغاء</button>
       </div>}>
       <button data-nav className="btn wide-btn" onClick={onAddFolder}>📁 عندك مجلد فيه ألعاب كثيرة؟ أضف المجلد كاملاً</button>

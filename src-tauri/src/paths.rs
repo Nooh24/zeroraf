@@ -43,6 +43,18 @@ pub fn back_cover(id: i64) -> Option<String> {
     let p = back_dir().join(format!("{id}.jpg"));
     p.is_file().then(|| p.to_string_lossy().into_owned())
 }
+/// Marks a game whose back or full cover the user set or removed: automatic
+/// filling then leaves its box alone.
+fn own_box_mark(id: i64) -> PathBuf {
+    back_dir().join(format!("{id}.user"))
+}
+pub fn set_own_box(id: i64) {
+    let _ = std::fs::create_dir_all(back_dir());
+    let _ = std::fs::write(own_box_mark(id), "");
+}
+pub fn is_own_box(id: i64) -> bool {
+    own_box_mark(id).is_file()
+}
 /// Spine of a game's box, cut from a full cover (wrap) the user set.
 pub fn spine_cover(id: i64) -> Option<String> {
     let p = back_dir().join(format!("{id}_spine.jpg"));

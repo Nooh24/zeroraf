@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { EmulatorProfile, Settings, Action } from "../types";
 import { api } from "../api";
-import { Dialog, Field, Toggle } from "./Dialog";
+import { Dialog, Field, Toggle, SaveButton } from "./Dialog";
 import { PLATFORMS } from "../lib/platforms";
 import { DEFAULT_KEYS, keyName } from "../input/input";
 import { pickFile } from "../lib/files";
@@ -75,7 +75,7 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
         }
       }}
       footer={<div className="btn-row">
-        <button data-nav data-nav-row="f" className="btn primary" onClick={save}>حفظ</button>
+        <SaveButton row="f" onClick={save} />
         <button data-nav data-nav-row="f" className="btn" onClick={onClose}>إلغاء</button>
       </div>}>
       <div className="tabs" ref={tabsRef}>
@@ -350,7 +350,7 @@ function EmulatorTab({ onChanged, toast }: { onChanged: () => void; toast: Props
         <button data-nav className="btn" onClick={async () => { const r = await pickFile([], true); if (typeof r === "string") set("romDirs", [...E.romDirs, r]); }}>＋ إضافة مجلد ROMs</button>
         <Toggle label="مفعّل" checked={E.enabled} onChange={(v) => set("enabled", v)} />
         <div className="btn-row">
-          <button data-nav data-nav-row="e" className="btn primary" onClick={save}>حفظ المحاكي</button>
+          <SaveButton row="e" onClick={save} label="حفظ المحاكي" />
           <button data-nav data-nav-row="e" className="btn" onClick={() => setEdit(null)}>رجوع</button>
           {E.id > 0 && <button data-nav data-nav-row="e" className="btn danger" onClick={async () => { await api.deleteEmulator(E.id); setEdit(null); reload(); onChanged(); }}>حذف</button>}
         </div>

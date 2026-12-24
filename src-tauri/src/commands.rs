@@ -307,9 +307,11 @@ pub async fn set_back_from_path(app: AppHandle, id: i64, path: Option<String>) -
             Some(p) => {
                 let bytes = std::fs::read(&p).map_err(|e| format!("{p}: {e}"))?;
                 crate::art::apply_back(&conn, id, &bytes)?;
+                paths::set_own_box(id);
             }
             None => {
                 let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}.jpg")));
+                paths::set_own_box(id);
                 db::touch(&conn, id)?;
             }
         }
@@ -325,6 +327,7 @@ pub async fn set_back_from_url(app: AppHandle, id: i64, url: String) -> R<Game> 
         let state = app.state::<AppState>();
         let conn = state.db.lock().unwrap();
         crate::art::apply_back(&conn, id, &bytes)?;
+        paths::set_own_box(id);
         db::get_game(&conn, id)
     })
     .await
@@ -337,6 +340,7 @@ pub async fn set_back_from_bytes(app: AppHandle, id: i64, data: String) -> R<Gam
         let state = app.state::<AppState>();
         let conn = state.db.lock().unwrap();
         crate::art::apply_back(&conn, id, &bytes)?;
+        paths::set_own_box(id);
         db::get_game(&conn, id)
     })
     .await
@@ -360,11 +364,13 @@ pub async fn set_wrap(app: AppHandle, id: i64, path: Option<String>, url: Option
             let conn = state.db.lock().unwrap();
             let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}_spine.jpg")));
             let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}.jpg")));
+            paths::set_own_box(id);
             db::touch(&conn, id)?;
             return db::get_game(&conn, id);
         };
         let conn = state.db.lock().unwrap();
         wraps::store(&conn, id, &wrap, "user", "wrap", true)?;
+        paths::set_own_box(id);
         db::get_game(&conn, id)
     })
     .await
