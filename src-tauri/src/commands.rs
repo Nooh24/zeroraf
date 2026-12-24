@@ -437,10 +437,32 @@ pub fn quit_app(app: AppHandle) -> R<()> {
     Ok(())
 }
 
+/// Turn the kids lock on or off. Turning it off needs a grown-up's PIN when a
+/// grown-up profile has one.
 #[tauri::command]
-pub fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> R<Settings> {
+pub fn lock_kids(app: AppHandle, state: State<'_, AppState>, on: bool, pin: Option<String>) -> R<Settings> {
+    let conn = state.db.lock().unwrap();
+    if !on && db::parent_pin_set(&conn) && !db::check_parent_pin(&conn, pin.as_deref().unwrap_or("")) {
+        return Err("رمز PIN غير صحيح".into());
+    }
+    let mut s = db::get_settings(&conn);
+    s.child_lock = on;
+    db::save_settings(&conn, &s)?;
+    drop(conn);
+    set_child_lock(on);
+    // Full screen while locked, so the taskbar is out of reach.
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.set_fullscreen(s.fullscreen || on);
+    }
+    Ok(s)
+}
+
+#[tauri::command]
+pub fn save_settings(app: AppHandle, state: State<'_, AppState>, mut settings: Settings) -> R<Settings> {
+    // Only lock_kids changes the lock: a settings page opened before it was
+    // turned on must not turn it off again when saved.
+    settings.child_lock = CHILD_LOCK.load(std::sync::atomic::Ordering::Relaxed);
     db::save_settings(&state.db.lock().unwrap(), &settings)?;
-    set_child_lock(settings.child_lock);
     crate::guide::set_mode(&settings.guide_mode);
     if let Err(e) = crate::set_autostart(settings.autostart) {
         log::warn!("autostart: {e}");

@@ -376,6 +376,14 @@ fn profile_pin_and_kids() {
     crate::db::switch_profile(&mut c3, 1).unwrap();
     drop(c3);
     assert!(!crate::db::kids_locked(&conn));
+    // The kids lock protects the profiles even from a grown-up's profile.
+    let mut st = crate::db::get_settings(&conn);
+    st.child_lock = true;
+    crate::db::save_settings(&conn, &st).unwrap();
+    assert_eq!(crate::db::kids_locked(&conn), crate::db::parent_pin_set(&conn));
+    if crate::db::parent_pin_set(&conn) {
+        assert!(!crate::db::profile_access(&conn, 0, "0000"));
+    }
     crate::db::save_profile(&conn, &blank(1, "Dad", false, Some(""))).unwrap();
     // The adult flag round-trips.
     conn.execute("INSERT INTO games (source, source_id, title) VALUES ('m','a','A')", []).unwrap();
@@ -541,4 +549,32 @@ fn steam_librarycache_achievements() {
 fn real_steam_extras() {
     let x = crate::extras::for_game("steam", "1293830");
     println!("{x:?}");
+}
+
+/// The real keyboard hook: the Windows key is swallowed while locked and
+/// works again after (run by hand; presses keys for a moment).
+#[cfg(windows)]
+#[test]
+#[ignore]
+fn live_kiosk_keys() {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
+    let tap = || unsafe {
+        let ms = |n| std::thread::sleep(std::time::Duration::from_millis(n));
+        keybd_event(VK_LWIN as u8, 0, KEYEVENTF_EXTENDEDKEY, 0);
+        ms(80);
+        let down = GetAsyncKeyState(VK_LWIN as i32) as u16 & 0x8000 != 0;
+        // An unused key in between keeps the Start menu closed.
+        keybd_event(0xE8, 0, 0, 0);
+        keybd_event(0xE8, 0, KEYEVENTF_KEYUP, 0);
+        keybd_event(VK_LWIN as u8, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
+        ms(80);
+        down
+    };
+    assert!(tap(), "works before");
+    crate::kiosk::set(true);
+    let locked = tap();
+    crate::kiosk::set(false);
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    assert!(!locked, "blocked while locked");
+    assert!(tap(), "works after");
 }

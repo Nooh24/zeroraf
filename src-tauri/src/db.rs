@@ -782,13 +782,18 @@ pub fn check_parent_pin(conn: &Connection, pin: &str) -> bool {
     ids.into_iter().any(|id| check_pin(conn, id, pin))
 }
 
+/// Does any grown-up profile have a PIN?
+pub fn parent_pin_set(conn: &Connection) -> bool {
+    conn.query_row("SELECT EXISTS(SELECT 1 FROM profiles WHERE kids=0 AND pin<>'')", [], |r| r.get(0)).unwrap_or(false)
+}
+
 /// Is a kids profile active while some grown-up profile has a PIN? Then
 /// profile changes need a grown-up's PIN.
 pub fn kids_locked(conn: &Connection) -> bool {
     let active = active_profile(conn);
     let kids: bool = conn.query_row("SELECT kids FROM profiles WHERE id=?1", [active], |r| r.get::<_, i64>(0)).map(|k| k != 0).unwrap_or(false);
-    let parent_pin: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM profiles WHERE kids=0 AND pin<>'')", [], |r| r.get(0)).unwrap_or(false);
-    kids && parent_pin
+    // The kids lock counts too: a new profile with its own PIN would open it.
+    (kids || get_settings(conn).child_lock) && parent_pin_set(conn)
 }
 
 /// May `pin` add (target 0), change or delete profile `target`? Under the

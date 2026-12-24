@@ -84,9 +84,9 @@ export default function App() {
   const [pinFor, setPinFor] = useState<(() => void) | null>(null);
   const unlockedUntil = useRef(0);
   const guard = useCallback((fn: () => void) => {
-    if (!kidsLock || Date.now() < unlockedUntil.current) fn();
+    if (!(kidsLock || settings.childLock) || Date.now() < unlockedUntil.current) fn();
     else setPinFor(() => fn);
-  }, [kidsLock]);
+  }, [kidsLock, settings.childLock]);
   const setOverlay = useCallback((o: Overlay) => {
     if (o && LOCKED_OVERLAYS.has(o)) guard(() => setOverlayRaw(o));
     else setOverlayRaw(o);
@@ -250,27 +250,35 @@ export default function App() {
     return () => window.removeEventListener("zeroraf-guide", open);
   }, []);
 
-  // Kids lock (L3 + R3, or Ctrl + L): the app cannot be closed or left.
-  // Turning it on is instant; turning it off needs a grown-up's PIN when a
-  // grown-up profile has one.
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
-  const [lockPin, setLockPin] = useState(false);
-  const setLock = useCallback((on: boolean) => {
-    const next = { ...settingsRef.current, childLock: on };
-    setSettings(next);
-    api.saveSettings(next).then(setSettings).catch((e) => toast(String(e), true));
-    // Full screen while locked, so the taskbar is out of reach.
-    api.setFullscreen(on || next.fullscreen).catch(() => {});
+  // Kids lock (L3 + R3, or Ctrl + L): the app cannot be closed or left, and
+  // settings need the PIN. It always has a PIN: without a grown-up's one, the
+  // first time asks for it (it becomes the PIN of a grown-up profile).
+  const [lockPin, setLockPin] = useState<null | "open" | "new" | { again: string }>(null);
+  const setLock = useCallback(async (on: boolean, pin?: string) => {
+    try { setSettings(await api.lockKids(on, pin)); }
+    catch (e) { toast(String(e), true); return; }
+    unlockedUntil.current = 0;
+    setLockPin(null);
     play(on ? "select" : "back");
-    toast(on ? "🔒 قفل الأطفال مفعّل. للفتح: L3 + R3" : "🔓 انفتح قفل الأطفال");
+    toast(on ? "🔒 قفل الأطفال مفعّل. للفتح: L3 + R3 ثم رمز ولي الأمر" : "🔓 انفتح قفل الأطفال");
   }, [toast]);
+  const lockedRef = useRef(false);
+  lockedRef.current = settings.childLock;
   const toggleLock = useCallback(async () => {
-    if (!settingsRef.current.childLock) return setLock(true);
     const p = await api.listProfiles().catch(() => null);
-    if (p?.profiles.some((x) => !x.kids && x.hasPin)) setLockPin(true);
-    else setLock(false);
+    const hasPin = !!p?.profiles.some((x) => !x.kids && x.hasPin);
+    if (lockedRef.current) { if (hasPin) setLockPin("open"); else setLock(false); }
+    else if (hasPin) setLock(true);
+    else setLockPin("new");
   }, [setLock]);
+  const saveLockPin = async (pin: string) => {
+    const p = await api.listProfiles();
+    const adults = p.profiles.filter((x) => !x.kids);
+    const me = adults.find((x) => x.id === p.active) ?? adults[0];
+    if (!me) { toast("أضف ملفاً لأحد الكبار من الملفات الشخصية أولاً", true); setLockPin(null); return; }
+    await api.saveProfile({ ...me, pin });
+    await setLock(true);
+  };
   useEffect(() => {
     const h = () => { toggleLock(); };
     window.addEventListener(LOCK_EVENT, h);
@@ -638,7 +646,7 @@ export default function App() {
       )}
       {overlay === "stats" && <StatsScreen profileName={profile?.name ?? ""} onClose={() => setOverlay(null)} />}
       {(overlay === "profiles" || overlay === "whoplays") && (
-        <ProfilePicker welcome={overlay === "whoplays"} onClose={() => {
+        <ProfilePicker childLock={settings.childLock} welcome={overlay === "whoplays"} onClose={() => {
           setOverlay(null);
           // Name or picture may have changed.
           api.listProfiles().then(applyProfiles).catch(() => {});
@@ -673,7 +681,7 @@ export default function App() {
         }} />
       )}
       {pinFor && (
-        <PinPad title="رمز ولي الأمر" hint="هذا ملف أطفال: الإعدادات تحتاج رمز ملف أحد الكبار."
+        <PinPad title="رمز ولي الأمر" hint="الإعدادات تحتاج رمز ملف أحد الكبار."
           onCancel={() => setPinFor(null)}
           onSubmit={async (pin) => {
             if (!(await api.checkParentPin(pin))) return false;
@@ -684,15 +692,20 @@ export default function App() {
             return true;
           }} />
       )}
-      {lockPin && (
+      {lockPin === "open" && (
         <PinPad title="فتح قفل الأطفال" hint="أدخل رمز ملف أحد الكبار."
-          onCancel={() => setLockPin(false)}
-          onSubmit={async (pin) => {
-            if (!(await api.checkParentPin(pin))) return false;
-            setLockPin(false);
-            setLock(false);
-            return true;
-          }} />
+          onCancel={() => setLockPin(null)}
+          onSubmit={async (pin) => { if (!(await api.checkParentPin(pin))) return false; await setLock(false, pin); return true; }} />
+      )}
+      {lockPin === "new" && (
+        <PinPad key="new" title="رمز جديد لقفل الأطفال" hint="القفل يحتاج رمزاً ما يعرفه الطفل. يصير رمز ملفك الشخصي أيضاً."
+          onCancel={() => setLockPin(null)}
+          onSubmit={async (pin) => { setLockPin({ again: pin }); return true; }} />
+      )}
+      {lockPin !== null && typeof lockPin === "object" && (
+        <PinPad key="again" title="أعد كتابة الرمز للتأكيد"
+          onCancel={() => setLockPin(null)}
+          onSubmit={async (pin) => { if (pin !== lockPin.again) return false; await saveLockPin(pin); return true; }} />
       )}
       {settings.childLock && view !== "intro" && <div className="lock-badge" title="قفل الأطفال">🔒</div>}
       {overlay === "feedback" && <Feedback onClose={() => setOverlay(null)} toast={toast} />}

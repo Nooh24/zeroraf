@@ -263,6 +263,7 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
     }
   }
   if (cmd === "set_wrap") { const g = byId(args.id); g.updatedAt++; return { ...g }; }
+  if (cmd === "lock_kids") { settings = { ...settings, childLock: !!args.on }; return settings; }
   if (cmd === "quit_app") { console.log("[mock] quit"); return null; }
   if (cmd === "ra_check") { if (!(args.key as string)) throw "اسم المستخدم أو مفتاح RetroAchievements غير صحيح"; return args.user; }
   throw new Error(`mock: unknown command ${cmd}`);

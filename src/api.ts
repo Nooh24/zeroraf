@@ -56,6 +56,7 @@ export const api = {
   /** Full cover (back | spine | front): from a file, a link or pasted bytes; nothing = remove. */
   setWrap: (id: number, src: { path?: string; url?: string; data?: string }) =>
     call<Game>("set_wrap", { id, path: src.path ?? null, url: src.url ?? null, data: src.data ?? null }),
+  lockKids: (on: boolean, pin?: string) => call<Settings>("lock_kids", { on, pin: pin ?? null }),
   quitApp: () => call<void>("quit_app"),
   raCheck: (user: string, key: string) => call<string>("ra_check", { user, key }),
   listGames: () => call<Game[]>("list_games"),

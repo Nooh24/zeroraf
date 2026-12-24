@@ -16,13 +16,15 @@ const COLORS = ["#5ab0ff", "#ff6b7a", "#4fd18b", "#f2b84b", "#b48cff", "#ff9e4a"
 
 interface Props {
   onClose: () => void;
+  /** Kids lock on: changing profiles' details needs a grown-up's PIN. */
+  childLock: boolean;
   /** Called after the active profile changed (the library must reload). */
   onSwitched: (p: Profile) => void;
   toast: (msg: string, error?: boolean) => void;
   welcome?: boolean;
 }
 
-export function ProfilePicker({ onClose, onSwitched, toast, welcome }: Props) {
+export function ProfilePicker({ onClose, onSwitched, toast, welcome, childLock }: Props) {
   const [data, setData] = useState<Profiles | null>(null);
   const [edit, setEdit] = useState<Profile | null>(null);
   // PIN typed to open the edit screen (sent again when saving).
@@ -36,7 +38,7 @@ export function ProfilePicker({ onClose, onSwitched, toast, welcome }: Props) {
   const active = data?.profiles.find((p) => p.id === data.active);
   const parentHasPin = !!data?.profiles.some((p) => !p.kids && p.hasPin);
   // In a kids profile, adding, changing and deleting profiles needs a parent's PIN.
-  const locked = !!active?.kids && parentHasPin;
+  const locked = (!!active?.kids || childLock) && parentHasPin;
 
   const choose = async (p: Profile) => {
     const go = async (pin?: string) => {
@@ -62,7 +64,7 @@ export function ProfilePicker({ onClose, onSwitched, toast, welcome }: Props) {
       const ok = !locked && p && p.id > 0 ? await api.checkProfilePin(p.id, pin) : await api.checkParentPin(pin);
       if (ok) { setPinAsk(null); then(pin); }
       return ok;
-    }, locked ? "هذا ملف أطفال: التعديل يحتاج رمز ملف أحد الكبار." : undefined);
+    }, locked ? "التعديل يحتاج رمز ملف أحد الكبار." : undefined);
   };
   const openEdit = (p: Profile) => withAccess(p.id > 0 ? p : null, (pin) => { setEditPin(pin); setEdit({ ...p, pin: undefined }); });
 

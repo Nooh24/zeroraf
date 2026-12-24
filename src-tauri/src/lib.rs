@@ -175,6 +175,7 @@ pub fn run() {
             commands::perf_stats,
             commands::open_data_dir,
             commands::set_fullscreen,
+            commands::lock_kids,
             commands::show_window,
             commands::minimize_window,
             commands::apply_ui_scale,
