@@ -7,6 +7,21 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.2.0",
+    ar: [
+      "خلفية الشاشة الرئيسية صارت شعار ARCADE N&H كامل بدقة 4K، فوق خلف المجلدات وتحت خلف الإعدادات. تتغير من التخصيص ← شاشة المنصات.",
+      "دعم HDR: يشتغل تلقائياً مع الألعاب ويرجع مثل ما كان بعدها (الإعدادات ← عام)، أو لكل لعبة لحالها، أو من القائمة السريعة.",
+      "«تابع اللعب» يعرض غلاف اللعبة.",
+      "الملف الشخصي صار جنب «المنصات» و«الإعدادات والثيمات»، واسم البرنامج بلون الثيم، والحقوق أكبر.",
+    ],
+    en: [
+      "The home screen's background is now the full ARCADE N&H logo scene in 4K, behind the folders and again behind the settings below. Change it in Customise → Platform screen.",
+      "HDR support: turns on with your games and goes back after them (Settings → General), or per game, or from the quick menu.",
+      "\"Continue playing\" shows the game's cover.",
+      "The profile now sits next to the page tabs, the app's name takes the theme's colour, and the credits are bigger.",
+    ],
+  },
+  {
     version: "1.1.1",
     ar: ["الاسم والشعار الجديد صاروا برا البرنامج أيضاً: أيقونة سطح المكتب، وقائمة ابدأ، وقائمة التطبيقات في ويندوز."],
     en: ["The new name and logo now show outside the app too: the desktop icon, the Start menu and Windows' list of installed apps."],

@@ -570,6 +570,18 @@ pub fn auto_zoom(w: f64, h: f64) -> f64 {
     if z < 1.15 { 1.0 } else { (z * 20.0).round() / 20.0 }.min(3.0)
 }
 
+/// Can a connected screen show HDR, and is it on?
+#[tauri::command]
+pub async fn hdr_state() -> crate::hdr::HdrState {
+    crate::hdr::state()
+}
+
+/// Turn Windows HDR on or off (stays as set).
+#[tauri::command]
+pub async fn set_hdr(on: bool) -> R<crate::hdr::HdrState> {
+    crate::hdr::set(on)
+}
+
 /// Does Windows' Xbox Game Bar open on the controller's Xbox button?
 /// (HKCU\Software\Microsoft\GameBar\UseNexusForGameBarEnabled; missing = on.)
 #[tauri::command]

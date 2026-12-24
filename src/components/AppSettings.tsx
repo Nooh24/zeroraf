@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { EmulatorProfile, Settings, Action } from "../types";
-import { api } from "../api";
+import { api, type HdrState } from "../api";
 import { Dialog, Field, Toggle, SaveButton } from "./Dialog";
 import { PLATFORMS } from "../lib/platforms";
 import { DEFAULT_KEYS, keyName } from "../input/input";
@@ -122,6 +122,7 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
             </select>
           </Field>
           <Toggle label="التشغيل بملء الشاشة" checked={s.fullscreen} onChange={(v) => set("fullscreen", v)} />
+          <HdrSettings games={!!s.hdrGames} onGames={(v) => set("hdrGames", v)} toast={toast} />
           <Toggle label="فحص الألعاب عند تشغيل البرنامج" checked={s.scanOnStart} onChange={(v) => set("scanOnStart", v)} />
           <Toggle label="شاشة المنصات عند التشغيل (PC، Xbox، PS1…PS5…)" checked={s.homeScreen} onChange={(v) => set("homeScreen", v)} />
           <Toggle label="انترو التشغيل (صورة وصوت)" checked={s.intro} onChange={(v) => set("intro", v)} />
@@ -545,6 +546,20 @@ function Themes({ s, onApply, toast }: { s: Settings; onApply: (next: Settings) 
 }
 
 /** Windows' own switch: does the Xbox button open the Game Bar? */
+/** Windows HDR: for every game, and the switch itself. */
+function HdrSettings({ games, onGames, toast }: { games: boolean; onGames: (v: boolean) => void; toast: (msg: string, error?: boolean) => void }) {
+  const [hdr, setHdr] = useState<HdrState | null>(null);
+  useEffect(() => { api.hdrState().then(setHdr).catch(() => setHdr(null)); }, []);
+  if (!hdr) return null;
+  if (!hdr.supported) return <p className="muted small">HDR: شاشتك الحالية ما تدعم HDR، أو الدعم مقفل من إعدادات العرض في ويندوز.</p>;
+  return <>
+    <Toggle label="تشغيل HDR تلقائياً مع الألعاب (ويرجع مثل ما كان بعد اللعب)" checked={games} onChange={onGames} />
+    <Toggle label="HDR في ويندوز الآن" checked={hdr.on} onChange={async (v) => {
+      try { setHdr(await api.setHdr(v)); } catch (e) { toast(`تعذّر التغيير: ${e}`, true); }
+    }} />
+  </>;
+}
+
 function GameBarToggle({ toast }: { toast: (msg: string, error?: boolean) => void }) {
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => { api.gamebarButton().then(setOn).catch(() => setOn(null)); }, []);

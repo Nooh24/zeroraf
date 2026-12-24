@@ -392,6 +392,14 @@ fn profile_pin_and_kids() {
     assert!(!g.adult);
     g.adult = true;
     assert!(crate::db::update_game_user(&conn, &g).unwrap().adult);
+    // So does the game's HDR choice, which wins over the general setting.
+    assert_eq!(g.hdr, "");
+    g.hdr = "off".into();
+    assert_eq!(crate::db::update_game_user(&conn, &g).unwrap().hdr, "off");
+    assert_eq!(crate::hdr::wanted("off", true), Some(false));
+    assert_eq!(crate::hdr::wanted("on", false), Some(true));
+    assert_eq!(crate::hdr::wanted("", true), Some(true));
+    assert_eq!(crate::hdr::wanted("", false), None);
     drop(conn);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -661,4 +669,33 @@ fn the_users_box_is_never_touched() {
     let own = |id| crate::wraps::users_box(&conn, id);
     assert!(own(900001) && own(900002) && own(900003), "chosen, removed, covers folder");
     assert!(!own(900004) && !own(900005) && !own(900006), "automatic ones may be improved");
+}
+
+/// 1.2.0: the old default background moves to the logo once; a choice stays.
+#[test]
+fn logo_background_once() {
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    conn.execute_batch("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)").unwrap();
+    let mut s = crate::models::Settings { home_bg: "image".into(), ..Default::default() };
+    crate::db::save_settings(&conn, &s).unwrap();
+    crate::db::logo_background(&conn);
+    assert_eq!(crate::db::get_settings(&conn).home_bg, "image");
+    conn.execute("DELETE FROM settings WHERE key='home_rev'", []).unwrap();
+    s.home_bg = "game".into();
+    s.home_bg_dim = 0.75;
+    crate::db::save_settings(&conn, &s).unwrap();
+    crate::db::logo_background(&conn);
+    let now = crate::db::get_settings(&conn);
+    assert_eq!((now.home_bg.as_str(), now.home_bg_dim), ("logo", 0.75));
+    // Going back to the game's picture later is the user's choice.
+    crate::db::save_settings(&conn, &s).unwrap();
+    crate::db::logo_background(&conn);
+    assert_eq!(crate::db::get_settings(&conn).home_bg, "game");
+}
+
+/// Reads the real screens' HDR state (changes nothing).
+#[test]
+#[ignore]
+fn live_hdr_state() {
+    println!("{:?}", crate::hdr::state());
 }

@@ -27,7 +27,7 @@ interface Props {
 }
 
 const SHELF_DEFAULTS: Partial<Settings> = { shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", shelfLayout: "arc" };
-const HOME_DEFAULTS: Partial<Settings> = { homeTop: 20, homeSize: 0.58, homeBg: "game", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55 };
+const HOME_DEFAULTS: Partial<Settings> = { homeTop: 20, homeSize: 0.58, homeBg: "logo", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, homeLogoDim: 0.35 };
 
 const folderName = (k: string) => (k === "all" ? "كل الألعاب" : groupInfo(k).name);
 const slotOf = (k: string, part: string) => `folder-${k.replace(/[^a-z0-9]/gi, "-")}-${part}`;
@@ -125,13 +125,15 @@ export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, f
       {range("حجم المنصات", "homeSize", 0.35, 0.72, 0.01, share)}
       <Field label="خلفية شاشة المنصات">
         <div className="chip-row">
+          <button data-nav data-nav-row="hb" className={`chip ${s.homeBg === "logo" ? "on" : ""}`} onClick={() => set("homeBg", "logo")}>شعار ARCADE N&H</button>
           <button data-nav data-nav-row="hb" className={`chip ${s.homeBg === "game" ? "on" : ""}`} onClick={() => set("homeBg", "game")}>صورة آخر لعبة لعبتها</button>
           <button data-nav data-nav-row="hb" className={`chip ${s.homeBg === "image" ? "on" : ""}`} onClick={() => (s.homeBgFile ? set("homeBg", "image") : chooseImage())}>صورة من اختيارك</button>
           <button data-nav data-nav-row="hb" className={`chip ${s.homeBg === "default" ? "on" : ""}`} onClick={() => set("homeBg", "default")}>لون فقط</button>
         </div>
       </Field>
       {s.homeBg === "image" && <button data-nav className="btn" onClick={chooseImage}>📂 اختيار صورة</button>}
-      {s.homeBg !== "default" && <>
+      {s.homeBg === "logo" && range("تعتيم", "homeLogoDim", 0, 0.9, 0.05, share)}
+      {(s.homeBg === "game" || s.homeBg === "image") && <>
         <h4>موضع الصورة</h4>
         <BgPosition url={s.homeBg === "image" ? fileUrl(s.homeBgFile || null, 1) : art} x={s.homeBgX} y={s.homeBgY}
           onChange={(x, y) => onChange({ ...latest.current, homeBgX: x, homeBgY: y })} />

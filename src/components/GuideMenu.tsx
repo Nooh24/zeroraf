@@ -2,9 +2,9 @@
 // ZERORAF, and the PC's power options. Anything that ends something asks once
 // more before doing it.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Game } from "../types";
-import { api } from "../api";
+import { api, type HdrState } from "../api";
 import { Dialog } from "./Dialog";
 
 type Confirm = null | "close" | "quit" | "sleep" | "restart" | "shutdown";
@@ -33,6 +33,12 @@ const ASK: Record<Exclude<Confirm, null>, string> = {
 
 export function GuideMenu({ game, onClose, onOpenZeroraf, toast, locked, onToggleLock, askQuit }: Props) {
   const [confirm, setConfirm] = useState<Confirm>(askQuit && !locked ? "quit" : null);
+
+  const [hdr, setHdr] = useState<HdrState | null>(null);
+  useEffect(() => { api.hdrState().then(setHdr).catch(() => {}); }, []);
+  const toggleHdr = async () => {
+    try { setHdr(await api.setHdr(!hdr!.on)); } catch (e) { toast(`تعذّر التغيير: ${e}`, true); }
+  };
 
   const run = async (c: Exclude<Confirm, null>) => {
     try {
@@ -81,6 +87,7 @@ export function GuideMenu({ game, onClose, onOpenZeroraf, toast, locked, onToggl
         </div>
         <h4 className="guide-sub">الجهاز</h4>
         <div className="menu-section">
+          {hdr?.supported && <button data-nav className="menu-btn" onClick={toggleHdr}>{hdr.on ? "☀ إيقاف HDR" : "☀ تشغيل HDR"}</button>}
           <button data-nav className="menu-btn" onClick={() => setConfirm("sleep")}>🌙 سكون</button>
           <button data-nav className="menu-btn" onClick={() => setConfirm("restart")}>🔄 إعادة التشغيل</button>
           <button data-nav className="menu-btn danger" onClick={() => setConfirm("shutdown")}>⏻ إيقاف التشغيل</button>

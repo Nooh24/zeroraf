@@ -20,6 +20,7 @@ import { LevelPeek, LevelTabs, useLevelLock } from "./Levels";
 import { HomeMore } from "./HomeMore";
 import type { Tab as SettingsTab } from "./AppSettings";
 import logoMark from "../assets/logo.webp";
+import homeBg from "../assets/home-bg.webp";
 
 interface Props {
   games: Game[];
@@ -50,7 +51,7 @@ interface Tile {
   colors: [string, string];
   covers: string[];
   resume?: Game;
-  art?: string; // full-bleed background (resume tile)
+  art?: string; // picture behind the screen while the tile is selected
   image?: string; // folder picture chosen by the user
   emblem?: string; // the user's own logo for the folder
   bgPos?: [number, number];
@@ -134,7 +135,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       const cover = fileUrl(last.coverFull ?? last.coverThumb, last.updatedAt);
       out.unshift({
         key: "__resume", label: "", name: last.title, count: 0, colors: info.colors, covers: cover ? [cover] : [], resume: last,
-        art: fileUrl(last.background, last.updatedAt) ?? undefined,
+        art: fileUrl(last.background, last.updatedAt) ?? undefined, // behind the screen, not on the tile
       });
     }
     return out;
@@ -220,7 +221,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
   };
 
   const cur = tiles[idx];
-  const homeArt = settings.homeBg === "default" ? null
+  const homeArt = settings.homeBg === "default" || settings.homeBg === "logo" ? null
     : settings.homeBg === "image" ? fileUrl(settings.homeBgFile || null, settings.homeBgFile ? 1 : 0)
     : cur?.art ?? null;
 
@@ -231,20 +232,29 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
         <div className="home-art" key={homeArt}
           style={{ backgroundImage: `url("${homeArt}")`, backgroundPosition: settings.homeBg === "game" && cur?.bgPos ? `${cur.bgPos[0]}% ${cur.bgPos[1]}%` : `${settings.homeBgX ?? 50}% ${settings.homeBgY ?? 40}%`, opacity: 1 - (settings.homeBgDim ?? 0.55) }} />
       )}
+      {settings.homeBg === "logo" && (
+        // The logo scene, once behind each page: it slides along with them.
+        <div className={`home-logo ${level ? "down" : ""}`} style={{ "--dim": settings.homeLogoDim ?? 0.35 } as React.CSSProperties} aria-hidden>
+          <i style={{ backgroundImage: `url("${homeBg}")` }} />
+          <i style={{ backgroundImage: `url("${homeBg}")` }} />
+        </div>
+      )}
       <div className="home-battery"><PadBatteryIcon /></div>
       <div className="home-head" dir="ltr">
         <img className="brand-mark" src={logoMark} alt="" draggable={false} />
         <span className="home-brand-block">
           <span className="home-brand">ARCADE N&H</span>
           <span className="app-credits" data-no-tr>by Nooh24 · KIRA</span>
-          <LevelTabs levels={["المنصات", "الإعدادات والثيمات"]} level={level} onPick={goLevel} />
+          <span className="home-tabs">
+            <LevelTabs levels={["المنصات", "الإعدادات والثيمات"]} level={level} onPick={goLevel} />
+            {profile && (
+              <button className="home-profile" tabIndex={-1} onClick={onProfiles}>
+                <Avatar profile={profile} small />
+                <span dir="auto">{profile.name}</span>
+              </button>
+            )}
+          </span>
         </span>
-        {profile && (
-          <button className="home-profile" tabIndex={-1} onClick={onProfiles}>
-            <Avatar profile={profile} small />
-            <span dir="auto">{profile.name}</span>
-          </button>
-        )}
       </div>
       <div className={`level-page top ${level ? "away" : ""}`}>
       <div className="home-stage" style={{ "--tile-w": `${size.w}px`, "--tile-h": `${size.h}px` } as React.CSSProperties}>
@@ -309,8 +319,8 @@ function TileFace({ t }: { t: Tile }) {
   if (t.resume) {
     return (
       <div className="tile-face">
-        {/* One picture only: the game's background art, or its cover when it has none. */}
-        {(t.art || t.covers[0]) && <div className="tile-art" style={{ backgroundImage: `url("${t.art || t.covers[0]}")` }} />}
+        {/* The game's cover; its background art only when it has no cover. */}
+        {(t.covers[0] || t.art) && <div className="tile-art" style={{ backgroundImage: `url("${t.covers[0] || t.art}")` }} />}
         <div className="tile-shade" />
         <div className="tile-label small">▶ تابع اللعب</div>
       </div>

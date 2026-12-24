@@ -68,6 +68,9 @@ pub struct Game {
     /// Hidden from kids profiles.
     #[serde(default)]
     pub adult: bool,
+    /// Windows HDR while this game runs: "" = as in the settings, "on", "off".
+    #[serde(default)]
+    pub hdr: String,
 }
 
 fn half() -> f64 {
@@ -185,7 +188,7 @@ pub struct Settings {
     pub shelf_size: f64,
     /// Selected game: "pop" = space around it and brought forward, "flat" = in line with the others.
     pub focus_style: String,
-    /// Platform screen: top (%), size, and background ("default" | "image" | "game").
+    /// Platform screen: top (%), size, and background ("logo" | "default" | "image" | "game").
     pub home_top: f64,
     pub home_size: f64,
     pub home_bg: String,
@@ -195,6 +198,10 @@ pub struct Settings {
     pub home_bg_y: f64,
     /// How dark the platform screen's picture is drawn (0..1).
     pub home_bg_dim: f64,
+    /// The same for the logo picture ("logo"), which has its own amount.
+    pub home_logo_dim: f64,
+    /// Turn Windows HDR on while any game runs (a game can choose otherwise).
+    pub hdr_games: bool,
     /// Background music: "platform" (a tune per platform) or one style everywhere.
     pub music_style: String,
     /// Customisation of each platform folder, keyed by group.
@@ -282,11 +289,13 @@ impl Default for Settings {
             focus_style: "pop".into(),
             home_top: 20.0,
             home_size: 0.58,
-            home_bg: "game".into(),
+            home_bg: "logo".into(),
             home_bg_file: String::new(),
             home_bg_x: 50.0,
             home_bg_y: 40.0,
             home_bg_dim: 0.55,
+            home_logo_dim: 0.35,
+            hdr_games: false,
             music_style: "platform".into(),
             folders: HashMap::new(),
             ui_scale: 0.0,

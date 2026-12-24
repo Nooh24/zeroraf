@@ -20,6 +20,12 @@ Get the latest `ARCADE-NH_x.y.z_x64-setup.exe` from [Releases](https://github.co
 | **Quick menu (Guide button)** | **Help** |
 | ![Quick menu](docs/screenshots/quick-menu.jpg) | ![Help](docs/screenshots/help.jpg) |
 
+## New in 1.2
+
+- **The full logo scene in 4K** behind both pages of the home screen.
+- **HDR support:** turns on with games and goes back after them, for every game or just one.
+- **Continue playing** shows the game's cover, and the app's name takes the theme's colour.
+
 ## New in 1.1
 
 - **New name and logo:** ARCADE N&H.

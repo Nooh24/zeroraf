@@ -159,6 +159,13 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
               </div>
             </Field>
             <Toggle label="التشغيل كمسؤول" checked={g.runAsAdmin} onChange={(v) => set("runAsAdmin", v)} />
+            <Field label="HDR أثناء اللعب" hint="يشغّل HDR في ويندوز قبل اللعبة، ويرجّع الشاشة مثل ما كانت بعد إغلاقها.">
+              <select data-nav value={g.hdr ?? ""} onChange={(e) => set("hdr", e.target.value as Game["hdr"])}>
+                <option value="">حسب الإعدادات العامة</option>
+                <option value="on">تشغيل HDR</option>
+                <option value="off">بدون HDR</option>
+              </select>
+            </Field>
             <Field label="سكربت قبل التشغيل" hint="أمر أو ملف bat/ps1 ينتظر ARCADE N&H انتهاءه">
               <input data-nav dir="ltr" aria-label="سكربت قبل التشغيل" value={g.preScript} onChange={(e) => set("preScript", e.target.value)} />
             </Field>

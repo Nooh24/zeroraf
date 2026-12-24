@@ -1116,3 +1116,28 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .more-theme.new { flex: none; margin-top: 4px; }
 .more-theme.new i { background: none; box-shadow: none; display: grid; place-items: center; font-style: normal; font-weight: 700; color: var(--accent); overflow: visible; }
 .dialog.theme-editor { background: rgba(12, 15, 24, 0.97); }
+
+/* ---------- 1.2: the logo scene behind the home pages ---------- */
+.home-logo { position: absolute; inset: 0 0 auto 0; height: 200%; pointer-events: none; transition: transform 420ms cubic-bezier(.2,.8,.2,1); }
+.home-logo.down { transform: translateY(-50%); }
+.home-logo i { position: relative; display: block; height: 50%; background: center / cover no-repeat; }
+/* Dimmed so the folders stand out; darker where the name and the hints are. */
+.home-logo i::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 46% 42% at 12% 6%, rgba(5, 7, 11, 0.8), transparent),
+    linear-gradient(180deg, transparent 62%, rgba(5, 7, 11, 0.88) 96%),
+    rgba(5, 7, 11, var(--dim));
+}
+/* The app's name takes the theme's colour. */
+.home-brand, .brand-name { color: color-mix(in srgb, var(--accent) 88%, #fff); text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7); }
+.home-tabs { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; }
+.home-tabs .level-tabs { margin-top: 0; }
+.home-tabs .home-profile { font-size: clamp(13px, 1.1vw, 16px); padding: 2px 14px 2px 3px; background: rgba(10, 16, 28, 0.6); }
+.home-tabs .avatar.small { width: 26px; height: 26px; }
+.home .level-tabs button:not(.on) { background: rgba(10, 16, 28, 0.6); color: rgba(255, 255, 255, 0.75); }
+.home .level-tabs button.on { background: color-mix(in srgb, var(--accent) 30%, rgba(10, 16, 28, 0.75)); }
+.app-credits, .home-brand-block .app-credits, .brand .app-credits { font-size: clamp(16px, 1.35vw, 21px); color: rgba(225, 233, 245, 0.85); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
+.more-credits { font-size: clamp(20px, 1.9vw, 27px); color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); }
+.home-info h1, .home-info p { text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9); }
+.home-info p { color: rgba(225, 233, 245, 0.85); }
+@media (max-height: 760px) { .home-head { top: 20px; } }

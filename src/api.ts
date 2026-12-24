@@ -52,6 +52,9 @@ export interface ManualGameInput {
   workDir: string;
 }
 
+/** Windows HDR on the connected screens. */
+export interface HdrState { supported: boolean; on: boolean }
+
 export const api = {
   /** Full cover (back | spine | front): from a file, a link or pasted bytes; nothing = remove. */
   setWrap: (id: number, src: { path?: string; url?: string; data?: string }) =>
@@ -124,6 +127,8 @@ export const api = {
   importSteamPlaytime: () => call<number>("import_steam_playtime"),
   gameExtras: (id: number) => call<GameExtras>("game_extras", { id }),
   saveMedia: (slot: string, path: string | null) => call<string | null>("save_media", { slot, path }),
+  hdrState: () => call<HdrState>("hdr_state"),
+  setHdr: (on: boolean) => call<HdrState>("set_hdr", { on }),
   gamebarButton: () => call<boolean>("gamebar_button"),
   setGamebarButton: (on: boolean) => call<void>("set_gamebar_button", { on }),
   backupCreate: (dest: string) => call<number>("backup_create", { dest }),

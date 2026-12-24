@@ -47,6 +47,7 @@ export interface Game {
   bgX?: number; // background focus point, %
   bgY?: number;
   adult?: boolean; // hidden from kids profiles
+  hdr?: "" | "on" | "off"; // Windows HDR while it runs; "" = as in the settings
 }
 
 export interface EmulatorProfile {
@@ -117,11 +118,13 @@ export interface Settings {
   focusStyle: "pop" | "flat";
   homeTop: number;
   homeSize: number;
-  homeBg: "default" | "image" | "game";
+  homeBg: "logo" | "default" | "image" | "game";
   homeBgFile: string;
   homeBgX: number;
   homeBgY: number;
   homeBgDim: number;
+  homeLogoDim: number; // the same for the logo picture
+  hdrGames: boolean; // Windows HDR on while a game runs
 }
 
 export type SoundPack = "classic" | "soft" | "retro" | "crystal" | "wood" | "space";

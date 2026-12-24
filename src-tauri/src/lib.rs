@@ -14,6 +14,7 @@ mod kiosk;
 mod wraps;
 mod dualsense;
 mod guide;
+mod hdr;
 mod backup;
 mod icons;
 mod launcher;
@@ -184,6 +185,8 @@ pub fn run() {
             commands::import_steam_playtime,
             commands::game_extras,
             commands::save_media,
+            commands::hdr_state,
+            commands::set_hdr,
             commands::gamebar_button,
             commands::set_gamebar_button,
             commands::backup_create,
@@ -210,6 +213,7 @@ pub fn run() {
             // Never leave a game muted behind us.
             if let tauri::RunEvent::Exit = event {
                 audio::restore();
+                hdr::restore();
                 std::thread::sleep(std::time::Duration::from_millis(300));
             }
         });

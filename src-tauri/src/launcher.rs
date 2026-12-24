@@ -67,6 +67,12 @@ pub fn launch(app: &AppHandle, id: i64) -> Result<(), String> {
             if !game.pre_script.trim().is_empty() {
                 run_script(&game.pre_script, &game.work_dir)?;
             }
+            if let Some(on) = crate::hdr::wanted(&game.hdr, settings.hdr_games) {
+                if crate::hdr::for_game(on) {
+                    // The screen blinks while it switches; games look for HDR when they start.
+                    std::thread::sleep(Duration::from_millis(1500));
+                }
+            }
             start(&game, emu.as_ref())
         })();
         match result {
@@ -94,7 +100,14 @@ pub fn launch(app: &AppHandle, id: i64) -> Result<(), String> {
                 let _ = app2.emit("launch-error", ErrorPayload { id: game.id, message });
             }
         }
-        state.running.lock().unwrap().remove(&game.id);
+        let last = {
+            let mut running = state.running.lock().unwrap();
+            running.remove(&game.id);
+            running.is_empty()
+        };
+        if last {
+            crate::hdr::restore();
+        }
     });
     Ok(())
 }
