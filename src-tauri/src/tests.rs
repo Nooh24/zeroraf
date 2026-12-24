@@ -591,6 +591,8 @@ fn automatic_art_is_the_same_game_only() {
         ("DEATH STRANDING DIRECTOR'S CUT", "Death Stranding"),
         ("Legend of Zelda, The - Breath of the Wild (USA)", "The Legend of Zelda: Breath of the Wild"),
         ("Pokemon Platinum", "Pokémon Platinum"),
+        ("Minecraft for Windows", "Minecraft"),
+        ("Minecraft for Windows", "Minecraft: PlayStation 4 Edition"),
         ("Ratchet & Clank", "Ratchet and Clank"),
         ("Skyrim Special Edition", "Skyrim"),
         ("Assassin’s Creed IV Black Flag", "Assassin's Creed IV: Black Flag"),
@@ -612,6 +614,7 @@ fn automatic_art_is_the_same_game_only() {
     ] {
         assert!(!same_game(a, b), "{a} != {b}");
     }
+    assert_eq!(plain_title("Minecraft for Windows"), "Minecraft");
     assert_eq!(plain_title("Cyberpunk 2077: Ultimate Edition"), "Cyberpunk 2077");
 }
 
@@ -637,7 +640,7 @@ fn pc_games_take_playstation_then_xbox() {
 fn live_pc_boxes() {
     for t in [
         "Red Dead Redemption 2", "Grand Theft Auto V Legacy", "Cyberpunk 2077", "ELDEN RING", "Marvel's Spider-Man Remastered", "Forza Horizon 5",
-        "Halo Infinite", "Call of Duty®", "The Witcher 3: Wild Hunt", "Counter-Strike 2", "VALORANT", "God of War", "EA SPORTS FC™ 25", "Fortnite",
+        "Halo Infinite", "Call of Duty®", "The Witcher 3: Wild Hunt", "Minecraft for Windows", "Forza Horizon 4", "Counter-Strike 2", "VALORANT", "God of War", "EA SPORTS FC™ 25", "Fortnite",
     ] {
         match crate::wraps::console_box(t) {
             Ok(Some((o, c))) => println!("{t} -> {c}: {} | {}", o.source, o.url.replace("https://images.launchbox-app.com/", "")),

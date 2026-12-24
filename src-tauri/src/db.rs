@@ -156,6 +156,7 @@ pub fn open_at(path: &std::path::Path) -> DbResult<Connection> {
     // the user's own pictures and Steam's art for Steam games stay.
     if art_rev < 3 && get_settings(&conn).auto_art {
         drop_guessed_art(&conn);
+        crate::wraps::reset_tried();
         let _ = conn.execute("INSERT INTO settings (key, value) VALUES ('art_rev', '3') ON CONFLICT(key) DO UPDATE SET value='3'", []);
     }
     // 0.8.0: profile PIN and kids profiles.

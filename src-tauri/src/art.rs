@@ -107,7 +107,9 @@ const ALWAYS_EDITIONS: [&str; 9] = ["enhanced", "legacy", "directors", "director
 /// Title words with edition names and publisher prefixes taken out.
 fn core_words(name: &str) -> Vec<String> {
     let low: String = name.to_lowercase().chars().filter(|c| !matches!(c, '’' | '\'')).map(plain_letter).collect();
-    let low = low.replace("game of the year", "").replace("tom clancys", "").replace("sid meiers", "");
+    let low = low.replace("game of the year", "").replace(" for windows", "").replace("tom clancys", "").replace("sid meiers", "");
+    // "Minecraft: PlayStation 4 Edition" is Minecraft.
+    let low = ["playstation 5", "playstation 4", "playstation 3", "xbox one", "xbox 360"].iter().fold(low, |s, c| s.replace(&format!("{c} edition"), ""));
     let edition = |w: &str| if low.contains("edition") { EDITIONS.contains(&w) } else { ALWAYS_EDITIONS.contains(&w) };
     let all = words(&low);
     let kept: Vec<String> = all.iter().filter(|w| !edition(w)).map(|w| if w == "v" { "5".into() } else { w.clone() }).collect();
@@ -151,7 +153,7 @@ pub fn plain_title(name: &str) -> String {
         let w: String = w.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect();
         EDITIONS.contains(&w.as_str()) || matches!(w.as_str(), "edition" | "definitive" | "remastered" | "goty" | "deluxe" | "complete")
     };
-    let name = name.replace(['™', '®', '©'], "").replace("Game of the Year", "");
+    let name = name.replace(['™', '®', '©'], "").replace("Game of the Year", "").replace(" for Windows", "");
     name.split_whitespace().filter(|w| !drop(w)).collect::<Vec<_>>().join(" ").trim_matches([' ', '-', ':', '–']).to_string()
 }
 
