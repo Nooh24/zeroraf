@@ -56,14 +56,14 @@ fn list(key: &str, path: &str) -> Result<Vec<ArtOption>, String> {
                         source: "SteamGridDB".into(),
                     })
                 })
-                .take(24)
                 .collect()
         })
         .unwrap_or_default())
 }
 
-/// Options for a game: by Steam app id when known, else by name search.
-pub fn search(key: &str, game: &Game, query: Option<&str>, kind: Kind) -> Result<Vec<ArtOption>, String> {
+/// Options for a game (50 a page): by Steam app id when known, else by name
+/// search. `exact`: only when the site has this very name.
+pub fn search(key: &str, game: &Game, query: Option<&str>, kind: Kind, page: usize, exact: bool) -> Result<Vec<ArtOption>, String> {
     if key.trim().is_empty() {
         return Err("أضف مفتاح SteamGridDB في الإعدادات".into());
     }
@@ -72,16 +72,20 @@ pub fn search(key: &str, game: &Game, query: Option<&str>, kind: Kind) -> Result
         Kind::Background => ("heroes", "?types=static".to_string()),
         Kind::Back => return Ok(vec![]),
     };
+    let filter = format!("{filter}&page={page}");
     let custom_query = query.map(str::trim).filter(|q| !q.is_empty() && *q != game.title);
     if game.source == "steam" && custom_query.is_none() {
         if let Ok(v) = list(key, &format!("/{what}/steam/{}{filter}", game.source_id)) {
-            if !v.is_empty() {
+            if !v.is_empty() || page > 0 {
                 return Ok(v);
             }
         }
     }
     let term = custom_query.unwrap_or(&game.title);
     let found = get(key, &format!("/search/autocomplete/{}", encode(term)))?;
-    let Some(id) = found["data"].get(0).and_then(|g| g["id"].as_i64()) else { return Ok(vec![]) };
+    let hit = found["data"].as_array().and_then(|a| {
+        a.iter().find(|g| crate::art::same_game(term, g["name"].as_str().unwrap_or(""))).or(if exact { None } else { a.first() })
+    });
+    let Some(id) = hit.and_then(|g| g["id"].as_i64()) else { return Ok(vec![]) };
     list(key, &format!("/{what}/game/{id}{filter}"))
 }

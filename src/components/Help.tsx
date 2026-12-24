@@ -14,13 +14,13 @@ const PAGES: Page[] = [
     body: {
       ar: [
         "عند التشغيل يفحص ARCADE N&H الألعاب المثبتة في Steam وEpic وGOG وXbox وEA وUbisoft وBattle.net وAmazon وRiot وitch، ويضعها على الرف.",
-        "شاشة المنصات تعرض مجلداً لكل منصة، ومجلد «كل الألعاب». اختر مجلداً وادخل عليه لترى ألعابه على الرف.",
+        "شاشة المنصات تعرض مجلداً لكل منصة، ومجلد «كل الألعاب»، وبطاقة «تابع اللعب» لآخر لعبة. اختر مجلداً وادخل عليه لترى ألعابه على الرف.",
         "على الرف: الأسهم للتنقل، و Enter أو A للتشغيل، و Esc أو B للرجوع لشاشة المنصات.",
         "تعمل الواجهة كلها بيد التحكم (Xbox وPS4 وPS5) أو بالكيبورد والماوس.",
       ],
       en: [
         "On start ARCADE N&H scans the games installed in Steam, Epic, GOG, Xbox, EA, Ubisoft, Battle.net, Amazon, Riot and itch, and puts them on the shelf.",
-        "The platform screen shows a folder for each platform, and an \"All games\" folder. Open a folder to see its games on the shelf.",
+        "The platform screen shows a folder for each platform, an \"All games\" folder, and a \"Continue\" card for your last game. Open a folder to see its games on the shelf.",
         "On the shelf: arrows to browse, Enter or A to play, Esc or B to go back to the platform screen.",
         "Everything works with a controller (Xbox, PS4, PS5) or with keyboard and mouse.",
       ],

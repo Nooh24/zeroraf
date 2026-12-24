@@ -1,13 +1,15 @@
 // Home screen: the platforms seen "from outside". Each platform is a tall
 // cover on a 3D arc that curves back into the screen; moving spins the arc
 // (spring animation, swish sound). Choosing a cover plays that platform's boot
-// animation and opens its shelf.
+// animation and opens its shelf. The first cover is "Continue playing": the
+// last game played, launched straight from here.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Game, Profile, Settings } from "../types";
 import { IGNORED, fireAction, useActions } from "../input/input";
 import { groupInfo, platformGroup, sortGroups } from "../lib/platforms";
 import { gamesCount } from "../lib/library";
+import { formatPlaytime } from "../lib/color";
 import { play } from "../lib/sound";
 import { fileUrl } from "../api";
 import { ButtonGlyph } from "./ButtonGlyph";
@@ -27,6 +29,7 @@ interface Props {
   onSettings: (tab?: SettingsTab) => void;
   /** Save a settings change made here (a theme from the lower page). */
   onApplySettings: (s: Settings) => void;
+  onLaunch: (g: Game) => void;
   onFeedback: () => void;
   onQuit: () => void;
   onProfiles: () => void;
@@ -45,7 +48,8 @@ interface Tile {
   count: number;
   colors: [string, string];
   covers: string[];
-  art?: string; // full-bleed background
+  resume?: Game;
+  art?: string; // full-bleed background (resume tile)
   image?: string; // folder picture chosen by the user
   emblem?: string; // the user's own logo for the folder
   bgPos?: [number, number];
@@ -74,7 +78,7 @@ export function moveFolder(keys: string[], key: string, dir: -1 | 1): string[] {
   return out;
 }
 
-export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySettings, onFeedback, onQuit, onProfiles, onStats, onRandom, profile, settings, onCustomize }: Props) {
+export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySettings, onLaunch, onFeedback, onQuit, onProfiles, onStats, onRandom, profile, settings, onCustomize }: Props) {
   // Lower page: settings, controllers, themes (see HomeMore.tsx).
   const [level, setLevel] = useState(0);
   const lock = useLevelLock();
@@ -122,10 +126,20 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       const list = by.get(k)!;
       return styled({ key: k, label: info.label, name: info.name, count: list.length, colors: info.colors, covers: coversOf(list, 9), art: artOf(list) });
     });
+    // "Continue playing": the last game played, first in the row.
+    const last = [...live].filter((g) => g.lastPlayed > 0).sort((a, b) => b.lastPlayed - a.lastPlayed)[0];
+    if (last) {
+      const info = groupInfo(platformGroup(last));
+      const cover = fileUrl(last.coverFull ?? last.coverThumb, last.updatedAt);
+      out.unshift({
+        key: "__resume", label: "", name: last.title, count: 0, colors: info.colors, covers: cover ? [cover] : [], resume: last,
+        art: fileUrl(last.background, last.updatedAt) ?? undefined,
+      });
+    }
     return out;
   }, [games, folders, settings.folderOrder]);
 
-  const [i, setI] = useState(() => Math.max(0, tiles.findIndex((t) => t.key === lastGroup)));
+  const [i, setI] = useState(() => (tiles[0]?.resume ? 0 : Math.max(0, tiles.findIndex((t) => t.key === lastGroup))));
   const idx = Math.min(i, tiles.length - 1);
   const go = (n: number) => {
     const next = Math.max(0, Math.min(tiles.length - 1, n));
@@ -175,7 +189,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
     return () => cancelAnimationFrame(raf);
   }, [size]);
 
-  const open = (t: Tile) => onEnter(t.key);
+  const open = (t: Tile) => (t.resume ? onLaunch(t.resume) : onEnter(t.key));
 
   useActions((a) => {
     switch (a) {
@@ -190,7 +204,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       case "start": return onMenu();
       case "x": return onSettings();
       case "guide": return fireGuide();
-      case "l3": return onCustomize(tiles[idx] ? tiles[idx].key ?? "all" : null);
+      case "l3": return onCustomize(tiles[idx] ? (tiles[idx].resume ? null : tiles[idx].key ?? "all") : null);
       default: return IGNORED;
     }
   });
@@ -234,7 +248,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       <div className={`level-page top ${level ? "away" : ""}`}>
       <div className="home-stage" style={{ "--tile-w": `${size.w}px`, "--tile-h": `${size.h}px` } as React.CSSProperties}>
         {tiles.map((t, n) => (
-          <div key={t.key ?? "all"} className={`home-tile ${n === idx ? "focused" : ""} ${t.key === null ? "all" : ""}`}
+          <div key={t.key ?? "all"} className={`home-tile ${n === idx ? "focused" : ""} ${t.resume ? "resume" : ""} ${t.key === null ? "all" : ""}`}
             style={{ "--c1": t.colors[0], "--c2": t.colors[1] } as React.CSSProperties}
             ref={(el) => {
               if (el) { nodes.current.set(n, el); place(el, n - pos.current, size); } else nodes.current.delete(n);
@@ -247,7 +261,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       {cur && (
         <div className="home-info" key={cur.key ?? "all"}>
           <h1 dir="auto">{cur.name}</h1>
-          <p>{gamesCount(cur.count)}</p>
+          <p>{cur.resume ? `تابع اللعب · ${formatPlaytime(cur.resume.playtime)}` : gamesCount(cur.count)}</p>
         </div>
       )}
       <LevelPeek label="الإعدادات والثيمات" onClick={() => goLevel(1)} />
@@ -265,7 +279,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
             ["b", "رجوع للأعلى", "b"],
             ["start", "القائمة", "start"],
           ] as const) : ([
-            ["a", "دخول", "a"],
+            ["a", cur?.resume ? "تشغيل" : "دخول", "a"],
             ["dpad", "تصفح", null],
             ["y", "الملف الشخصي", "y"],
             ["select", "إحصائيات", "select"],
@@ -291,6 +305,16 @@ function fireGuide() {
 
 /** What is drawn on one platform cover. */
 function TileFace({ t }: { t: Tile }) {
+  if (t.resume) {
+    return (
+      <div className="tile-face">
+        {/* One picture only: the game's background art, or its cover when it has none. */}
+        {(t.art || t.covers[0]) && <div className="tile-art" style={{ backgroundImage: `url("${t.art || t.covers[0]}")` }} />}
+        <div className="tile-shade" />
+        <div className="tile-label small">▶ تابع اللعب</div>
+      </div>
+    );
+  }
   // Every folder: a mosaic of its games (or the user's own picture) behind
   // an emblem of its kind of device (All games: the library), and its name.
   return (

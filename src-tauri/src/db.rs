@@ -151,6 +151,13 @@ pub fn open_at(path: &std::path::Path) -> DbResult<Connection> {
         let _ = conn.execute("UPDATE games SET bg_source='' WHERE bg_source='online' AND platform<>'pc'", []);
         let _ = conn.execute("INSERT INTO settings (key, value) VALUES ('art_rev', '2') ON CONFLICT(key) DO UPDATE SET value='2'", []);
     }
+    // 1.1.0: automatic art is the exact game only, and PC games use their console
+    // box. Covers an older version guessed by a close name are looked up again;
+    // the user's own pictures and Steam's art for Steam games stay.
+    if art_rev < 3 && get_settings(&conn).auto_art {
+        drop_guessed_art(&conn);
+        let _ = conn.execute("INSERT INTO settings (key, value) VALUES ('art_rev', '3') ON CONFLICT(key) DO UPDATE SET value='3'", []);
+    }
     // 0.8.0: profile PIN and kids profiles.
     let _ = conn.execute("ALTER TABLE profiles ADD COLUMN pin TEXT NOT NULL DEFAULT ''", []);
     let _ = conn.execute("ALTER TABLE profiles ADD COLUMN kids INTEGER NOT NULL DEFAULT 0", []);
@@ -159,6 +166,29 @@ pub fn open_at(path: &std::path::Path) -> DbResult<Connection> {
         conn.execute("INSERT INTO profiles (id, name, color, created) VALUES (1, 'اللاعب 1', '#5ab0ff', ?1)", [now()]).map_err(e)?;
     }
     Ok(conn)
+}
+
+/// Forget online covers that were matched by a close name, with the side and
+/// back scans that came with them.
+pub fn drop_guessed_art(conn: &Connection) {
+    let guessed = "cover_source='online' AND (cover_origin LIKE 'wrap%' OR cover_origin LIKE '%launchbox%' OR cover_origin LIKE '%steamgriddb%' \
+                   OR (platform='pc' AND source<>'steam'))";
+    let ids = |cond: &str| -> Vec<i64> {
+        conn.prepare(&format!("SELECT id FROM games WHERE {cond}"))
+            .and_then(|mut st| st.query_map([], |r| r.get(0)).map(|r| r.filter_map(Result::ok).collect()))
+            .unwrap_or_default()
+    };
+    let dir = crate::paths::back_dir();
+    for id in ids(&format!("({guessed}) OR (platform='pc' AND cover_source IN ('none','local','online'))")) {
+        let _ = std::fs::remove_file(dir.join(format!("{id}_spine.jpg")));
+    }
+    for id in ids("cover_source='online' AND cover_origin LIKE 'wrap%'") {
+        if let Some(f) = crate::paths::back_cover(id) {
+            let _ = std::fs::remove_file(f);
+        }
+    }
+    let _ = conn.execute(&format!("UPDATE games SET cover_source='none', cover_origin='', cover_full=NULL, cover_thumb=NULL WHERE {guessed}"), []);
+    let _ = conn.execute("UPDATE games SET art_tried=0", []);
 }
 
 // ---------------------------------------------------------------------------

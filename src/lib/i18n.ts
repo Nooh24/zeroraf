@@ -133,6 +133,7 @@ const EN: Record<string, string> = {
   "اختر المنصات التي يفحصها ARCADE N&H تلقائياً.": "Choose the stores ARCADE N&H scans automatically.",
   "حفظ وإعادة الفحص الآن": "Save and scan now",
   "＋ إضافة مجلد وكل ألعابه": "＋ Add a folder and all its games",
+  "ألعاب PC تأخذ غلاف نسختها على PlayStation، وإذا ما لها نسخة تأخذ غلاف Xbox، بالاسم المطابق فقط. وإذا ما لها علبة عندهم يبقى غلاف المتجر الرسمي. ألعاب المحاكيات من مكتبة libretro، وأغلفة PS1 و PS2 برقم السيريال من مكتبة xlenore (يقرأ البرنامج الرقم من ملف اللعبة نفسه)، ومن SteamGridDB إذا أضفت المفتاح. والغلاف الكامل (خلف + جنب + أمام) يجي تلقائياً من GameTDB و LaunchBox حسب اللعبة وجهازها. لتغييره: X على اللعبة ← غلاف كامل. لتغيير غلاف أو خلفية لعبة: اضغط X على اللعبة ← تغيير الغلاف / تغيير الخلفية.": "PC games use the box of their PlayStation version, or the Xbox one when there is none, matched by the exact name only. A game with neither keeps the store's official cover. Emulator games use libretro, PS1 and PS2 covers come by serial number from xlenore (read from the game file), and SteamGridDB when you add a key. Full covers (back + spine + front) come on their own from GameTDB and LaunchBox for the game and its platform. To change one: X on the game, then Full cover, Change cover or Change background.",
   "أو ضع صوراً في مجلد covers باسم اللعبة (مثل covers/Hollow Knight.png) وسيلتقطها ARCADE N&H تلقائياً.": "Or put pictures named after the game in the covers folder (like covers/Hollow Knight.png) and ARCADE N&H picks them up.",
   "البحث عن الأغلفة الناقصة الآن": "Find missing covers now",
   "إعادة فحص مجلد الأغلفة": "Rescan the covers folder",
@@ -174,10 +175,12 @@ const EN: Record<string, string> = {
   "الإعدادات تحتاج رمز ملف أحد الكبار.": "Settings need a grown-up profile's PIN.", "أضف ملفاً لأحد الكبار من الملفات الشخصية أولاً": "Add a grown-up profile first", "🔓 انفتح قفل الأطفال": "🔓 Kids lock off", "قفل الأطفال": "Kids lock",
   "فتح قفل الأطفال": "Unlock the kids lock", "أدخل رمز ملف أحد الكبار.": "Enter a grown-up profile's PIN.",
   "📖 غلاف كامل (خلف + جنب + أمام)": "📖 Full cover (back + spine + front)", "تغيير الغلاف الكامل": "Change the full cover", "✕ إزالة الغلاف الكامل": "✕ Remove the full cover",
-  "كل خيار غلاف كامل لنفس اللعبة ونفس الجهاز: الخلف والجنب والأمام، ويلتف على العلبة قطعة وحدة.": "Each choice is a full cover of the same game on the same console: back, spine and front, wrapped around the box in one piece.",
+  "الأقرب لاسم اللعبة أولاً، ومكتوب على كل غلاف جهازه. الخلف والجنب والأمام يلتفون على العلبة قطعة وحدة.": "Closest names first, with the console written on each cover. Back, spine and front wrap around the box in one piece.",
   "إنجازات المحاكيات (RetroAchievements)": "Emulator achievements (RetroAchievements)", "اسم المستخدم": "User name", "مفتاح Web API": "Web API key",
   "تحقق من الحساب": "Check the account", "فتح صفحة المفتاح": "Open the key page", "🏆 إنجاز جديد!": "🏆 New achievement!",
   "إشعار وأنا ألعب عند الحصول على إنجاز (ألعاب المحاكيات و Steam)": "Notify me while playing when I unlock an achievement (emulator and Steam games)",
+  "▶ تابع اللعب": "▶ Continue",
+  "تابع اللعب": "Continue playing",
   "ما الجديد في ARCADE N&H": "What's new in ARCADE N&H",
   "📋 ما الجديد في هذه النسخة": "📋 What's new in this version",
   "تمام": "OK",
@@ -488,6 +491,7 @@ const EN: Record<string, string> = {
 
 /** Phrases with parts that change. `$1`… are the captured parts, translated too. */
 const PATTERNS: [RegExp, string][] = [
+  [/^تابع اللعب · (.+)$/, "Continue playing · $1"],
   [/^اكتمل الفحص — (.+)$/, "Scan complete — $1"],
   [/^فشل الفحص: (.+)$/s, "Scan failed: $1"],
   [/^أُضيفت (.+) من المجلد$/, "Added $1 from the folder"],

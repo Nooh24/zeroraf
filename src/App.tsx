@@ -24,7 +24,7 @@ import { LevelPeek, useLevelLock } from "./components/Levels";
 import { api, fileUrl, onEvent, ready } from "./api";
 import { IGNORED, LOCK_EVENT, setGuideMode, setKeyBindings, setNativePad, setNativeStick, useActions } from "./input/input";
 import { Home, folderKeys } from "./components/Home";
-import { Boot, MediaIntro } from "./components/Boot";
+import { AppIntro, Boot, MediaIntro } from "./components/Boot";
 import { configureSound, play } from "./lib/sound";
 import { groupInfo } from "./lib/platforms";
 import { Shelf } from "./components/Shelf";
@@ -535,7 +535,7 @@ export default function App() {
     <div className="app">
       {view === "loading" && <div className="boot" />}
       {view === "intro" && (
-        <Boot variant="intro" title="ARCADE N&H" colors={["#5ab0ff", "#02060d"]}
+        <AppIntro sound={settings.sounds ? settings.soundVolume : 0} title="ARCADE N&H" colors={["#5ab0ff", "#02060d"]}
           onDone={() => setView(settings.homeScreen ? "home" : "shelf")} />
       )}
       {view === "boot" && bootGroup && settings.folders?.[bootGroup]?.intro && (
@@ -548,7 +548,7 @@ export default function App() {
 
       {homeVisible && (
         <Home games={shown} lastGroup={filter.startsWith("group:") ? filter.slice(6) : null} onEnter={enterGroup}
-          onMenu={() => setOverlay("menu")} onSettings={openSettings} onApplySettings={applySettings}
+          onMenu={() => setOverlay("menu")} onSettings={openSettings} onApplySettings={applySettings} onLaunch={launch}
           onFeedback={() => setOverlay("feedback")} onQuit={() => setOverlay("quit")}
           onProfiles={() => setOverlay("profiles")} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile}
           settings={settings} onCustomize={(f) => { setCustomFolder(f); setOverlay("customize"); }} />

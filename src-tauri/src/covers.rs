@@ -130,10 +130,18 @@ fn save_jpeg(img: &DynamicImage, path: &Path, quality: u8) -> Result<(), String>
     img.write_with_encoder(enc).map_err(|e| e.to_string())
 }
 
+/// Does the game keep the cover it has? A box found online also stays when
+/// the store's own picture (Steam's library art) comes by on the next scan.
+fn keeps(conn: &Connection, id: i64, source: &str, origin: &str) -> Result<bool, String> {
+    let (cur, cur_origin) = db::cover_state(conn, id)?;
+    Ok(priority(source) < priority(&cur)
+        || (source == cur && origin == cur_origin)
+        || (source == "local" && cur == "online" && is_box_scan(&cur_origin)))
+}
+
 /// Import and record in the DB if `source` has at least the current priority.
 pub fn apply(conn: &Connection, id: i64, bytes: &[u8], source: &str, origin: &str, force: bool) -> Result<bool, String> {
-    let (cur, cur_origin) = db::cover_state(conn, id)?;
-    if !force && (priority(source) < priority(&cur) || (source == cur && origin == cur_origin)) {
+    if !force && keeps(conn, id, source, origin)? {
         return Ok(false);
     }
     let c = import_bytes(id, bytes)?;
@@ -151,8 +159,7 @@ pub fn apply(conn: &Connection, id: i64, bytes: &[u8], source: &str, origin: &st
 
 pub fn apply_path(conn: &Connection, id: i64, path: &Path, source: &str, force: bool) -> Result<bool, String> {
     let origin = origin_of(path);
-    let (cur, cur_origin) = db::cover_state(conn, id)?;
-    if !force && (priority(source) < priority(&cur) || (source == cur && origin == cur_origin)) {
+    if !force && keeps(conn, id, source, &origin)? {
         return Ok(false);
     }
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -187,7 +194,7 @@ pub const USER_AGENT: &str = concat!("ARCADE-NH/", env!("CARGO_PKG_VERSION"), " 
 
 /// Is this cover a scan of the real box (from where it was downloaded)?
 pub fn is_box_scan(origin: &str) -> bool {
-    origin == "wrap" || ["/xlenore/", "/libretro-thumbnails/", "launchbox-app.com", "gametdb.com", "/aldostools/", "/OPLM_ART"].iter().any(|s| origin.contains(s))
+    origin.starts_with("wrap") || ["/xlenore/", "/libretro-thumbnails/", "launchbox-app.com", "gametdb.com", "/aldostools/", "/OPLM_ART"].iter().any(|s| origin.contains(s))
 }
 
 /// Download an image (user-initiated: pasted URL or a SteamGridDB pick).

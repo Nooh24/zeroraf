@@ -109,8 +109,10 @@ fn spawn_followups(app: &AppHandle) {
         let notify = || {
             let _ = app2.emit("library-changed", ());
         };
-        crate::art::auto_fill(&state.db, &notify);
+        // Boxes first: a PC game gets its PlayStation / Xbox box, not the
+        // store picture and then the box.
         crate::wraps::auto_fill(&state.db, &notify);
+        crate::art::auto_fill(&state.db, &notify);
         scanners::fill_sizes(&state.db);
         notify();
     });
@@ -362,7 +364,7 @@ pub async fn set_wrap(app: AppHandle, id: i64, path: Option<String>, url: Option
             return db::get_game(&conn, id);
         };
         let conn = state.db.lock().unwrap();
-        wraps::store(&conn, id, &wrap, "user", true)?;
+        wraps::store(&conn, id, &wrap, "user", "wrap", true)?;
         db::get_game(&conn, id)
     })
     .await
@@ -379,10 +381,10 @@ pub fn open_url(url: String) -> R<()> {
     Ok(())
 }
 
-/// Cover or background choices from Steam, libretro and SteamGridDB.
+/// One page of cover or background choices (null: no more).
 /// `kind`: "cover" | "background". `query`: a different name to search for.
 #[tauri::command]
-pub async fn art_options(app: AppHandle, id: i64, kind: String, query: Option<String>) -> R<Vec<ArtOption>> {
+pub async fn art_options(app: AppHandle, id: i64, kind: String, query: Option<String>, page: Option<usize>) -> R<Option<Vec<ArtOption>>> {
     blocking(&app, move |app| {
         let (key, game) = {
             let state = app.state::<AppState>();
@@ -390,9 +392,9 @@ pub async fn art_options(app: AppHandle, id: i64, kind: String, query: Option<St
             (db::get_settings(&conn).sgdb_key, db::get_game(&conn, id)?)
         };
         if kind == "wrap" {
-            return Ok(crate::wraps::options(&game, query.as_deref()));
+            return Ok(crate::wraps::options(&game, query.as_deref(), page.unwrap_or(0)));
         }
-        Ok(crate::art::options(&game, crate::art::Kind::parse(&kind), &key, query.as_deref()))
+        Ok(crate::art::options(&game, crate::art::Kind::parse(&kind), &key, query.as_deref(), page.unwrap_or(0)))
     })
     .await
 }

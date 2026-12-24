@@ -1109,3 +1109,4 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .more-side { gap: clamp(8px, 1.4vh, 14px); }
 .more-me { padding-block: clamp(6px, 1vh, 10px); gap: 2px; }
 .more-me .more-item { padding-block: clamp(3px, 0.7vh, 10px); }
+.art-end { grid-column: 1 / -1; min-height: 24px; display: grid; place-items: center; }

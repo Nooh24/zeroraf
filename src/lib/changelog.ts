@@ -15,7 +15,8 @@ export const CHANGELOG: Release[] = [
       "قفل الأطفال: L3 + R3 معاً (أو Ctrl + L) يمنع الخروج من البرنامج.",
       "زر إغلاق البرنامج، وصفحة لإرسال الملاحظات، في الصفحة اللي تحت المجلدات.",
       "حركة جديدة عند تشغيل أي لعبة: العلبة تطير باتجاهك والشاشة تظلم وتبدأ اللعبة.",
-      "أزلنا بطاقة «تابع اللعب» من شاشة المنصات.",
+      "انترو جديد للبرنامج، وألعاب PC تأخذ غلاف نسخة PlayStation، وإذا ما لها نسخة تأخذ غلاف Xbox.",
+      "البحث عن الأغلفة مفتوح: كل النتائج من كل الأجهزة، بدون حد.",
     ],
     en: [
       "New name and logo: ARCADE N&H.",
@@ -24,7 +25,8 @@ export const CHANGELOG: Release[] = [
       "Kids lock: L3 + R3 together (or Ctrl + L) keeps the app from being left.",
       "Close the app, and a page to send us feedback, on the page below the folders.",
       "A new animation when a game starts: its box flies at you, the screen goes dark and the game opens.",
-      "The Continue playing card is gone from the platform screen.",
+      "A new opening intro, and PC games get their PlayStation cover, or the Xbox one when there is none.",
+      "Cover search is open: every result from every platform, no limit.",
     ],
   },
   {

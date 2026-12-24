@@ -221,10 +221,11 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
     }
     case "rumble": return null;
     case "art_options": {
+      if ((args.page as number) > 2) return null;
       const g = byId(args.id);
       await sleep(400);
       return PALETTES.slice(0, 6).map(([a, b], i) => {
-        const u = svgCover(g.title, a, b, i * 11 + 3);
+        const u = svgCover(g.title, a, b, i * 11 + 3 + (args.page as number) * 100);
         return { url: u, thumb: u, width: args.kind === "cover" ? 600 : 1920, height: args.kind === "cover" ? 900 : 620, source: ["Steam", "libretro", "SteamGridDB"][i % 3] };
       });
     }

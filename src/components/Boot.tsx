@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IGNORED, useActions } from "../input/input";
 import { chord, play } from "../lib/sound";
+import introVideo from "../assets/intro.mp4";
 import type { Family } from "../lib/platforms";
 
 export type BootVariant = "intro" | Family;
@@ -181,7 +182,7 @@ export function Boot({ variant, title, subtitle, colors, onDone }: Props) {
  * The user's own folder intro: a picture (shown 2.5 s), an animated picture
  * (4 s) or a video (until it ends, 20 s at most). Any button skips it.
  */
-export function MediaIntro({ src, onDone }: { src: string; onDone: () => void }) {
+export function MediaIntro({ src, onDone, volume = 1, onFail }: { src: string; onDone: () => void; volume?: number; onFail?: () => void }) {
   const [leaving, setLeaving] = useState(false);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
@@ -210,9 +211,21 @@ export function MediaIntro({ src, onDone }: { src: string; onDone: () => void })
   return (
     <div className={`media-intro ${leaving ? "leaving" : ""}`}>
       {video
-        ? <video src={src} autoPlay playsInline onEnded={finish} onError={finish} />
+        ? <video src={src} autoPlay playsInline onEnded={finish} onError={onFail ?? finish} muted={volume === 0}
+            ref={(v) => { if (v) v.volume = Math.max(0, Math.min(1, volume)); }} />
         : <img src={src} alt="" draggable={false} onError={finish} />}
       <div className="skip">أي زر للتخطي</div>
     </div>
   );
+}
+
+/**
+ * The app's opening video (walking down the street to the ARCADE N&H shop),
+ * with its own sound at the volume of the app's sounds. Any button skips it;
+ * if it cannot play, the drawn intro is shown instead.
+ */
+export function AppIntro({ sound, title, colors, onDone }: { sound: number; title: string; colors: [string, string]; onDone: () => void }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <Boot variant="intro" title={title} colors={colors} onDone={onDone} />;
+  return <MediaIntro src={introVideo} volume={sound} onDone={onDone} onFail={() => setFailed(true)} />;
 }

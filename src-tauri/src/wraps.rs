@@ -10,8 +10,8 @@
 //! MobyGames and The Cover Project refuse automatic downloads, so the app
 //! only opens their pages for the user.
 
-use crate::art::{self, similarity, AUTO_MATCH};
-use crate::launchbox::{self, ImgKind};
+use crate::art::{self, same_game, similarity};
+use crate::launchbox::{self, ImgKind, LbImage};
 use crate::models::{ArtOption, Game};
 use crate::{covers, db, paths};
 use rusqlite::Connection;
@@ -127,11 +127,11 @@ fn tdb_ids(game: &Game, query: Option<&str>, loose: bool) -> Vec<String> {
             "wii" => id.len() == 6 && !id.starts_with(['G', 'D']),
             _ => true,
         })
+        .filter(|(_, t)| if loose { similarity(title, t) >= 0.5 } else { same_game(title, t) })
         .map(|(id, t)| (similarity(title, &t), region_order(&game.platform, &id), id))
-        .filter(|(s, _, _)| *s >= if loose { 0.6 } else { AUTO_MATCH })
         .collect();
     hits.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
-    for (_, _, id) in hits.into_iter().take(if loose { 8 } else { 3 }) {
+    for (_, _, id) in hits.into_iter().take(if loose { usize::MAX } else { 3 }) {
         if !out.contains(&id) {
             out.push(id);
         }
@@ -188,68 +188,85 @@ pub fn opl_url(platform: &str, serial: &str, part: &str) -> Option<String> {
     Some(format!("https://archive.org/download/OPLM_ART_2024_09/OPLM_ART_2024_09.zip/{dir}%2F{id}%2F{id}_{part}.png"))
 }
 
-/// Front, spine and back scans of the same game, as one option. The front
-/// may be missing (then only the sides are filled in).
-fn scan_set(game: &Game, query: Option<&str>, loose: bool) -> Vec<ArtOption> {
-    let title = query.map(str::trim).filter(|q| !q.is_empty()).unwrap_or(&game.title);
-    let mut out = vec![];
-    for (score, g) in launchbox::find(title, &game.platform).into_iter().take(if loose { 3 } else { 1 }) {
-        if !loose && score < AUTO_MATCH {
-            break;
-        }
-        let Ok(imgs) = launchbox::images(&g.id) else { continue };
-        // Sides of the same release: prefer the region that has the spine.
-        let spines = launchbox::pick(&imgs, &[ImgKind::Spine]);
-        let region = spines.first().map(|s| s.region.clone());
-        let one = |kinds: &[ImgKind]| -> String {
-            let v = launchbox::pick(&imgs, kinds);
-            v.iter().find(|i| Some(&i.region) == region.as_ref()).or(v.first()).map(|i| i.url.clone()).unwrap_or_default()
-        };
-        let (mut front, mut spine, mut back) = (one(&[ImgKind::Front, ImgKind::FrontReconstructed]), one(&[ImgKind::Spine]), one(&[ImgKind::Back]));
-        if out.is_empty() && query.is_none() {
-            if let Some(s) = art::serial_cover(game).into_iter().next().filter(|s| exists(&s.url)) {
-                front = s.url;
-            }
-            if spine.is_empty() {
-                spine = opl_url(&game.platform, &game.serial, "LAB").filter(|u| exists(u)).unwrap_or_default();
-            }
-            if back.is_empty() {
-                back = opl_url(&game.platform, &game.serial, "COV2").filter(|u| exists(u)).unwrap_or_default();
-            }
-        }
-        if !front.is_empty() && (!spine.is_empty() || !back.is_empty()) {
-            out.push(ArtOption { url: format!("{SET}{front}|{spine}|{back}"), thumb: front, width: 0, height: 0, source: format!("{} · LaunchBox", g.title) });
-        }
-    }
-    // Not on LaunchBox, but known by serial.
-    if out.is_empty() && query.is_none() {
-        if let Some(front) = art::serial_cover(game).into_iter().next().filter(|s| exists(&s.url)) {
-            let side = |p: &str| opl_url(&game.platform, &game.serial, p).filter(|u| exists(u)).unwrap_or_default();
-            let (spine, back) = (side("LAB"), side("COV2"));
-            if !spine.is_empty() || !back.is_empty() {
-                out.push(ArtOption { url: format!("{SET}{}|{spine}|{back}", front.url), thumb: front.url, width: 0, height: 0, source: game.serial.clone() });
-            }
-        }
-    }
-    out
+/// Front, spine and back scans of one LaunchBox game: empty when missing.
+fn sides(imgs: &[LbImage]) -> (String, String, String) {
+    // Sides of the same release: prefer the region that has the spine.
+    let region = launchbox::pick(imgs, &[ImgKind::Spine]).first().map(|s| s.region.clone());
+    let one = |kinds: &[ImgKind]| -> String {
+        let v = launchbox::pick(imgs, kinds);
+        v.iter().find(|i| Some(&i.region) == region.as_ref()).or(v.first()).map(|i| i.url.clone()).unwrap_or_default()
+    };
+    (one(&[ImgKind::Front, ImgKind::FrontReconstructed]), one(&[ImgKind::Spine]), one(&[ImgKind::Back]))
 }
 
-/// Every full cover for the picker, best first.
-pub fn options(game: &Game, query: Option<&str>) -> Vec<ArtOption> {
-    let mut v: Vec<ArtOption> = tdb_ids(game, query, true).iter().filter_map(|id| tdb_scan(&game.platform, id)).collect();
-    v.extend(scan_set(game, query, true));
+fn set_option(front: String, spine: &str, back: &str, source: String) -> ArtOption {
+    ArtOption { url: format!("{SET}{front}|{spine}|{back}"), thumb: front, width: 0, height: 0, source }
+}
+
+/// The scans of this exact game on its own platform, put together.
+fn own_set(game: &Game) -> Option<ArtOption> {
+    let hit = launchbox::find(&game.title, &game.platform).into_iter().find(|(_, g)| same_game(&game.title, &g.title));
+    let (mut front, mut spine, mut back) = hit.and_then(|(_, g)| launchbox::images(&g.id).ok()).map(|i| sides(&i)).unwrap_or_default();
+    // PS1 / PS2: by serial, so it is this very release.
+    if let Some(s) = art::serial_cover(game).into_iter().next().filter(|s| exists(&s.url)) {
+        front = s.url;
+    }
+    let opl = |p: &str| opl_url(&game.platform, &game.serial, p).filter(|u| exists(u)).unwrap_or_default();
+    if spine.is_empty() {
+        spine = opl("LAB");
+    }
+    if back.is_empty() {
+        back = opl("COV2");
+    }
+    (!front.is_empty() && (!spine.is_empty() || !back.is_empty())).then(|| set_option(front, &spine, &back, game.title.clone()))
+}
+
+/// The box a PC game has on PlayStation, else on Xbox (exact name only).
+/// Gives the option and the console it is from.
+pub fn console_box(title: &str) -> Option<(ArtOption, String)> {
+    launchbox::console_versions(title).into_iter().find_map(|g| {
+        let (front, spine, back) = sides(&launchbox::images(&g.id).ok()?);
+        (!front.is_empty()).then(|| (set_option(front, &spine, &back, format!("{} · {}", g.title, g.platform)), g.platform.clone()))
+    })
+}
+
+/// One page of full covers for the picker, best first; None past the end.
+pub fn options(game: &Game, query: Option<&str>, page: usize) -> Option<Vec<ArtOption>> {
+    let found = art::lb_page(game, query, page);
+    if page > 0 && found.is_none() {
+        return None;
+    }
+    let mut v: Vec<ArtOption> = vec![];
+    if page == 0 {
+        v.extend(tdb_ids(game, query, true).iter().take(12).filter_map(|id| tdb_scan(&game.platform, id)));
+        if query.is_none() && !art::is_pc(game) {
+            v.extend(own_set(game));
+        }
+    }
+    for (g, imgs) in found.unwrap_or_default() {
+        let (front, spine, back) = sides(&imgs);
+        if !front.is_empty() && (!spine.is_empty() || !back.is_empty()) {
+            v.push(set_option(front, &spine, &back, format!("{} · {}", g.title, g.platform)));
+        }
+    }
     let mut seen = std::collections::HashSet::new();
     v.retain(|o| seen.insert(o.url.clone()));
-    v
+    Some(v)
 }
 
-/// The full cover to use without asking: the exact id or the exact title only.
-fn best(game: &Game) -> Option<ArtOption> {
-    tdb_ids(game, None, false)
-        .iter()
-        .find_map(|id| tdb_scan(&game.platform, id))
-        .or_else(|| scan_set(game, None, false).into_iter().next())
+/// The full cover to use without asking, and where it is from: the exact id
+/// or the exact title only.
+fn best(game: &Game) -> Option<(ArtOption, String)> {
+    if art::is_pc(game) {
+        if let Some((o, console)) = console_box(&game.title) {
+            return Some((o, format!("{CONSOLE}{console}")));
+        }
+    }
+    tdb_ids(game, None, false).iter().find_map(|id| tdb_scan(&game.platform, id)).or_else(|| own_set(game)).map(|o| (o, "wrap".into()))
 }
+
+/// Origin of a PC game's cover that is the PlayStation or Xbox box.
+const CONSOLE: &str = "wrap:";
 
 /// A downloaded full cover, ready to store.
 pub enum Wrap {
@@ -267,12 +284,16 @@ pub fn fetch(url: &str) -> Result<Wrap, String> {
 
 /// Store a full cover. `front` false keeps the game's current front (one the
 /// user chose, or a PC game's store art) and fills in only the sides.
-pub fn store(conn: &Connection, id: i64, w: &Wrap, source: &str, front: bool) -> Result<(), String> {
+pub fn store(conn: &Connection, id: i64, w: &Wrap, source: &str, origin: &str, front: bool) -> Result<(), String> {
     match w {
-        Wrap::Full(b) => art::apply_wrap(conn, id, b, source, front),
+        Wrap::Full(b) => art::apply_wrap(conn, id, b, source, origin, front),
         Wrap::Set { front: f, spine, back } => {
             if front {
-                covers::apply(conn, id, f, source, "wrap", true)?;
+                covers::apply(conn, id, f, source, origin, true)?;
+                // The old side strip belonged to another box.
+                if spine.is_none() {
+                    let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}_spine.jpg")));
+                }
             }
             if let Some(s) = spine {
                 art::apply_spine(id, &image::load_from_memory(s).map_err(|e| e.to_string())?)?;
@@ -285,9 +306,10 @@ pub fn store(conn: &Connection, id: i64, w: &Wrap, source: &str, front: bool) ->
     }
 }
 
-/// Ids already looked up (id -> when), so each game is asked for once a month.
+/// Ids already looked up (id -> when): a game with no cover yet is looked up
+/// again the next day.
 fn tried_file() -> std::path::PathBuf {
-    paths::data_dir().join("cache").join("wraps-tried.json")
+    paths::data_dir().join("cache").join("wraps-tried2.json")
 }
 
 /// Forget which games were looked up ("find missing covers now").
@@ -308,21 +330,29 @@ pub fn auto_fill(db_m: &Mutex<Connection>, on_progress: &dyn Fn()) {
     let mut tried: HashMap<String, u64> = std::fs::read_to_string(tried_file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     let mut changed = 0;
     for game in games {
-        if !game.installed || game.merged_into.is_some() || game.cover_spine.is_some() {
+        if !game.installed || game.merged_into.is_some() {
+            continue;
+        }
+        // PC games get their console box in place of the store's picture;
+        // the user's own pictures always stay.
+        let pc = art::is_pc(&game);
+        let (cover, from) = db::cover_state(&db_m.lock().unwrap(), game.id).unwrap_or_default();
+        let done = if pc { covers::priority(&cover) >= 2 || from.starts_with(CONSOLE) } else { game.cover_spine.is_some() };
+        if done {
             continue;
         }
         let key = game.id.to_string();
-        if tried.get(&key).is_some_and(|t| now.saturating_sub(*t) < 30 * 86400) {
+        if tried.get(&key).is_some_and(|t| now.saturating_sub(*t) < 86400) {
             continue;
         }
-        if let Some(opt) = best(&game) {
+        if let Some((opt, origin)) = best(&game) {
             if let Ok(w) = fetch(&opt.url) {
                 let conn = db_m.lock().unwrap();
-                // A picture the user chose meanwhile is never replaced, and PC
-                // games keep their store art on the front.
+                // A picture the user chose meanwhile is never replaced; a game
+                // that is only on PC keeps its store art on the front.
                 let mine = db::cover_state(&conn, game.id).map(|(s, _)| covers::priority(&s)).unwrap_or(9) >= 2;
-                let pc = game.platform == "pc" && game.cover_source != "none";
-                if store(&conn, game.id, &w, "online", !mine && !pc).is_ok() {
+                let keep = pc && !origin.starts_with(CONSOLE) && game.cover_source != "none";
+                if store(&conn, game.id, &w, "online", &origin, !mine && !keep).is_ok() {
                     changed += 1;
                 }
             }

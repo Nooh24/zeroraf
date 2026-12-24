@@ -75,15 +75,15 @@ fn cache_file(name: &str) -> std::path::PathBuf {
     paths::data_dir().join("cache").join("launchbox").join(format!("{safe}.json"))
 }
 
-fn cached<T: Serialize + for<'de> Deserialize<'de>>(name: &str, load: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+/// Parsed page kept on disk for 30 days (one that had nothing: for a day).
+fn cached<T: Serialize + for<'de> Deserialize<'de>>(name: &str, load: impl FnOnce() -> Result<Vec<T>, String>) -> Result<Vec<T>, String> {
     let file = cache_file(name);
-    let fresh = std::fs::metadata(&file)
-        .and_then(|m| m.modified())
-        .map(|t| t.elapsed().map(|e| e < Duration::from_secs(CACHE_DAYS * 86400)).unwrap_or(false))
-        .unwrap_or(false);
-    if fresh {
-        if let Some(v) = std::fs::read_to_string(&file).ok().and_then(|s| serde_json::from_str(&s).ok()) {
-            return Ok(v);
+    let age = std::fs::metadata(&file).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).unwrap_or(Duration::MAX);
+    if age < Duration::from_secs(CACHE_DAYS * 86400) {
+        if let Some(v) = std::fs::read_to_string(&file).ok().and_then(|s| serde_json::from_str::<Vec<T>>(&s).ok()) {
+            if !v.is_empty() || age < Duration::from_secs(86400) {
+                return Ok(v);
+            }
         }
     }
     let v = load()?;
@@ -186,14 +186,105 @@ pub fn parse_images(html: &str) -> Vec<LbImage> {
     out
 }
 
+/// Every result for a name, on every platform (the site gives 100 a page).
 pub fn search(term: &str) -> Result<Vec<LbGame>, String> {
+    let term = term.replace(['™', '®', '©'], "");
     let term = term.trim();
     if term.is_empty() {
         return Ok(vec![]);
     }
-    cached(&format!("s_{}", crate::covers::slug(term)), || {
-        Ok(parse_search(&fetch(&format!("{SITE}/games/results/{}", encode(term)))?))
-    })
+    let mut all: Vec<LbGame> = vec![];
+    for page in 1..=30 {
+        let got = cached(&format!("s3_{}_{page}", crate::covers::slug(term)), || {
+            Ok(parse_search(&fetch(&format!("{SITE}/games/results/{}%7C{page}", encode(term)))?))
+        });
+        let got = match got {
+            Ok(v) => v,
+            Err(e) if page == 1 => return Err(e),
+            Err(_) => break,
+        };
+        let (full, before) = (got.len() >= 100, all.len());
+        for g in got {
+            if !all.iter().any(|o| o.id == g.id) {
+                all.push(g);
+            }
+        }
+        if !full || all.len() == before {
+            break;
+        }
+    }
+    Ok(all)
+}
+
+/// Consoles whose box a PC game may use: Sony's first, the newest first.
+const SONY: [&str; 7] = ["Sony Playstation 5", "Sony Playstation 4", "Sony Playstation 3", "Sony Playstation 2", "Sony Playstation", "Sony PSP", "Sony Playstation Vita"];
+const XBOX: [&str; 4] = ["Microsoft Xbox Series X/S", "Microsoft Xbox One", "Microsoft Xbox 360", "Microsoft Xbox"];
+
+/// Place of a platform in that order; None for every other platform.
+fn console_rank(platform: &str) -> Option<usize> {
+    SONY.iter().chain(&XBOX).position(|p| p.eq_ignore_ascii_case(platform))
+}
+
+/// The PlayStation versions of a PC game, then the Xbox ones: the same game
+/// by its exact name only, never a lookalike.
+pub fn console_versions(title: &str) -> Vec<LbGame> {
+    let list: Vec<LbGame> = terms(title).iter().flat_map(|t| search(t).unwrap_or_default()).collect();
+    sort_consoles(title, list)
+}
+
+pub fn sort_consoles(title: &str, list: Vec<LbGame>) -> Vec<LbGame> {
+    let remaster = |t: &str| {
+        let t = t.to_lowercase();
+        t.contains("remaster") || t.contains("definitive")
+    };
+    let mut v: Vec<((bool, bool, usize, bool), LbGame)> = vec![];
+    for g in list {
+        let Some(rank) = console_rank(&g.platform) else { continue };
+        if crate::art::same_game(title, &g.title) && !v.iter().any(|(_, o)| o.id == g.id) {
+            // The original's box for the original, the remaster's for the remaster.
+            v.push(((rank >= SONY.len(), remaster(title) != remaster(&g.title), rank, crate::covers::slug(title) != crate::covers::slug(&g.title)), g));
+        }
+    }
+    v.sort_by_key(|(k, _)| *k);
+    v.into_iter().map(|(_, g)| g).collect()
+}
+
+/// What to search for: the name, then the name without edition words and
+/// without its subtitle.
+fn terms(title: &str) -> Vec<String> {
+    let mut v = vec![title.to_string(), crate::art::plain_title(title)];
+    if let Some((main, _)) = title.split_once([':', '-', '–']) {
+        if main.trim().len() >= 3 {
+            v.push(main.trim().to_string());
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    v.retain(|t| !t.trim().is_empty() && seen.insert(crate::covers::slug(t)));
+    v
+}
+
+/// Everything the site has for a name, on every platform, for the picker:
+/// the game's own platform first (a PC game: PlayStation, then Xbox), closest
+/// names first.
+pub fn everything(title: &str, platform: &str) -> Vec<LbGame> {
+    let own = platform_names(platform).unwrap_or(&[]);
+    let mut v: Vec<(i32, usize, LbGame)> = vec![];
+    for g in terms(title).iter().flat_map(|t| search(t).unwrap_or_default()) {
+        if v.iter().any(|(_, _, o)| o.id == g.id) {
+            continue;
+        }
+        let score = if crate::art::same_game(title, &g.title) { 100 } else { (crate::art::similarity(title, &g.title) * 90.0) as i32 };
+        let mine = own.iter().any(|n| n.eq_ignore_ascii_case(&g.platform));
+        let place = match console_rank(&g.platform) {
+            Some(r) if platform == "pc" => r,
+            _ if mine => if platform == "pc" { 20 } else { 0 },
+            Some(r) => 30 + r,
+            None => 50,
+        };
+        v.push((-score, place, g));
+    }
+    v.sort_by_key(|(s, p, _)| (*s, *p));
+    v.into_iter().map(|(_, _, g)| g).collect()
 }
 
 pub fn images(game_id: &str) -> Result<Vec<LbImage>, String> {
@@ -250,14 +341,8 @@ fn region_rank(r: &str) -> u8 {
 /// subtitle ("Halo: Reach" -> "Halo") so the search page still finds it.
 pub fn find(title: &str, platform: &str) -> Vec<(f32, LbGame)> {
     let wanted = platform_names(platform);
-    let mut terms = vec![title.to_string()];
-    if let Some((main, _)) = title.split_once([':', '-', '–']) {
-        if main.trim().len() >= 3 {
-            terms.push(main.trim().to_string());
-        }
-    }
     let mut out: Vec<(f32, LbGame)> = vec![];
-    for term in terms {
+    for term in terms(title) {
         let Ok(list) = search(&term) else { continue };
         for g in list {
             if let Some(names) = wanted {

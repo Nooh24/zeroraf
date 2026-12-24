@@ -69,18 +69,48 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
   };
   const remove = () => run(isWrap ? api.setWrap(game.id, {}) : isCover ? api.clearCover(game.id) : isBack ? api.setBackFromPath(game.id, null) : api.setBackgroundFromPath(game.id, null), `تمت إزالة ${what}`);
 
-  const search = async (q?: string) => {
+  // Results come a page at a time, without a limit: the next page loads when
+  // the end of the list is near.
+  const seek = useRef({ run: 0, page: 0, q: undefined as string | undefined, busy: false });
+  const [more, setMore] = useState(false);
+  const nextPage = async () => {
+    const st = seek.current;
+    if (st.busy) return;
+    st.busy = true;
     setSearching(true);
-    setOptions(null);
+    const run = st.run;
     try {
-      setOptions(await api.artOptions(game.id, kind, q && q !== game.title ? q : undefined));
+      const got = await api.artOptions(game.id, kind, st.q, st.page);
+      if (run !== seek.current.run) return;
+      st.page++;
+      setMore(got !== null);
+      setOptions((o) => {
+        const have = new Set((o ?? []).map((x) => x.url));
+        return [...(o ?? []), ...(got ?? []).filter((x) => !have.has(x.url))];
+      });
     } catch (e) {
+      if (run !== seek.current.run) return;
+      setMore(false);
+      setOptions((o) => o ?? []);
       toast(`تعذّر البحث: ${e}`, true);
-      setOptions([]);
     } finally {
-      setSearching(false);
+      if (run === seek.current.run) { st.busy = false; setSearching(false); }
     }
   };
+  const search = (q?: string) => {
+    seek.current = { run: seek.current.run + 1, page: 0, q: q && q !== game.title ? q : undefined, busy: false };
+    setOptions(null);
+    setMore(false);
+    nextPage();
+  };
+  useEffect(() => () => { seek.current.run++; }, []);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!more || searching || !end.current) return;
+    const seen = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) nextPage(); }, { root: end.current.parentElement, rootMargin: "300px" });
+    seen.observe(end.current);
+    return () => seen.disconnect();
+  }, [more, searching, options]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Online choices right away.
   useEffect(() => { search(); }, [game.id, kind]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -165,13 +195,13 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
               <div className="inline">
                 <input data-nav aria-label="اسم اللعبة للبحث" value={query} onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); search(query); } }} />
-                <button data-nav className="btn" onClick={() => search(query)} disabled={searching}>بحث</button>
+                <button data-nav className="btn" onClick={() => search(query)}>بحث</button>
               </div>
             </div>
-            {isWrap && <p className="muted">كل خيار غلاف كامل لنفس اللعبة ونفس الجهاز: الخلف والجنب والأمام، ويلتف على العلبة قطعة وحدة.</p>}
-            {searching ? <div className="spinner small" /> : options && options.length === 0 ? (
+            {isWrap && <p className="muted">الأقرب لاسم اللعبة أولاً، ومكتوب على كل غلاف جهازه. الخلف والجنب والأمام يلتفون على العلبة قطعة وحدة.</p>}
+            {!options ? (searching && <div className="spinner small" />) : options.length === 0 && !more && !searching ? (
               <p className="muted">لم يُعثر على صور لهذا الاسم. جرّب الاسم الإنجليزي الكامل للعبة، أو أضف صورتك بالطرق في الأسفل.</p>
-            ) : options && (
+            ) : (
               <div className={`art-grid ${isCover || isBack ? "" : "wide"}`}>
                 {options.map((o, i) => (
                   <button key={o.url} data-nav data-nav-row={`g${Math.floor(i / perRow)}`} data-autofocus={i === 0 || undefined}
@@ -180,6 +210,7 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
                     <span className="art-source">{o.source}</span>
                   </button>
                 ))}
+                <div ref={end} className="art-end">{searching && <div className="spinner small" />}</div>
               </div>
             )}
             {isWrap && (

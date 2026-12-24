@@ -99,8 +99,9 @@ export const api = {
   getStats: (todayStart: number) => call<Stats>("get_stats", { todayStart }),
   rumble: (strong: number, weak: number, ms: number) => call<void>("rumble", { strong, weak, ms }),
   /** Choices from Steam / libretro / SteamGridDB; `query` searches a different name. */
-  artOptions: (id: number, kind: ArtKind, query?: string) =>
-    call<ArtOption[]>("art_options", { id, kind, query: query ?? null }),
+  /** One page of choices; null = no more. */
+  artOptions: (id: number, kind: ArtKind, query?: string, page = 0) =>
+    call<ArtOption[] | null>("art_options", { id, kind, query: query ?? null, page }),
   /** Look online again for games still missing a cover or background. */
   refreshArt: () => call<void>("refresh_art"),
   rescanCoverFolder: () => call<number>("rescan_cover_folder"),

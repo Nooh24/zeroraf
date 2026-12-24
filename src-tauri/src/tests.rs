@@ -521,7 +521,7 @@ fn live_full_covers() {
         ("Crash of the Titans", "ps2", "SLUS-21583"), ("God of War II", "ps2", ""), ("Halo 3", "x360", ""), ("Super Smash Bros. Melee", "gamecube", ""),
     ] {
         let g = crate::models::Game { title: title.into(), platform: platform.into(), serial: serial.into(), ..Default::default() };
-        let o = crate::wraps::options(&g, None);
+        let o = crate::wraps::options(&g, None, 0).unwrap();
         println!("{platform} {title}: {}", o.iter().map(|x| x.url.as_str()).take(2).collect::<Vec<_>>().join("\n    "));
         assert!(!o.is_empty(), "{title}");
     }
@@ -577,4 +577,81 @@ fn live_kiosk_keys() {
     std::thread::sleep(std::time::Duration::from_millis(200));
     assert!(!locked, "blocked while locked");
     assert!(tap(), "works after");
+}
+
+#[test]
+fn automatic_art_is_the_same_game_only() {
+    use crate::art::{plain_title, same_game};
+    for (a, b) in [
+        ("Red Dead Redemption 2", "Red Dead Redemption II"),
+        ("Grand Theft Auto V Legacy", "Grand Theft Auto V"),
+        ("The Witcher® 3: Wild Hunt - Game of the Year Edition", "The Witcher 3: Wild Hunt"),
+        ("Tom Clancy's Rainbow Six® Siege", "Rainbow Six Siege"),
+        ("DEATH STRANDING DIRECTOR'S CUT", "Death Stranding"),
+        ("Assassin’s Creed IV Black Flag", "Assassin's Creed IV: Black Flag"),
+    ] {
+        assert!(same_game(a, b), "{a} = {b}");
+    }
+    for (a, b) in [
+        ("Call of Duty", "Call of Duty: Black Ops"),
+        ("God of War", "God of War Ragnarök"),
+        ("Red Dead Redemption 2", "Red Dead Redemption"),
+        ("Halo", "Halo Wars"),
+        ("Portal", "Portal Knights"),
+        ("", "Anything"),
+    ] {
+        assert!(!same_game(a, b), "{a} != {b}");
+    }
+    assert_eq!(plain_title("Cyberpunk 2077: Ultimate Edition"), "Cyberpunk 2077");
+}
+
+#[test]
+fn pc_games_take_playstation_then_xbox() {
+    let g = |id: &str, title: &str, platform: &str| crate::launchbox::LbGame { id: id.into(), title: title.into(), platform: platform.into() };
+    let order = |t: &str, l| crate::launchbox::sort_consoles(t, l).into_iter().map(|g| g.id).collect::<Vec<_>>();
+    let l = vec![
+        g("xone", "Red Dead Redemption II", "Microsoft Xbox One"), g("win", "Red Dead Redemption 2", "Windows"),
+        g("ps4", "Red Dead Redemption II", "Sony Playstation 4"), g("other", "Red Dead Redemption", "Sony Playstation 4"),
+    ];
+    assert_eq!(order("Red Dead Redemption 2", l), ["ps4", "xone"]);
+    // Only on Xbox; and only on PC: nothing.
+    assert_eq!(order("Halo Infinite", vec![g("x", "Halo Infinite", "Microsoft Xbox Series X/S"), g("w", "Halo Infinite", "Windows")]), ["x"]);
+    assert!(order("Valorant", vec![g("w", "Valorant", "Windows"), g("v", "Valor", "Sony Playstation 4")]).is_empty());
+    // The original keeps the original's box, even on an older console.
+    let l = vec![g("de", "Mafia II: Definitive Edition", "Sony Playstation 4"), g("og", "Mafia II", "Sony Playstation 3")];
+    assert_eq!(order("Mafia II", l), ["og", "de"]);
+}
+
+#[test]
+#[ignore]
+fn live_pc_boxes() {
+    for t in [
+        "Red Dead Redemption 2", "Grand Theft Auto V Legacy", "Cyberpunk 2077", "ELDEN RING", "Marvel's Spider-Man Remastered", "Forza Horizon 5",
+        "Halo Infinite", "Call of Duty®", "The Witcher 3: Wild Hunt", "Counter-Strike 2", "VALORANT", "God of War", "EA SPORTS FC™ 25", "Fortnite",
+    ] {
+        match crate::wraps::console_box(t) {
+            Some((o, c)) => println!("{t} -> {c}: {} | {}", o.source, o.url.replace("https://images.launchbox-app.com/", "")),
+            None => println!("{t} -> none"),
+        }
+    }
+}
+
+#[test]
+fn guessed_covers_are_looked_up_again() {
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    conn.execute_batch(
+        "CREATE TABLE games(id INTEGER, source TEXT, platform TEXT, cover_source TEXT, cover_origin TEXT, cover_full TEXT, cover_thumb TEXT, art_tried INTEGER);
+         INSERT INTO games VALUES
+         (900001,'manual','pc','online','https://images.launchbox-app.com/a.jpg','f','t',5),
+         (900002,'steam','pc','online','https://cdn.cloudflare.steamstatic.com/a.jpg','f','t',5),
+         (900003,'epic','pc','user','https://images.launchbox-app.com/a.jpg','f','t',5),
+         (900004,'emu:1','ps2','online','https://thumbnails.libretro.com/a.png','f','t',5),
+         (900005,'emu:1','ps2','online','wrap','f','t',5),
+         (900006,'epic','pc','folder','x','f','t',5);",
+    )
+    .unwrap();
+    crate::db::drop_guessed_art(&conn);
+    let mut st = conn.prepare("SELECT id FROM games WHERE cover_source='none' AND cover_full IS NULL ORDER BY id").unwrap();
+    let ids: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().filter_map(Result::ok).collect();
+    assert_eq!(ids, [900001, 900005]);
 }
