@@ -27,7 +27,8 @@ Get the latest `ARCADE-NH_x.y.z_x64-setup.exe` from [Releases](https://github.co
 - **Achievements for emulator games** from your RetroAchievements account, and a notification while playing when you unlock one (emulators and Steam).
 - **Kids lock:** L3 + R3 together, or Ctrl + L.
 - **Close the app and send feedback** from the page below the folders.
-- **A new animation when a game starts**, and a new opening intro.
+- **A new animation when a game starts**, and a new 4K opening intro.
+- **Make your own theme** from the home page, and Start saves your changes on any settings page.
 - **PC games** get their PlayStation cover, then Xbox, matched by the exact name.
 
 ## New in 0.9
