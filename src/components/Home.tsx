@@ -174,19 +174,23 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
     window.addEventListener("resize", r);
     return () => window.removeEventListener("resize", r);
   }, [share, top]);
+  // Standing still needs no work; any redraw of the page places the tiles once more.
+  const settled = useRef(false);
+  useLayoutEffect(() => { settled.current = false; });
   useLayoutEffect(() => {
     let raf = 0;
     let last = performance.now();
     const step = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      raf = requestAnimationFrame(step);
+      if (settled.current) return;
       const k = 150, c = 2 * Math.sqrt(k) * 0.8;
       const x = pos.current - target.current;
       vel.current += (-k * x - c * vel.current) * dt;
       pos.current += vel.current * dt;
-      if (Math.abs(x) < 0.0005 && Math.abs(vel.current) < 0.001) { pos.current = target.current; vel.current = 0; }
+      if (Math.abs(x) < 0.0005 && Math.abs(vel.current) < 0.001) { pos.current = target.current; vel.current = 0; settled.current = true; }
       nodes.current.forEach((el, n) => place(el, n - pos.current, size));
-      raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
