@@ -8,14 +8,8 @@ export const APP_VERSION: string = __APP_VERSION__;
 export const CHANGELOG: Release[] = [
   {
     version: "1.3.0",
-    ar: [
-      "جوانب العلبة انرسمت من جديد: الكعب عليه صورة الغلاف واسم اللعبة والمنصة، والجهة المقابلة فيها فتحة وأقفال مثل العلب الحقيقية. لفّها بالعصا اليمنى.",
-      "خلفية الشعار في الشاشة الرئيسية صارت متحركة. تقدر توقف الحركة من التخصيص ← شاشة المنصات.",
-    ],
-    en: [
-      "The sides of the box are redrawn: the spine carries the cover art, the game's name and its platform, and the opposite side has the clasps and thumb notch of a real case. Turn it with the right stick.",
-      "The logo background on the home screen now moves. Turn the movement off in Customise → Platform screen.",
-    ],
+    ar: ["تحسينات على شكل العلب والأغلفة.", "خلفية متحركة للشاشة الرئيسية."],
+    en: ["Improvements to the boxes and covers.", "A moving background for the home screen."],
   },
   {
     version: "1.2.0",
