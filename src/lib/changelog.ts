@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.3.1",
+    ar: ["إصلاح الوجه الخلفي للعلبة.", "تحسين الخلفية المتحركة وتقليل استهلاكها."],
+    en: ["Fixed the back of the box.", "A better moving background that uses fewer resources."],
+  },
+  {
     version: "1.3.0",
     ar: ["تحسينات على شكل العلب والأغلفة.", "خلفية متحركة للشاشة الرئيسية."],
     en: ["Improvements to the boxes and covers.", "A moving background for the home screen."],

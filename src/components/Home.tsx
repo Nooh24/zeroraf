@@ -41,6 +41,7 @@ interface Props {
   settings: Settings;
   /** Open the platform-screen customise panel, for the selected folder. */
   onCustomize: (folder: string | null) => void;
+  covered: boolean; // a dialog lies over the page
 }
 
 interface Tile {
@@ -80,7 +81,7 @@ export function moveFolder(keys: string[], key: string, dir: -1 | 1): string[] {
   return out;
 }
 
-export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySettings, onLaunch, onFeedback, onQuit, onNewTheme, onProfiles, onStats, onRandom, profile, settings, onCustomize }: Props) {
+export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySettings, onLaunch, onFeedback, onQuit, onNewTheme, onProfiles, onStats, onRandom, profile, settings, onCustomize, covered }: Props) {
   // Lower page: settings, controllers, themes (see HomeMore.tsx).
   const [level, setLevel] = useState(0);
   const lock = useLevelLock();
@@ -235,8 +236,8 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       {settings.homeBg === "logo" && (
         // The logo scene, once behind each page: it slides along with them.
         <div className={`home-logo ${level ? "down" : ""}`} style={{ "--dim": settings.homeLogoDim ?? 0.35 } as React.CSSProperties} aria-hidden>
-          <LiveScene shown={!level} live={settings.homeLive !== false} />
-          <LiveScene shown={!!level} live={settings.homeLive !== false} />
+          <LiveScene shown={!level} live={settings.homeLive !== false} paused={covered} />
+          <LiveScene shown={!!level} live={settings.homeLive !== false} paused={covered} />
         </div>
       )}
       <div className="home-battery"><PadBatteryIcon /></div>

@@ -28,7 +28,7 @@ export const BoxSides = memo(function BoxSides({ game, showBand }: { game: Game;
   const art: React.CSSProperties = cover ? { backgroundImage: `url("${cover}")` } : { background: `linear-gradient(160deg, ${a}, ${b})` };
   const fit = titleFit(game.title);
   return (
-    <div className="case-depth" style={{ "--shell": p.color } as React.CSSProperties} aria-hidden>
+    <div className="case-depth" aria-hidden>
       <div className="cd cd-spine">
         {game.coverSpine ? (
           <div className="sp-scan" style={{ backgroundImage: `url("${fileUrl(game.coverSpine, game.updatedAt)}")` }} />

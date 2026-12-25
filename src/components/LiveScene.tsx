@@ -3,8 +3,10 @@
 // same picture as its start. The still picture shows first, and stays if the
 // video cannot play.
 //
-// Only the page in view plays, and nothing plays while the app is not the
-// window in front (a game, another program), so it costs nothing then.
+// Kept light: H.264 (every graphics card decodes it by itself) at 24 frames
+// a second, without a sound track. Only the page in view holds a video, and it
+// stops while a dialog covers it (its blur would be redrawn on every frame) or
+// the app is not the window in front (a game, another program).
 
 import { useEffect, useRef, useState } from "react";
 import still from "../assets/home-bg.webp";
@@ -20,15 +22,22 @@ function loopUrl(): Promise<string> {
   return file;
 }
 
-export function LiveScene({ shown, live }: { shown: boolean; live: boolean }) {
+/** Both pages show the same moment, so changing page does not jump. */
+let moment = 0;
+
+export function LiveScene({ shown, live, paused }: { shown: boolean; live: boolean; paused: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const [src, setSrc] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
-  // The second page's copy is only made once that page has been opened.
   useEffect(() => {
     if (!live) { setSrc(null); setReady(false); return; }
-    if (!shown || src) return;
+    if (!shown) {
+      // Slid away: give the decoder and its memory back.
+      const t = setTimeout(() => { setSrc(null); setReady(false); }, 600);
+      return () => clearTimeout(t);
+    }
+    if (src) return;
     let alive = true;
     loopUrl().then((u) => alive && setSrc(u)).catch(() => {});
     return () => { alive = false; };
@@ -39,7 +48,7 @@ export function LiveScene({ shown, live }: { shown: boolean; live: boolean }) {
     const sync = () => {
       const v = video.current;
       if (!v) return;
-      if (shown && !document.hidden && document.hasFocus()) v.play().catch(() => {});
+      if (shown && !paused && !document.hidden && document.hasFocus()) v.play().catch(() => {});
       else v.pause();
     };
     sync();
@@ -51,12 +60,14 @@ export function LiveScene({ shown, live }: { shown: boolean; live: boolean }) {
       window.removeEventListener("blur", sync);
       window.removeEventListener("focus", sync);
     };
-  }, [src, shown]);
+  }, [src, shown, paused]);
 
   return (
     <i style={{ backgroundImage: `url("${still}")` }}>
       {src && (
         <video ref={video} className={ready ? "on" : ""} src={src} muted loop playsInline disablePictureInPicture
+          onLoadedMetadata={(e) => { e.currentTarget.currentTime = moment; }}
+          onTimeUpdate={(e) => { moment = e.currentTarget.currentTime; }}
           onPlaying={() => setReady(true)} onError={() => setReady(false)} />
       )}
     </i>

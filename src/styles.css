@@ -127,7 +127,7 @@ img { -webkit-user-drag: none; }
   width: calc(var(--case-h) * var(--ar, 0.64));
   margin-left: calc((var(--case-w) - var(--case-h) * var(--ar, 0.64)) / 2);
   border-radius: 4px;
-  background: linear-gradient(90deg, #15181e, #23272f 8%, #1a1d23 92%, #0e1014);
+  background: linear-gradient(90deg, #161616, #262626 8%, #1b1b1b 92%, #0e0e0e);
   padding: 0 5px 5px;
   display: flex; flex-direction: column;
   box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -148,13 +148,15 @@ img { -webkit-user-drag: none; }
   transform: translateZ(-30px); pointer-events: none;
 }
 /* The sides hang behind the front face and look outwards. */
-.case-depth { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; --plastic: color-mix(in srgb, var(--shell, #333) 26%, #20242b); }
+.case-depth { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; --plastic: #17181a; }
 .cd { position: absolute; overflow: hidden; backface-visibility: hidden; background: var(--plastic); }
 .cd-spine { left: 0; top: 0; height: 100%; width: var(--thick); transform-origin: left center; transform: translateZ(calc(var(--thick) * -1)) rotateY(-90deg); }
 .cd-edge { right: 0; top: 0; height: 100%; width: var(--thick); transform-origin: right center; transform: translateZ(calc(var(--thick) * -1)) rotateY(90deg); }
 .cd-top { left: 0; top: 0; width: 100%; height: var(--thick); transform-origin: center top; transform: translateZ(calc(var(--thick) * -1)) rotateX(90deg); }
 .cd-bottom { left: 0; bottom: 0; width: 100%; height: var(--thick); transform-origin: center bottom; transform: translateZ(calc(var(--thick) * -1)) rotateX(-90deg); }
-.cd-back { inset: 0; transform: translateZ(calc(var(--thick) * -1)) rotateY(180deg); background: #111317; }
+.cd-back { inset: 0; transform: translateZ(calc(var(--thick) * -1)) rotateY(180deg); background: #111; }
+/* Where the real back cover hangs, the plain back would lie on top of it. */
+.v-sides .cd-back, .case-spin .cd-back { display: none; }
 /* Spine: the printed sheet under the clear sleeve, plastic showing at both ends. */
 .sp-scan { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
 .sp-print { position: absolute; inset: 0.9% 0; display: flex; flex-direction: column; align-items: center; overflow: hidden; background: #0b0d12; }
@@ -192,7 +194,7 @@ img { -webkit-user-drag: none; }
     linear-gradient(90deg, rgba(0, 0, 0, 0.45), transparent 5%, transparent 95%, rgba(0, 0, 0, 0.45)),
     linear-gradient(180deg, var(--plastic), color-mix(in srgb, var(--plastic) 82%, #fff) 40%, color-mix(in srgb, var(--plastic) 60%, #fff) 46%, #020304 47%, #020304 53%, color-mix(in srgb, var(--plastic) 70%, #fff) 54%, var(--plastic) 70%, color-mix(in srgb, var(--plastic) 75%, #fff));
 }
-.cd-bottom { filter: brightness(0.6); }
+.cd-bottom { filter: brightness(0.75); }
 .shelf-item.selected .case {
   box-shadow: 0 0 0 3px var(--accent), 0 0 38px color-mix(in srgb, var(--accent) 70%, transparent), 0 30px 60px rgba(0, 0, 0, 0.6);
   animation: glow-pulse 2.4s ease-in-out infinite;

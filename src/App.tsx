@@ -560,7 +560,8 @@ export default function App() {
           onMenu={() => setOverlay("menu")} onSettings={openSettings} onApplySettings={applySettings} onLaunch={launch}
           onFeedback={() => setOverlay("feedback")} onQuit={() => setOverlay("quit")} onNewTheme={() => setOverlay("theme")}
           onProfiles={() => setOverlay("profiles")} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile}
-          settings={settings} onCustomize={(f) => { setCustomFolder(f); setOverlay("customize"); }} />
+          settings={settings} onCustomize={(f) => { setCustomFolder(f); setOverlay("customize"); }}
+          covered={(overlay !== null && overlay !== "customize") || news !== null || runningGame !== undefined} />
       )}
 
       {update && view !== "intro" && view !== "boot" && (
