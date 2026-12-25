@@ -124,6 +124,7 @@ export interface Settings {
   homeBgY: number;
   homeBgDim: number;
   homeLogoDim: number; // the same for the logo picture
+  homeLive: boolean; // the logo picture moves
   hdrGames: boolean; // Windows HDR on while a game runs
 }
 

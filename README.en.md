@@ -20,6 +20,11 @@ Get the latest `ARCADE-NH_x.y.z_x64-setup.exe` from [Releases](https://github.co
 | **Quick menu (Guide button)** | **Help** |
 | ![Quick menu](docs/screenshots/quick-menu.jpg) | ![Help](docs/screenshots/help.jpg) |
 
+## New in 1.3
+
+- **Redrawn box sides:** a spine with the cover art, the name and the platform, and an opening edge with clasps and a thumb notch.
+- **The logo background moves** on the home screen; it can be turned off in Customise.
+
 ## New in 1.2
 
 - **The full logo scene in 4K** behind both pages of the home screen.

@@ -20,7 +20,7 @@ import { LevelPeek, LevelTabs, useLevelLock } from "./Levels";
 import { HomeMore } from "./HomeMore";
 import type { Tab as SettingsTab } from "./AppSettings";
 import logoMark from "../assets/logo.webp";
-import homeBg from "../assets/home-bg.webp";
+import { LiveScene } from "./LiveScene";
 
 interface Props {
   games: Game[];
@@ -235,8 +235,8 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       {settings.homeBg === "logo" && (
         // The logo scene, once behind each page: it slides along with them.
         <div className={`home-logo ${level ? "down" : ""}`} style={{ "--dim": settings.homeLogoDim ?? 0.35 } as React.CSSProperties} aria-hidden>
-          <i style={{ backgroundImage: `url("${homeBg}")` }} />
-          <i style={{ backgroundImage: `url("${homeBg}")` }} />
+          <LiveScene shown={!level} live={settings.homeLive !== false} />
+          <LiveScene shown={!!level} live={settings.homeLive !== false} />
         </div>
       )}
       <div className="home-battery"><PadBatteryIcon /></div>

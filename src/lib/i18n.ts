@@ -283,6 +283,7 @@ const EN: Record<string, string> = {
   "في صف واحد مع الباقي": "In line with the others",
   "خلفية شاشة المنصات": "Platform screen background",
   "شعار ARCADE N&H": "ARCADE N&H logo",
+  "خلفية متحركة": "Moving background",
   "HDR أثناء اللعب": "HDR while playing",
   "يشغّل HDR في ويندوز قبل اللعبة، ويرجّع الشاشة مثل ما كانت بعد إغلاقها.": "Turns on Windows HDR before the game and puts the screen back the way it was when it closes.",
   "حسب الإعدادات العامة": "As in the general settings",

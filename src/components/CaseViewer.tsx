@@ -5,9 +5,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "../types";
 import { BackCase, GameCase } from "./GameCase";
+import { BoxSides } from "./BoxSides";
 import { ButtonGlyph } from "./ButtonGlyph";
 import { IGNORED, fireAction, getRightStick, useActions } from "../input/input";
-import { caseBand } from "../lib/platforms";
 import { useBoxRatio } from "../lib/boxShape";
 import { fallbackColors } from "../lib/color";
 import { fileUrl } from "../api";
@@ -36,7 +36,7 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
   }, []);
   const H = size;
   const W = H * useBoxRatio(game, caseStyle);
-  const D = H * (caseStyle === "physical" ? 0.075 : 0.035);
+  const D = H * (caseStyle === "physical" ? 0.085 : 0.06);
 
   // Frame loop: right stick + easing.
   useEffect(() => {
@@ -101,8 +101,7 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
     target.current.z = clamp(target.current.z - Math.sign(e.deltaY) * 0.08, 0.6, 1.5);
   };
 
-  const p = caseBand(game);
-  const [ca, cb] = game.colors.length >= 2 ? game.colors : fallbackColors(game.title);
+  const [ca] = game.colors.length >= 2 ? game.colors : fallbackColors(game.title);
   const bg = fileUrl(game.background, game.updatedAt);
   const faceVars = { "--case-h": `${H}px`, "--case-w": `${W}px` } as React.CSSProperties;
 
@@ -124,20 +123,10 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
           <div className="vf" style={{ ...faceVars, width: W, height: H, transform: `rotateY(180deg) translateZ(${D / 2}px)` }}>
             <BackCase game={game} caseStyle={caseStyle} showBand={showBand} />
           </div>
-          {/* spine (left when facing the front) */}
-          {game.coverSpine ? (
-            <div className="vf v-spine" style={{ width: D, height: H, left: (W - D) / 2, transform: `rotateY(-90deg) translateZ(${W / 2}px)`, background: `center / 100% 100% url("${fileUrl(game.coverSpine, game.updatedAt)}")` }} />
-          ) : (
-          <div className="vf v-spine" style={{ width: D, height: H, left: (W - D) / 2, transform: `rotateY(-90deg) translateZ(${W / 2}px)`, background: `linear-gradient(90deg, ${cb}, ${ca} 50%, ${cb})` }}>
-            {showBand && <div className="v-spine-band" style={{ background: p.color, color: p.text }}>{p.label}</div>}
-            <div className="v-spine-title" dir="auto" style={{ fontSize: Math.max(9, D * 0.42) }}>{game.title}</div>
+          {/* spine, opening edge, top and bottom */}
+          <div className="v-sides" style={{ ...faceVars, "--thick": `${D}px`, transform: `translateZ(${D / 2}px)` } as React.CSSProperties}>
+            <BoxSides game={game} showBand={showBand} />
           </div>
-          )}
-          {/* opening edge (right) */}
-          <div className="vf v-edge" style={{ width: D, height: H, left: (W - D) / 2, transform: `rotateY(90deg) translateZ(${W / 2}px)` }} />
-          {/* top and bottom */}
-          <div className="vf v-edge" style={{ width: W, height: D, top: (H - D) / 2, transform: `rotateX(90deg) translateZ(${H / 2}px)` }} />
-          <div className="vf v-edge" style={{ width: W, height: D, top: (H - D) / 2, transform: `rotateX(-90deg) translateZ(${H / 2}px)` }} />
         </div>
         <div className="viewer-floor" style={{ width: W * 1.3 }} />
       </div>
