@@ -13,12 +13,14 @@ import still from "../assets/home-bg.webp";
 import loop from "../assets/home-live.mp4";
 
 // Read whole into memory once: jumping back to the start is then instant.
+// (Not response.blob(): the browser part writes that to disk, and refuses when
+// the drive is nearly full.) If it cannot be read, the file plays directly.
 let file: Promise<string> | null = null;
 function loopUrl(): Promise<string> {
   file ??= fetch(loop)
-    .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
-    .then((b) => URL.createObjectURL(b.type ? b : new Blob([b], { type: "video/mp4" })))
-    .catch((e) => { file = null; throw e; });
+    .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
+    .then((b) => URL.createObjectURL(new Blob([b], { type: "video/mp4" })))
+    .catch(() => loop);
   return file;
 }
 
@@ -39,7 +41,7 @@ export function LiveScene({ shown, live, paused }: { shown: boolean; live: boole
     }
     if (src) return;
     let alive = true;
-    loopUrl().then((u) => alive && setSrc(u)).catch(() => {});
+    loopUrl().then((u) => { if (alive) setSrc(u); });
     return () => { alive = false; };
   }, [live, shown, src]);
 
@@ -68,7 +70,7 @@ export function LiveScene({ shown, live, paused }: { shown: boolean; live: boole
         <video ref={video} className={ready ? "on" : ""} src={src} muted loop playsInline disablePictureInPicture
           onLoadedMetadata={(e) => { e.currentTarget.currentTime = moment; }}
           onTimeUpdate={(e) => { moment = e.currentTarget.currentTime; }}
-          onPlaying={() => setReady(true)} onError={() => setReady(false)} />
+          onPlaying={() => setReady(true)} onError={() => { setReady(false); if (src !== loop) setSrc(loop); }} />
       )}
     </i>
   );
