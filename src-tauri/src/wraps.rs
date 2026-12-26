@@ -258,7 +258,9 @@ pub fn options(game: &Game, query: Option<&str>, page: usize) -> Option<Vec<ArtO
     for (g, imgs) in found.unwrap_or_default() {
         let (front, spine, back) = sides(&imgs);
         if !front.is_empty() && (!spine.is_empty() || !back.is_empty()) {
-            v.push(set_option(front, &spine, &back, format!("{} · {}", g.title, g.platform)));
+            let mut o = set_option(front, &spine, &back, format!("{} · {}", g.title, g.platform));
+            o.url = format!("{}|{}", o.url, g.platform);
+            v.push(o);
         }
     }
     let mut seen = std::collections::HashSet::new();
@@ -279,6 +281,21 @@ fn best(game: &Game) -> Result<Option<(ArtOption, String)>, String> {
 
 /// Origin of a PC game's cover that is the PlayStation or Xbox box.
 const CONSOLE: &str = "wrap:";
+
+/// The console (our code) whose box a cover origin names: "wrap:Sony
+/// Playstation 4" -> "ps4"; "" when it is the game's own box.
+pub fn box_console(origin: &str) -> String {
+    origin.strip_prefix(CONSOLE).and_then(launchbox::platform_code).unwrap_or_default().to_string()
+}
+
+/// Origin of a full cover picked by the user: a scan's console is the last
+/// part of the option ("set|front|spine|back|Sony Playstation 4").
+pub fn picked_origin(url: &str, platform: &str) -> String {
+    match url.strip_prefix(SET).and_then(|s| s.split('|').nth(3)).filter(|p| launchbox::platform_code(p).is_some_and(|c| c != platform)) {
+        Some(p) => format!("{CONSOLE}{p}"),
+        None => "wrap".into(),
+    }
+}
 
 /// A downloaded full cover, ready to store.
 pub enum Wrap {
@@ -307,7 +324,7 @@ pub fn store(conn: &Connection, id: i64, w: &Wrap, source: &str, origin: &str, f
                     let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}_spine.jpg")));
                 }
                 // So did the PC box's back, behind a console front.
-                if back.is_none() && origin.starts_with(CONSOLE) {
+                if back.is_none() && source != "user" && origin.starts_with(CONSOLE) {
                     let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}.jpg")));
                 }
             }

@@ -728,3 +728,71 @@ fn long_links_arrive_whole() {
     println!("link of {} characters", url.len());
     assert!(got.starts_with(&format!("GET {path} ")), "{}", &got[..200.min(got.len())]);
 }
+
+#[test]
+fn discs_and_carts_are_read_but_not_fan_made_ones() {
+    use crate::launchbox::ImgKind::*;
+    let a = |t: &str| format!(r#"<a href="https://images.launchbox-app.com/x.png" data-title="Halo 2 - {t}">"#);
+    let html = ["Disc Image (Japan)", "Cart - Front Image (World)", "Fanart - Cart - Front Image", "Fanart - Disc Image", "Cart - 3D Image"].map(a).concat();
+    assert_eq!(crate::launchbox::parse_images(&html).iter().map(|x| x.kind).collect::<Vec<_>>(), vec![Disc, Cart]);
+}
+
+#[test]
+fn about_page_is_read() {
+    let html = r#"<script type="application/json" id="__NUXT_DATA__">[{"x":1},{"overview":2,"gameDevelopers":3,"gamePublishers":3,"gameGenres":6,"maxPlayers":9,"releaseDate":10,"esrbName":11},"A hero &amp; a sword.",[4],{"name":5,"key":9},"Studio One",[7],{"name":8},"Action",2,"2004-11-09",null]</script>"#;
+    let a = crate::launchbox::parse_about(html).unwrap();
+    assert_eq!((a.overview.as_str(), a.developer.as_str(), a.players.as_str(), a.released.as_str()), ("A hero & a sword.", "Studio One", "2", "2004-11-09"));
+    assert_eq!(a.genres, vec!["Action"]);
+    assert_eq!(a.rating, "");
+}
+
+#[test]
+fn manuals_match_the_game_and_its_console() {
+    use crate::contents::{manual_rank, Found};
+    let f = |id: &str, title: &str, shelf: &str| Found { id: id.into(), title: title.into(), shelves: vec![shelf.into(), "consolemanuals".into()] };
+    let r = |t: &str, p: &str, x: &Found| manual_rank(t, p, x);
+    let vc = f("ps2_Grand_Theft_Auto-_Vice_City_USA", "Grand Theft Auto Vice City (USA)", "ps2-kirklands-manual-labor");
+    assert!(r("Grand Theft Auto: Vice City", "ps2", &vc).is_some());
+    assert!(r("Grand Theft Auto: Vice City", "xboxog", &vc).is_none());
+    let stories = f("ps2_Grand_Theft_Auto-_Vice_City_Stories_USA", "Grand Theft Auto Vice City Stories (USA)", "ps2-kirklands-manual-labor");
+    assert!(r("Grand Theft Auto: Vice City", "ps2", &stories).is_none());
+    let xb = f("xboxmanual_Grand_Theft_Auto_Vice_City", "XBOX Manual: Grand Theft Auto - Vice City", "xboxmanuals");
+    assert!(r("Grand Theft Auto: Vice City", "xboxog", &xb).is_some());
+    let cb = f("crash-bandicoot-playstation-manual", "Crash Bandicoot PlayStation Manual", "playstationmanuals");
+    assert!(r("Crash Bandicoot", "ps1", &cb).is_some());
+    assert!(r("Crash Bandicoot 2", "ps1", &cb).is_none());
+    // The American copy comes before the Japanese one.
+    let jp = f("gta-vc-jp", "Grand Theft Auto Vice City (Japanese, PlayStation 2)", "sonyplaystation2manuals");
+    assert!(r("Grand Theft Auto: Vice City", "ps2", &vc) < r("Grand Theft Auto: Vice City", "ps2", &jp));
+}
+
+#[test]
+fn a_flat_disc_picture_becomes_a_round_disc_with_a_hole() {
+    let img = image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(600, 400, image::Rgb([200, 30, 30])));
+    let (cut, d) = crate::art::disc_picture(&img, true);
+    let d = d.to_rgba8();
+    assert!(cut && d.dimensions() == (400, 400));
+    let a = |x, y| d.get_pixel(x, y).0[3];
+    assert_eq!((a(0, 0), a(200, 200), a(200, 60)), (0, 0, 255));
+    // A flat picture for a cartridge stays whole: it is the label.
+    assert!(!crate::art::disc_picture(&img, false).0);
+}
+
+#[test]
+fn the_console_of_a_worn_box_is_known() {
+    use crate::wraps::{box_console, picked_origin};
+    assert_eq!(box_console("wrap:Sony Playstation 4"), "ps4");
+    assert_eq!(box_console("wrap"), "");
+    assert_eq!(picked_origin("set|a|b|c|Sony Playstation 4", "pc"), "wrap:Sony Playstation 4");
+    assert_eq!(picked_origin("set|a|b|c|Sony Playstation 2", "ps2"), "wrap");
+    assert_eq!(picked_origin("https://x/y.png", "pc"), "wrap");
+}
+
+/// Live lookup (network): `cargo test --lib box_contents_live -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn box_contents_live() {
+    for (t, p) in [("God of War II", "ps2"), ("Crash Bandicoot", "ps1"), ("Halo 3", "x360"), ("Halo 2", "xboxog"), ("Super Mario World", "snes"), ("Metroid Prime", "gamecube"), ("Gran Turismo 4", "ps2"), ("Resident Evil 4", "ps2"), ("The Legend of Zelda: Ocarina of Time", "n64"), ("Uncharted 2: Among Thieves", "ps3")] {
+        println!("{t} [{p}] -> {:?}", crate::contents::find_manual(t, p));
+    }
+}

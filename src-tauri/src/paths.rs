@@ -60,6 +60,22 @@ pub fn spine_cover(id: i64) -> Option<String> {
     let p = back_dir().join(format!("{id}_spine.jpg"));
     p.is_file().then(|| p.to_string_lossy().into_owned())
 }
+/// Picture of the game's disc or cartridge: a cut-out with see-through
+/// corners (.png), or a flat picture for a cartridge's label (.jpg).
+pub fn disc_art(id: i64) -> Option<String> {
+    ["png", "jpg"].iter().map(|e| back_dir().join(format!("{id}_disc.{e}"))).find(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned())
+}
+/// Marks a disc the user set or removed: automatic filling leaves it alone.
+fn own_disc_mark(id: i64) -> PathBuf {
+    back_dir().join(format!("{id}_disc.user"))
+}
+pub fn set_own_disc(id: i64) {
+    let _ = std::fs::create_dir_all(back_dir());
+    let _ = std::fs::write(own_disc_mark(id), "");
+}
+pub fn is_own_disc(id: i64) -> bool {
+    own_disc_mark(id).is_file()
+}
 pub fn icons_dir() -> PathBuf {
     covers_dir().join("_icons")
 }

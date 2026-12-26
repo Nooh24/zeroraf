@@ -346,6 +346,81 @@ pub async fn set_back_from_bytes(app: AppHandle, id: i64, data: String) -> R<Gam
     .await
 }
 
+/// The bytes of a picture from a file, a link or pasted data; None = remove.
+fn picture_bytes(path: Option<String>, url: Option<String>, data: Option<String>) -> R<Option<Vec<u8>>> {
+    Ok(if let Some(p) = path {
+        Some(std::fs::read(&p).map_err(|e| format!("{p}: {e}"))?)
+    } else if let Some(u) = url {
+        Some(covers::download(u.trim())?)
+    } else if let Some(d) = data {
+        Some(base64::engine::general_purpose::STANDARD.decode(d.trim()).map_err(|e| e.to_string())?)
+    } else {
+        None
+    })
+}
+
+/// The picture of the disc or cartridge; nothing = remove (it is then drawn
+/// from the cover, and stays that way).
+#[tauri::command]
+pub async fn set_disc(app: AppHandle, id: i64, path: Option<String>, url: Option<String>, data: Option<String>) -> R<Game> {
+    blocking(&app, move |app| {
+        let bytes = picture_bytes(path, url, data)?;
+        let state = app.state::<AppState>();
+        let conn = state.db.lock().unwrap();
+        match bytes {
+            Some(b) => crate::art::apply_disc(&conn, id, &b, crate::contents::on_disc(&db::get_game(&conn, id)?))?,
+            None => {
+                crate::art::clear_disc(id);
+                db::touch(&conn, id)?;
+            }
+        }
+        paths::set_own_disc(id);
+        db::get_game(&conn, id)
+    })
+    .await
+}
+
+/// Only the side of the box; nothing = remove.
+#[tauri::command]
+pub async fn set_spine(app: AppHandle, id: i64, path: Option<String>, url: Option<String>, data: Option<String>) -> R<Game> {
+    blocking(&app, move |app| {
+        let bytes = picture_bytes(path, url, data)?;
+        let state = app.state::<AppState>();
+        let conn = state.db.lock().unwrap();
+        match bytes {
+            Some(b) => crate::art::apply_spine(id, &image::load_from_memory(&b).map_err(|e| format!("الصورة غير صالحة: {e}"))?)?,
+            None => {
+                let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}_spine.jpg")));
+            }
+        }
+        paths::set_own_box(id);
+        db::touch(&conn, id)?;
+        db::get_game(&conn, id)
+    })
+    .await
+}
+
+/// The disc of a game whose box is being opened, looked up the first time.
+/// None = nothing new.
+#[tauri::command]
+pub async fn box_disc(app: AppHandle, id: i64) -> R<Option<Game>> {
+    blocking(&app, move |app| crate::contents::fill_disc(&app.state::<AppState>().db, id)).await
+}
+
+/// The booklet in the box: the scanned manual, or what is known of the game.
+#[tauri::command]
+pub async fn box_booklet(app: AppHandle, id: i64) -> R<crate::contents::Booklet> {
+    blocking(&app, move |app| {
+        let (game, on) = {
+            let state = app.state::<AppState>();
+            let conn = state.db.lock().unwrap();
+            (db::get_game(&conn, id)?, db::get_settings(&conn).auto_art)
+        };
+        Ok(if on { crate::contents::booklet(&game) } else { Default::default() })
+    })
+    .await
+}
+
 /// Full cover (back | spine | front) from a file, a link (or one of the
 /// picker's options) or pasted bytes; nothing = remove.
 #[tauri::command]
@@ -353,9 +428,12 @@ pub async fn set_wrap(app: AppHandle, id: i64, path: Option<String>, url: Option
     blocking(&app, move |app| {
         use crate::wraps::{self, Wrap};
         let state = app.state::<AppState>();
+        let mut origin = "wrap".to_string();
         let wrap = if let Some(p) = path {
             Wrap::Full(std::fs::read(&p).map_err(|e| format!("{p}: {e}"))?)
         } else if let Some(u) = url {
+            let platform = db::get_game(&state.db.lock().unwrap(), id)?.platform;
+            origin = wraps::picked_origin(u.trim(), &platform);
             wraps::fetch(u.trim())?
         } else if let Some(d) = data {
             Wrap::Full(base64::engine::general_purpose::STANDARD.decode(d.trim()).map_err(|e| e.to_string())?)
@@ -369,7 +447,7 @@ pub async fn set_wrap(app: AppHandle, id: i64, path: Option<String>, url: Option
             return db::get_game(&conn, id);
         };
         let conn = state.db.lock().unwrap();
-        wraps::store(&conn, id, &wrap, "user", "wrap", true)?;
+        wraps::store(&conn, id, &wrap, "user", &origin, true)?;
         paths::set_own_box(id);
         db::get_game(&conn, id)
     })

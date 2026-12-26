@@ -9,6 +9,7 @@ mod extras;
 mod commands;
 mod covers;
 mod db;
+mod contents;
 mod discord;
 mod launchbox;
 mod kiosk;
@@ -213,6 +214,10 @@ pub fn run() {
             commands::app_version,
             commands::quit_app,
             commands::set_wrap,
+            commands::set_disc,
+            commands::set_spine,
+            commands::box_disc,
+            commands::box_booklet,
             commands::ra_check,
         ])
         .build(tauri::generate_context!())

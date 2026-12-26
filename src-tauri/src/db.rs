@@ -109,6 +109,8 @@ pub fn open_at(path: &std::path::Path) -> DbResult<Connection> {
     let _ = conn.execute("ALTER TABLE games ADD COLUMN adult INTEGER NOT NULL DEFAULT 0", []);
     // 1.2.0: Windows HDR while the game runs ('' = as in the settings, 'on', 'off').
     let _ = conn.execute("ALTER TABLE games ADD COLUMN hdr TEXT NOT NULL DEFAULT ''", []);
+    // 1.5.0: the kind of box a game is shown in ('' = by its cover and console).
+    let _ = conn.execute("ALTER TABLE games ADD COLUMN box_case TEXT NOT NULL DEFAULT ''", []);
     conn.execute_batch(
         r#"
         CREATE TABLE IF NOT EXISTS sessions (
@@ -189,7 +191,7 @@ fn keep_old_backs(conn: &Connection) {
 const GAME_COLS: &str = "id, source, source_id, title, platform, launch_type, launch_target, args, work_dir, \
     run_as_admin, pre_script, post_script, install_dir, install_size, region, serial, tags, badges, favorite, \
     hidden, installed, cover_full, cover_thumb, cover_source, background, colors, emulator_id, core, rom_path, \
-    playtime, last_played, added_at, updated_at, merged_into, status, rating, bg_x, bg_y, adult, cover_origin, hdr";
+    playtime, last_played, added_at, updated_at, merged_into, status, rating, bg_x, bg_y, adult, cover_origin, hdr, box_case";
 /// Number of columns in GAME_COLS (queries that select more read after them).
 fn game_col_count() -> usize {
     GAME_COLS.split(',').count()
@@ -246,6 +248,9 @@ fn row_to_game(r: &Row) -> rusqlite::Result<Game> {
         bg_y: r.get(37)?,
         adult: r.get::<_, i64>(38)? != 0,
         hdr: r.get(40)?,
+        box_case: r.get(41)?,
+        box_from: crate::wraps::box_console(&r.get::<_, String>(39)?),
+        disc_art: crate::paths::disc_art(r.get(0)?),
         box_scan: crate::covers::is_box_scan(&r.get::<_, String>(39)?),
     })
 }
@@ -273,7 +278,7 @@ pub fn update_game_user(conn: &Connection, g: &Game) -> DbResult<Game> {
     conn.execute(
         "UPDATE games SET title=?2, platform=?3, launch_target=?4, args=?5, work_dir=?6, run_as_admin=?7,
             pre_script=?8, post_script=?9, tags=?10, favorite=?11, hidden=?12, emulator_id=?13, core=?14,
-            rom_path=?15, playtime=?16, updated_at=?17, status=?21, rating=?22, bg_x=?23, bg_y=?24, adult=?25, hdr=?26,
+            rom_path=?15, playtime=?16, updated_at=?17, status=?21, rating=?22, bg_x=?23, bg_y=?24, adult=?25, hdr=?26, box_case=?27,
             title_locked = title_locked OR ?18, platform_locked = platform_locked OR ?19,
             launch_locked = launch_locked OR ?20
          WHERE id=?1",
@@ -282,7 +287,7 @@ pub fn update_game_user(conn: &Connection, g: &Game) -> DbResult<Game> {
             g.pre_script, g.post_script, to_json(&g.tags), g.favorite as i64, g.hidden as i64,
             g.emulator_id, g.core, g.rom_path, g.playtime.max(0), now(),
             title_locked, platform_locked, launch_locked, g.status, g.rating.clamp(0, 5),
-            g.bg_x.clamp(0.0, 100.0), g.bg_y.clamp(0.0, 100.0), g.adult as i64, g.hdr
+            g.bg_x.clamp(0.0, 100.0), g.bg_y.clamp(0.0, 100.0), g.adult as i64, g.hdr, g.box_case
         ],
     )
     .map_err(e)?;

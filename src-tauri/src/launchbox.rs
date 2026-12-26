@@ -29,6 +29,8 @@ pub enum ImgKind {
     FrontReconstructed,
     Back,
     Spine,
+    Disc,
+    Cart,
     Fanart,
     Screenshot,
     TitleScreen,
@@ -163,7 +165,7 @@ pub fn parse_images(html: &str) -> Vec<LbImage> {
         } else {
             String::new()
         };
-        let kind = if title.contains("Fanart - Box") {
+        let kind = if title.contains("Fanart - Box") || title.contains("Fanart - Cart") || title.contains("Fanart - Disc") {
             ImgKind::Other
         } else if title.contains("Box - Front - Reconstructed") {
             ImgKind::FrontReconstructed
@@ -173,6 +175,10 @@ pub fn parse_images(html: &str) -> Vec<LbImage> {
             ImgKind::Back
         } else if title.contains("Box - Spine Image") {
             ImgKind::Spine
+        } else if title.contains(" - Disc Image") {
+            ImgKind::Disc
+        } else if title.contains(" - Cart - Front Image") {
+            ImgKind::Cart
         } else if title.contains("Fanart - Background") {
             ImgKind::Fanart
         } else if title.contains("Screenshot - Gameplay") {
@@ -301,7 +307,58 @@ pub fn everything(title: &str, platform: &str) -> Vec<LbGame> {
 }
 
 pub fn images(game_id: &str) -> Result<Vec<LbImage>, String> {
-    cached(&format!("i2_{game_id}"), || Ok(parse_images(&fetch(&format!("{SITE}/games/images/{}", encode(game_id)))?)))
+    cached(&format!("i3_{game_id}"), || Ok(parse_images(&fetch(&format!("{SITE}/games/images/{}", encode(game_id)))?)))
+}
+
+/// What the site writes about a game, for its booklet.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LbAbout {
+    pub overview: String,
+    pub developer: String,
+    pub publisher: String,
+    pub released: String,
+    pub players: String,
+    pub rating: String,
+    pub genres: Vec<String>,
+}
+
+/// The page's data: one flat list where every value is an index into the list.
+pub fn parse_about(html: &str) -> Option<LbAbout> {
+    use serde_json::Value;
+    let data = &html[html.find("id=\"__NUXT_DATA__\"")?..];
+    let all: Vec<Value> = serde_json::from_str(between(data, ">", "</script>")?).ok()?;
+    let page = all.iter().find_map(|v| v.as_object().filter(|o| o.contains_key("overview") && o.contains_key("gameDevelopers")))?;
+    let at = |v: Option<&Value>| v.and_then(Value::as_u64).and_then(|i| all.get(i as usize));
+    let text = |v: Option<&Value>| match at(v) {
+        Some(Value::String(s)) => unescape(s),
+        Some(Value::Number(n)) => n.to_string(),
+        _ => String::new(),
+    };
+    let names = |key: &str| -> Vec<String> {
+        let list = at(page.get(key)).and_then(Value::as_array).cloned().unwrap_or_default();
+        list.iter().filter_map(|i| at(Some(i))?.as_object()).map(|o| text(o.get("name"))).filter(|s| !s.is_empty()).collect()
+    };
+    Some(LbAbout {
+        overview: text(page.get("overview")),
+        developer: names("gameDevelopers").into_iter().next().unwrap_or_default(),
+        publisher: names("gamePublishers").pop().unwrap_or_default(),
+        released: text(page.get("releaseDate")),
+        players: text(page.get("maxPlayers")),
+        rating: at(page.get("esrbName")).and_then(Value::as_object).map(|o| text(o.get("name"))).unwrap_or_default(),
+        genres: names("gameGenres"),
+    })
+}
+
+pub fn about(game_id: &str) -> Result<Option<LbAbout>, String> {
+    let v = cached(&format!("a1_{game_id}"), || Ok(parse_about(&fetch(&format!("{SITE}/games/details/{}", encode(game_id)))?).into_iter().collect::<Vec<_>>()))?;
+    Ok(v.into_iter().next())
+}
+
+/// Our code of a LaunchBox platform name.
+pub fn platform_code(name: &str) -> Option<&'static str> {
+    const CODES: [&str; 26] = ["ps1", "ps2", "ps3", "ps4", "ps5", "psp", "vita", "xboxog", "x360", "xone", "xseries", "gamecube", "wii", "wiiu", "switch", "3ds", "nds", "gba", "gb", "snes", "nes", "n64", "genesis", "saturn", "dreamcast", "pc"];
+    CODES.into_iter().find(|c| platform_names(c).is_some_and(|l| l.iter().any(|n| n.eq_ignore_ascii_case(name))))
 }
 
 /// LaunchBox platform names for one of our platform codes (None = any).

@@ -70,7 +70,7 @@ pub fn search(key: &str, game: &Game, query: Option<&str>, kind: Kind, page: usi
     let (what, filter) = match kind {
         Kind::Cover => ("grids", format!("?dimensions={GRID_DIMENSIONS}&types=static")),
         Kind::Background => ("heroes", "?types=static".to_string()),
-        Kind::Back => return Ok(vec![]),
+        Kind::Back | Kind::Disc | Kind::Spine => return Ok(vec![]),
     };
     let filter = format!("{filter}&page={page}");
     let custom_query = query.map(str::trim).filter(|q| !q.is_empty() && *q != game.title);

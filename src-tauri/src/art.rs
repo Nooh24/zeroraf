@@ -31,6 +31,9 @@ pub enum Kind {
     Cover,
     Background,
     Back,
+    /// The disc, or the cartridge.
+    Disc,
+    Spine,
 }
 
 impl Kind {
@@ -38,6 +41,8 @@ impl Kind {
         match s {
             "background" => Kind::Background,
             "back" => Kind::Back,
+            "disc" => Kind::Disc,
+            "spine" => Kind::Spine,
             _ => Kind::Cover,
         }
     }
@@ -376,7 +381,7 @@ fn libretro(game: &Game, query: Option<&str>, kind: Kind, loose: bool) -> Vec<Ar
     let folders: &[&str] = match kind {
         Kind::Cover => &["Named_Boxarts/"],
         Kind::Background => &["Named_Snaps/", "Named_Titles/"],
-        Kind::Back => return vec![],
+        Kind::Back | Kind::Disc | Kind::Spine => return vec![],
     };
     // name key -> paths
     let mut by_key: HashMap<String, Vec<&String>> = HashMap::new();
@@ -434,6 +439,8 @@ fn lb_kinds(kind: Kind) -> &'static [ImgKind] {
         Kind::Cover => &[ImgKind::Front, ImgKind::FrontReconstructed],
         Kind::Background => &[ImgKind::Fanart, ImgKind::Screenshot, ImgKind::TitleScreen],
         Kind::Back => &[ImgKind::Back],
+        Kind::Disc => &[ImgKind::Disc, ImgKind::Cart],
+        Kind::Spine => &[ImgKind::Spine],
     }
 }
 
@@ -470,7 +477,7 @@ pub fn lb_page(game: &Game, query: Option<&str>, page: usize) -> Option<Vec<(lau
 /// first; None when there is nothing more.
 pub fn options(game: &Game, kind: Kind, sgdb_key: &str, query: Option<&str>, page: usize) -> Option<Vec<ArtOption>> {
     let found = lb_page(game, query, page);
-    let sg = if sgdb_key.trim().is_empty() { vec![] } else { sgdb::search(sgdb_key, game, query, kind, page, false).unwrap_or_default() };
+    let sg = if sgdb_key.trim().is_empty() || !matches!(kind, Kind::Cover | Kind::Background) { vec![] } else { sgdb::search(sgdb_key, game, query, kind, page, false).unwrap_or_default() };
     if page > 0 && found.is_none() && sg.is_empty() {
         return None;
     }
@@ -497,7 +504,7 @@ pub fn options(game: &Game, kind: Kind, sgdb_key: &str, query: Option<&str>, pag
         v.extend(steam());
     }
     v.extend(lb);
-    if page == 0 && kind != Kind::Back && !steam_first {
+    if page == 0 && kind == Kind::Cover {
         v.extend(steam());
     }
     if page == 0 && kind == Kind::Background {
@@ -579,6 +586,79 @@ pub fn apply_spine(id: i64, img: &image::DynamicImage) -> Result<(), String> {
     let mut w = std::io::BufWriter::new(file);
     let jpg = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut w, 90);
     image::DynamicImage::ImageRgb8(img.to_rgb8()).write_with_encoder(jpg).map_err(|e| e.to_string())
+}
+
+/// Save the picture of the disc (`round`) or cartridge. A disc always ends up
+/// as a cut-out: trimmed to its edge, round, with its hole. A cartridge stays
+/// a cut-out if it is one; a flat picture becomes its label.
+pub fn apply_disc(conn: &Connection, id: i64, bytes: &[u8], round: bool) -> Result<(), String> {
+    let img = image::load_from_memory(bytes).map_err(|e| format!("الصورة غير صالحة: {e}"))?;
+    paths::ensure_dirs().map_err(|e| e.to_string())?;
+    let (cut, img) = disc_picture(&img, round);
+    clear_disc(id);
+    let dest = paths::back_dir().join(format!("{id}_disc.{}", if cut { "png" } else { "jpg" }));
+    let file = std::fs::File::create(&dest).map_err(|e| e.to_string())?;
+    let mut w = std::io::BufWriter::new(file);
+    if cut {
+        img.write_to(&mut w, image::ImageFormat::Png).map_err(|e| e.to_string())?;
+    } else {
+        let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut w, 90);
+        image::DynamicImage::ImageRgb8(img.to_rgb8()).write_with_encoder(enc).map_err(|e| e.to_string())?;
+    }
+    db::touch(conn, id)
+}
+
+pub fn clear_disc(id: i64) {
+    for e in ["png", "jpg"] {
+        let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}_disc.{e}")));
+    }
+}
+
+/// The picture to keep, and whether it is a cut-out (has see-through parts).
+pub fn disc_picture(img: &image::DynamicImage, round: bool) -> (bool, image::DynamicImage) {
+    const SIZE: u32 = 1000;
+    let mut px = img.to_rgba8();
+    let (w, h) = px.dimensions();
+    let corners = [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)];
+    let cut = corners.iter().filter(|(x, y)| px.get_pixel(*x, *y).0[3] < 40).count() >= 3;
+    if cut {
+        // Trim the empty margin.
+        let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
+        for (x, y, p) in px.enumerate_pixels() {
+            if p.0[3] > 60 {
+                (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+            }
+        }
+        if x1 > x0 && y1 > y0 {
+            px = image::imageops::crop_imm(&px, x0, y0, x1 - x0 + 1, y1 - y0 + 1).to_image();
+        }
+    }
+    let (w, h) = px.dimensions();
+    let shape = w as f32 / h as f32;
+    // A cut-out that is not round (a PSP disc in its shell) stays as it is.
+    let round = round && !(cut && !(0.93..1.07).contains(&shape));
+    let mut img = image::DynamicImage::ImageRgba8(px);
+    if round {
+        let d = w.min(h);
+        img = if cut { img.resize_exact(d.min(SIZE), d.min(SIZE), image::imageops::FilterType::Lanczos3) } else { img.resize_to_fill(d.min(SIZE), d.min(SIZE), image::imageops::FilterType::Lanczos3) };
+        let mut px = img.to_rgba8();
+        let r = px.width() as f32 / 2.0;
+        // A disc is 120 mm across and its hole 15 mm. A square cut-out (a PSP
+        // disc in its shell) has corners far outside the circle: left alone.
+        let solid = px.get_pixel((r * 0.27) as u32, (r * 0.27) as u32).0[3] > 200;
+        if !(cut && solid) {
+            for (x, y, p) in px.enumerate_pixels_mut() {
+                let at = ((x as f32 + 0.5 - r).powi(2) + (y as f32 + 0.5 - r).powi(2)).sqrt();
+                let keep = (r - at).clamp(0.0, 1.0) * (at - r * 0.125 + 0.5).clamp(0.0, 1.0);
+                p.0[3] = (p.0[3] as f32 * keep) as u8;
+            }
+        }
+        return (true, image::DynamicImage::ImageRgba8(px));
+    }
+    if img.width().max(img.height()) > SIZE {
+        img = img.resize(SIZE, SIZE, image::imageops::FilterType::Lanczos3);
+    }
+    (cut, img)
 }
 
 /// A full cover: the picture is wrapped around the box as one piece (its

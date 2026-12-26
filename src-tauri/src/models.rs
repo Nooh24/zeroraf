@@ -41,6 +41,15 @@ pub struct Game {
     /// Spine cut from a full cover (back | spine | front), if one was set.
     #[serde(default)]
     pub cover_spine: Option<String>,
+    /// The game's own disc or cartridge (see paths::disc_art).
+    #[serde(default)]
+    pub disc_art: Option<String>,
+    /// Console whose box a PC game wears ("ps4"), "" when it is its own.
+    #[serde(default)]
+    pub box_from: String,
+    /// Kind of box the user chose for it: a platform code, "" = automatic.
+    #[serde(default)]
+    pub box_case: String,
     /// The cover is a scan of the real box (its own platform strip included),
     /// so the app shows it whole and draws no strip of its own.
     #[serde(default)]
