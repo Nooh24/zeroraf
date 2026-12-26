@@ -23,16 +23,41 @@ pub fn on_disc(g: &Game) -> bool {
     !matches!(shown_platform(g), "switch" | "vita" | "nds" | "3ds" | "nes" | "snes" | "n64" | "genesis" | "gba" | "gb" | "retro")
 }
 
-/// This very game on LaunchBox: on the console of its box, else on its own.
-fn entry(g: &Game) -> Option<LbGame> {
-    let on = |p: &str| launchbox::find(&g.title, p).into_iter().map(|(_, l)| l).find(|l| same_game(&g.title, &l.title));
-    on(shown_platform(g)).or_else(|| (shown_platform(g) != g.platform).then(|| on(&g.platform)).flatten())
+/// Consoles of today, whose games come out on all of them: a PC game has no
+/// disc of its own, so its PlayStation or Xbox one is shown.
+const TODAY: [&str; 7] = ["ps4", "xone", "ps5", "xseries", "x360", "ps3", "pc"];
+
+/// Where to look for a game, best first: the console of its box, its own, then
+/// (games of today only) the others, those of the same maker first.
+pub fn where_to_look(shown: &str, own: &str) -> Vec<String> {
+    let mut out = vec![shown.to_string()];
+    if own != shown {
+        out.push(own.to_string());
+    }
+    if TODAY.contains(&shown) {
+        let xbox = |p: &str| p.starts_with('x');
+        let mut rest: Vec<&str> = TODAY.into_iter().filter(|p| *p != shown && *p != own).collect();
+        rest.sort_by_key(|p| shown != "pc" && xbox(p) != xbox(shown));
+        out.extend(rest.into_iter().map(String::from));
+    }
+    out
+}
+
+/// This very game on LaunchBox, on each console it is looked for on.
+fn entries(g: &Game) -> Vec<LbGame> {
+    let all: Vec<LbGame> = launchbox::find(&g.title, "any").into_iter().map(|(_, l)| l).filter(|l| same_game(&g.title, &l.title)).collect();
+    where_to_look(shown_platform(g), &g.platform)
+        .iter()
+        .filter_map(|p| all.iter().find(|l| launchbox::platform_code(&l.platform) == Some(p.as_str())).cloned())
+        .collect()
 }
 
 fn disc_url(g: &Game) -> Option<String> {
     let kind = if on_disc(g) { ImgKind::Disc } else { ImgKind::Cart };
-    let imgs = launchbox::images(&entry(g)?.id).ok()?;
-    launchbox::pick(&imgs, &[kind]).into_iter().next().map(|i| i.url)
+    entries(g).iter().take(5).find_map(|e| {
+        let imgs = launchbox::images(&e.id).ok()?;
+        launchbox::pick(&imgs, &[kind]).into_iter().next().map(|i| i.url)
+    })
 }
 
 /// Fetch the disc of one game, unless it has one or the user removed it.
@@ -96,7 +121,7 @@ pub fn booklet(g: &Game) -> Booklet {
     if let Ok(Some(m)) = manual(g) {
         return Booklet { manual: Some(m), ..Default::default() };
     }
-    let Some(e) = entry(g) else { return Booklet::default() };
+    let Some(e) = entries(g).into_iter().next() else { return Booklet::default() };
     let shots = launchbox::images(&e.id).map(|i| launchbox::pick(&i, &[ImgKind::Screenshot, ImgKind::TitleScreen])).unwrap_or_default();
     Booklet { manual: None, about: launchbox::about(&e.id).ok().flatten(), shots: shots.into_iter().take(8).map(|i| i.url).collect() }
 }

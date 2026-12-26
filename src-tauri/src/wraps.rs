@@ -288,6 +288,21 @@ pub fn box_console(origin: &str) -> String {
     origin.strip_prefix(CONSOLE).and_then(launchbox::platform_code).unwrap_or_default().to_string()
 }
 
+/// The console whose strip is at the top of a front: PS4 blue, Xbox One green.
+pub fn strip_console(front: &image::RgbImage) -> Option<&'static str> {
+    let (w, h) = front.dimensions();
+    let (mut blue, mut green, mut all) = (0u32, 0u32, 0u32);
+    for y in (h / 50..h / 14).step_by(2) {
+        for x in (w / 30..w - w / 30).step_by(3) {
+            let [r, g, b] = front.get_pixel(x, y).0.map(i32::from);
+            all += 1;
+            blue += (b > 130 && b > r * 3 / 2 && b * 10 > g * 12) as u32;
+            green += (g > 90 && g > r * 3 / 2 && g > b * 3 / 2) as u32;
+        }
+    }
+    if all == 0 { None } else if blue * 10 > all * 6 { Some("ps4") } else if green * 10 > all * 6 { Some("xone") } else { None }
+}
+
 /// Origin of a full cover picked by the user: a scan's console is the last
 /// part of the option ("set|front|spine|back|Sony Playstation 4").
 pub fn picked_origin(url: &str, platform: &str) -> String {

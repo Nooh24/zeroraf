@@ -110,7 +110,9 @@ pub fn open_at(path: &std::path::Path) -> DbResult<Connection> {
     // 1.2.0: Windows HDR while the game runs ('' = as in the settings, 'on', 'off').
     let _ = conn.execute("ALTER TABLE games ADD COLUMN hdr TEXT NOT NULL DEFAULT ''", []);
     // 1.5.0: the kind of box a game is shown in ('' = by its cover and console).
-    let _ = conn.execute("ALTER TABLE games ADD COLUMN box_case TEXT NOT NULL DEFAULT ''", []);
+    if conn.execute("ALTER TABLE games ADD COLUMN box_case TEXT NOT NULL DEFAULT ''", []).is_ok() {
+        box_of_older_covers(&conn);
+    }
     conn.execute_batch(
         r#"
         CREATE TABLE IF NOT EXISTS sessions (
@@ -187,6 +189,20 @@ fn keep_old_backs(conn: &Connection) {
 
 // ---------------------------------------------------------------------------
 // Games
+
+/// Full covers picked before 1.5.0 did not say whose box they are: for PC
+/// games the coloured strip at the top tells (once, when the column is added).
+fn box_of_older_covers(conn: &Connection) {
+    let rows: Vec<(i64, String)> = conn
+        .prepare("SELECT id, cover_thumb FROM games WHERE platform='pc' AND cover_origin='wrap' AND cover_thumb IS NOT NULL")
+        .and_then(|mut q| q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect())
+        .unwrap_or_default();
+    for (id, thumb) in rows {
+        if let Some(console) = image::open(thumb).ok().and_then(|i| crate::wraps::strip_console(&i.to_rgb8())) {
+            let _ = conn.execute("UPDATE games SET box_case=?2 WHERE id=?1", params![id, console]);
+        }
+    }
+}
 
 const GAME_COLS: &str = "id, source, source_id, title, platform, launch_type, launch_target, args, work_dir, \
     run_as_admin, pre_script, post_script, install_dir, install_size, region, serial, tags, badges, favorite, \

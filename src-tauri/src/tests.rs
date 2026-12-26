@@ -789,6 +789,26 @@ fn the_console_of_a_worn_box_is_known() {
 }
 
 #[test]
+fn a_game_is_looked_for_on_consoles_of_its_time() {
+    use crate::contents::where_to_look;
+    assert_eq!(where_to_look("ps1", "ps1"), ["ps1"]);
+    assert_eq!(where_to_look("snes", "pc"), ["snes", "pc"]);
+    let xbox = where_to_look("x360", "x360");
+    assert_eq!(xbox[..3], ["x360", "xone", "xseries"]);
+    assert_eq!(where_to_look("ps4", "pc")[..3], ["ps4", "pc", "ps5"]);
+    assert_eq!(where_to_look("pc", "pc")[..2], ["pc", "ps4"]);
+}
+
+#[test]
+fn the_strip_tells_the_console() {
+    let art = |x: u32, y: u32| image::Rgb([(x * 7 % 250) as u8, (y * 5 % 250) as u8, 90]);
+    let with = |c: [u8; 3]| image::RgbImage::from_fn(400, 500, |x, y| if y < 45 { image::Rgb(if x < 90 { [255; 3] } else { c }) } else { art(x, y) });
+    assert_eq!(crate::wraps::strip_console(&with([0, 92, 185])), Some("ps4"));
+    assert_eq!(crate::wraps::strip_console(&with([16, 124, 16])), Some("xone"));
+    assert_eq!(crate::wraps::strip_console(&with([245, 245, 245])), None);
+}
+
+#[test]
 fn scanner_bars_are_cut_from_a_manual_cover() {
     let page = |x: u32, y: u32| image::Rgb([(x * 7 % 250) as u8, (y * 5 % 250) as u8, 90]);
     let barred = image::RgbImage::from_fn(700, 500, |x, y| if (180..520).contains(&x) { page(x, y) } else { image::Rgb([0, 0, 0]) });

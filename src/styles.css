@@ -1506,3 +1506,6 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
   width: min(var(--case-h) * var(--ar, 0.64), 106%); height: auto; aspect-ratio: var(--ar, 0.64); max-height: 100%;
 }
 .picker-case .case, .details-case .case { bottom: auto; top: 0; }
+/* The raised icon stays clear of the buttons at the top. */
+.home-stage.simple { margin-top: max(var(--home-top, 20vh), 172px); }
+@media (max-height: 760px) { .home-stage.simple { margin-top: max(var(--home-top, 20vh), 128px); } }
