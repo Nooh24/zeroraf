@@ -2,6 +2,7 @@
 // games shelf each have their own panel; on the platform screen it also
 // customises the selected folder. Changes show at once and are saved on close.
 
+import { LAYOUTS } from "../lib/layouts";
 import { useRef } from "react";
 import type { FolderStyle, Settings, ShelfLayout } from "../types";
 import { api, fileUrl } from "../api";
@@ -102,9 +103,7 @@ export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, f
       {range("حجم العلب", "shelfSize", 0.3, 0.62, 0.01, share)}
       <Field label="شكل الرف">
         <select data-nav value={s.shelfLayout} onChange={(e) => set("shelfLayout", e.target.value as ShelfLayout)}>
-          <option value="arc">قوس ثلاثي الأبعاد (الألعاب تلتف للخلف)</option>
-          <option value="big">علب كبيرة (لعبة واحدة بحجم كبير)</option>
-          <option value="coverflow">كلاسيكي (Cover Flow)</option>
+          {LAYOUTS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
       </Field>
       <Field label="اللعبة المختارة">

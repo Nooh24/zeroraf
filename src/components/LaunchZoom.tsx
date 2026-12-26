@@ -12,7 +12,7 @@ export interface ZoomFrom { game: Game; x: number; y: number; h: number }
 
 /** Where the selected box is on the screen (the middle when it isn't shown). */
 export function zoomFrom(game: Game): ZoomFrom {
-  const r = document.querySelector(".shelf-item.selected .case")?.getBoundingClientRect();
+  const r = document.querySelector(".shelf-item.selected .case, .grid-item.selected .case")?.getBoundingClientRect();
   if (r && r.height > 40) return { game, x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height };
   return { game, x: innerWidth / 2, y: innerHeight * 0.45, h: innerHeight * 0.48 };
 }

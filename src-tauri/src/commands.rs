@@ -551,6 +551,50 @@ pub fn retroarch_cores(state: State<'_, AppState>, emulator_id: i64) -> R<Vec<St
 // System
 
 #[tauri::command]
+pub async fn emulators_page(app: AppHandle) -> R<crate::emudl::Page> {
+    blocking(&app, |app| crate::emudl::page(app)).await
+}
+
+/// Download or update one of the listed emulators. False = already the newest.
+#[tauri::command]
+pub async fn download_emulator(app: AppHandle, preset: String) -> R<bool> {
+    not_locked()?;
+    blocking(&app, move |app| crate::emudl::download(app, &preset)).await
+}
+
+#[tauri::command]
+pub fn cancel_emulator_download() {
+    crate::emudl::cancel();
+}
+
+#[tauri::command]
+pub async fn open_emulator(app: AppHandle, id: i64) -> R<()> {
+    not_locked()?;
+    blocking(&app, move |app| crate::emudl::open(app, id)).await
+}
+
+#[tauri::command]
+pub async fn remove_emulator(app: AppHandle, id: i64) -> R<()> {
+    not_locked()?;
+    blocking(&app, move |app| crate::emudl::remove(app, id)).await
+}
+
+/// Every connected pad's battery (the events only carry changes).
+#[tauri::command]
+pub fn pad_batteries() -> Vec<crate::battery::PadBattery> {
+    crate::battery::current()
+}
+
+/// Show a battery notice as a trial (the settings' "Try it" button).
+#[tauri::command]
+pub fn try_notice(app: AppHandle, full: bool) {
+    use crate::battery::{Level, Notice};
+    let level = Level { percent: if full { 100 } else { 20 }, full, ..Default::default() };
+    let kind = crate::battery::current().first().map_or("xbox", |p| p.kind);
+    crate::notice::pad(&app, if full { Notice::Full } else { Notice::Low }, kind, level);
+}
+
+#[tauri::command]
 pub fn perf_stats(state: State<'_, AppState>) -> R<PerfStats> {
     let mut perf = state.perf.lock().unwrap();
     let p = perf.get_or_insert_with(crate::perf::Perf::new);

@@ -29,6 +29,7 @@ import { AppIntro, Boot, MediaIntro } from "./components/Boot";
 import { configureSound, play } from "./lib/sound";
 import { groupInfo } from "./lib/platforms";
 import { Shelf } from "./components/Shelf";
+import { Grid } from "./components/Grid";
 import { BottomBar, GameInfo, TopBar } from "./components/Chrome";
 import { MainMenu, FilterKind, filterLabel, SORT_LABELS } from "./components/MainMenu";
 import { SearchBar } from "./components/SearchBar";
@@ -50,7 +51,7 @@ type View = "loading" | "intro" | "home" | "boot" | "shelf";
 interface Toast { id: number; msg: string; error?: boolean }
 
 const DEFAULT_SETTINGS: Settings = {
-  childLock: false, raUser: "", raKey: "", achievementAlerts: true,
+  childLock: false, raUser: "", raKey: "", achievementAlerts: true, batteryAlerts: true, emulatorsDir: "",
   scanners: {}, indieFolders: [], accentColor: "#5ab0ff", animationSpeed: 1, showPerf: false,
   autostart: false, fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
@@ -488,14 +489,19 @@ export default function App() {
   useEffect(() => { if (view !== "shelf" || !game) setShelfLevel(0); }, [view, game]);
 
   // Shelf input (bottom of the handler stack).
+  const grid = settings.shelfLayout === "grid";
+  const [columns, setColumns] = useState(6);
   const [customFolder, setCustomFolder] = useState<string | null>(null);
   const jumpTimer = useRef<number>();
   useActions((a) => {
     switch (a) {
       case "left": return select(index - 1);
       case "right": return select(index + 1);
-      case "up": return IGNORED;
-      case "down": return goShelfLevel(1);
+      // In the grid up / down change row; past the last one is the page below.
+      case "up": return grid && index >= columns ? select(index - columns) : IGNORED;
+      case "down":
+        if (grid && Math.floor(index / columns) < Math.floor((list.length - 1) / columns)) return select(index + columns);
+        return goShelfLevel(1);
       case "a": return launch(game);
       case "x": return game && setOverlay("game");
       case "y": return game && setOverlay("details");
@@ -598,9 +604,12 @@ export default function App() {
       {list.length > 0 ? (
         <>
           <div className={`level-page top ${shelfLevel ? "away" : ""}`}>
-            <Shelf games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand} layout={settings.shelfLayout ?? "arc"} sizeShare={settings.shelfSize ?? 0.48} top={settings.shelfTop ?? 24} focusStyle={settings.focusStyle ?? "pop"}
+            {settings.shelfLayout === "grid" ? (
+              <Grid games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand} sizeShare={settings.shelfSize ?? 0.48}
+                onSelect={select} onLaunch={(i) => launch(list[i])} onColumns={setColumns} />
+            ) : <Shelf games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand} layout={settings.shelfLayout ?? "arc"} sizeShare={settings.shelfSize ?? 0.48} top={settings.shelfTop ?? 24} focusStyle={settings.focusStyle ?? "pop"}
               spinActive={!overlay && !searchOpen && !spinning && shelfLevel === 0}
-              onSelect={select} onLaunch={(i) => launch(list[i])} />
+              onSelect={select} onLaunch={(i) => launch(list[i])} />}
             <GameInfo game={game} />
             {game && <LevelPeek label="الساعات والإنجازات" onClick={() => goShelfLevel(1)} />}
           </div>

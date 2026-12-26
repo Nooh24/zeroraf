@@ -229,6 +229,10 @@ pub struct Settings {
     pub ra_key: String,
     /// Windows notification when a game unlocks an achievement.
     pub achievement_alerts: bool,
+    /// Notice when a controller's battery is low or has finished charging.
+    pub battery_alerts: bool,
+    /// Where downloaded emulators go (empty = the usual place).
+    pub emulators_dir: String,
 }
 
 /// One platform folder's look on the platform screen. Empty = default.
@@ -310,6 +314,8 @@ impl Default for Settings {
             ra_user: String::new(),
             ra_key: String::new(),
             achievement_alerts: true,
+            battery_alerts: true,
+            emulators_dir: String::new(),
             scanners: HashMap::new(),
             indie_folders: vec![],
             accent_color: "#5ab0ff".into(),

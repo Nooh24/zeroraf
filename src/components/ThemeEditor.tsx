@@ -2,6 +2,7 @@
 // shelf shape, see and hear each one right away, then save it under a name.
 // Closing without saving puts the look back as it was.
 
+import { LAYOUTS } from "../lib/layouts";
 import { useRef, useState } from "react";
 import type { Settings, ShelfLayout } from "../types";
 import { Dialog, Field, SaveButton } from "./Dialog";
@@ -82,9 +83,7 @@ export function ThemeEditor({ settings: s, onPreview, onSave, onClose, toast }: 
       </Field>
       <Field label="شكل الرف">
         <select data-nav value={s.shelfLayout} onChange={(e) => set("shelfLayout", e.target.value as ShelfLayout)}>
-          <option value="arc">قوس ثلاثي الأبعاد (الألعاب تلتف للخلف)</option>
-          <option value="big">علب كبيرة (لعبة واحدة بحجم كبير)</option>
-          <option value="coverflow">كلاسيكي (Cover Flow)</option>
+          {LAYOUTS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
       </Field>
       <Field label="شكل العلب">

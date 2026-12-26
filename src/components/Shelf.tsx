@@ -1,7 +1,7 @@
 // The shelf carousel, built with CSS 3D transforms.
 //
 // Performance notes (1000+ games at 60 fps):
-//  * Only ~19 cases around the selection are mounted (virtualisation).
+//  * Only the cases around the selection are mounted (virtualisation).
 //  * One float `pos` is spring-animated toward the selected index in a single
 //    requestAnimationFrame loop; transforms are written straight to the DOM
 //    through refs, so React re-renders only when the selection changes.
@@ -13,7 +13,9 @@ import { BackCase, GameCase } from "./GameCase";
 import { getRightStick } from "../input/input";
 import { DIGITAL_RATIO, PHYSICAL_MAX_RATIO } from "../lib/platforms";
 
-const WINDOW = 9; // cases mounted on each side of the selection
+/** Cases mounted on each side of the selection. On the library shelf they stand
+ *  side by side, so it takes more of them to reach the edges of the screen. */
+const windowOf = (s: Size) => (s.layout === "library" ? Math.min(32, Math.ceil(s.vw / 2 / librarySpots(s).step)) : 9);
 
 interface Props {
   games: Game[];
@@ -148,8 +150,9 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
     if (d) onSelect(Math.max(0, Math.min(games.length - 1, index + d)));
   };
 
-  const from = Math.max(0, index - WINDOW);
-  const to = Math.min(games.length - 1, index + WINDOW);
+  const reach = windowOf(size);
+  const from = Math.max(0, index - reach);
+  const to = Math.min(games.length - 1, index + reach);
   const visible: number[] = [];
   for (let i = from; i <= to; i++) visible.push(i);
 
@@ -157,6 +160,7 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
     <div className={`shelf layout-${layout}`} onWheel={onWheel}>
       <div className="shelf-floor" />
       <div className="shelf-stage">
+        {layout === "library" && <><div className="lib-back" /><div className="lib-top" /><div className="lib-board" /></>}
         {visible.map((i) => (
           <div
             key={games[i].id}
@@ -188,7 +192,7 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
 interface Size { w: number; h: number; vw: number; layout: ShelfLayout; pop: boolean; y: number; info: number }
 
 /** Same values as `perspective` in the styles. */
-const PERSPECTIVE: Record<ShelfLayout, number> = { arc: 1700, coverflow: 1400, big: 1200 };
+const PERSPECTIVE: Record<ShelfLayout, number> = { arc: 1700, coverflow: 1400, big: 1200, library: 1600, grid: 1400 };
 const HEADER = 120; // px kept for the name and page tabs
 const INFO = 150; // px kept for the title, its details and the button bar
 
@@ -204,7 +208,9 @@ function measure(style: "physical" | "digital", layout: ShelfLayout, sizeShare =
   // The selected case stands nearer than the shelf, so it is drawn larger than
   // `h`: find where its top and bottom really land on the screen.
   const drawn = (h: number, y: number) => {
-    const z = (pop ? h * ratio * 0.22 : 0) + 30; // + the floating
+    const z = layout === "library"
+      ? LIB_OUT(pop) * h * ratio + (h * ratio / 2) * Math.sin(LIB_FRONT) + 34 // its near edge
+      : (pop ? h * ratio * 0.22 : 0) + 30; // + the floating
     const scale = PERSPECTIVE[layout] / (PERSPECTIVE[layout] - z);
     const eye = y + (h + vh * 0.18) * 0.4;
     const at = y + vh * 0.04;
@@ -227,12 +233,43 @@ function measure(style: "physical" | "digital", layout: ShelfLayout, sizeShare =
   return { w: Math.round(h * ratio), h: Math.round(h), vw, layout, pop, y: Math.round(y), info: Math.round(info) };
 }
 
+// The library shelf: the cases stand side by side like books, spines out; the
+// chosen one slides out and turns its cover to you.
+const LIB_FRONT = 0.42; // turn of the chosen case (radians)
+const LIB_SPINE = 1.13; // turn of the others
+const LIB_OUT = (pop: boolean) => (pop ? 0.34 : 0.16); // how far the chosen one comes out, in case widths
+
+/** Where the near left edges of the cases stand. */
+function librarySpots({ w, h }: { w: number; h: number }) {
+  const thick = h * 0.085;
+  return { step: (thick / Math.sin(LIB_SPINE)) * 1.05, right: w * 0.6, left: (w / 2) * Math.cos(LIB_FRONT) + thick * 1.5 };
+}
+
+function placeInLibrary(el: HTMLDivElement, d: number, { w, h, vw, pop }: Size) {
+  const ad = Math.abs(d), s = Math.sign(d), t = Math.min(ad, 1);
+  const e = t * t * (3 - 2 * t); // slides out and in softly
+  const spots = librarySpots({ w, h });
+  const rot = LIB_FRONT + (LIB_SPINE - LIB_FRONT) * e;
+  // The near left edge: of the chosen case (e = 0), and of one on the shelf (e = 1).
+  const x0 = (-w / 2) * Math.cos(LIB_FRONT), z0 = LIB_OUT(pop) * w + (w / 2) * Math.sin(LIB_FRONT);
+  const x1 = (s < 0 ? -spots.left : spots.right) + s * Math.max(ad - 1, 0) * spots.step;
+  const x = x0 + (x1 - x0) * e, z = z0 * (1 - e);
+  // The case turns about its middle: move that so the edge lands there.
+  el.style.transform = `translate3d(${(x + (w / 2) * Math.cos(rot)).toFixed(1)}px,0,${(z - (w / 2) * Math.sin(rot)).toFixed(1)}px) rotateY(${(rot * 57.2958).toFixed(2)}deg)`;
+  // Never see-through: that would flatten the box and hide its spine.
+  el.style.opacity = "1";
+  el.style.zIndex = String(1000 - Math.round(ad * 10));
+  el.style.visibility = Math.abs(x) > vw * 0.62 ? "hidden" : "visible";
+}
+
 function layoutAll(nodes: Map<number, HTMLDivElement>, pos: number, size: Size) {
   nodes.forEach((el, i) => placeOne(el, i - pos, size));
 }
 
 /** Compute the 3D placement of one case at signed distance `d` from the centre. */
-function placeOne(el: HTMLDivElement, d: number, { w, vw, layout, pop }: Size) {
+function placeOne(el: HTMLDivElement, d: number, size: Size) {
+  if (size.layout === "library") return placeInLibrary(el, d, size);
+  const { w, vw, layout, pop } = size;
   const ad = Math.abs(d);
   const s = Math.sign(d);
   const t = Math.min(ad, 1);

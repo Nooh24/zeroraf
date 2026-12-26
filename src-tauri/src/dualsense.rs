@@ -15,6 +15,7 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use crate::battery::Level;
 use tauri::{AppHandle, Emitter};
 
 const SONY: u16 = 0x054C;
@@ -112,9 +113,9 @@ fn parse(model: Model, report: &[u8]) -> Option<(Vec<&'static str>, bool)> {
 static RUMBLE: Mutex<(u8, u8, Duration)> = Mutex::new((0, 0, Duration::ZERO));
 static RUMBLE_N: AtomicU64 = AtomicU64::new(0);
 
-/// Battery from a full input report: (percent, charging). The short
+/// Battery from a full input report. The short
 /// Bluetooth reports carry no battery.
-fn battery(model: Model, report: &[u8]) -> Option<(u8, bool)> {
+fn battery(model: Model, report: &[u8]) -> Option<Level> {
     let at = match (model, report.first()?) {
         (Model::DualSense, 0x01) if report.len() >= 64 => 53,
         (Model::DualSense, 0x31) => 54,
@@ -128,26 +129,16 @@ fn battery(model: Model, report: &[u8]) -> Option<(u8, bool)> {
         Model::DualSense => {
             let status = b >> 4;
             let pct = if status == 2 { 100 } else { ((b & 0x0f).min(10) * 10).max(5) };
-            Some((pct, status == 1))
+            Some(Level { percent: pct, charging: status == 1, full: status == 2, coarse: false })
         }
         // Low nibble: 0..10 on battery, 0..11 on the cable; bit 4 = cable.
         Model::DualShock4 => {
             let cable = b & 0x10 != 0;
             let lvl = b & 0x0f;
             let pct = if cable { (lvl.min(11) as u16 * 100 / 11) as u8 } else { lvl.min(10) * 10 };
-            Some((pct.max(5), cable && lvl < 11))
+            Some(Level { percent: pct.max(5), charging: cable && lvl < 11, full: cable && lvl >= 11, coarse: false })
         }
     }
-}
-
-/// Sent to the UI as "pad-battery".
-#[derive(Clone, serde::Serialize, PartialEq)]
-pub struct PadBattery {
-    /// Which pad: "x0".."x3" (XInput slot) or "p1", "p2"... (PlayStation over HID).
-    pub id: String,
-    pub kind: &'static str, // "playstation" | "xbox"
-    pub percent: Option<u8>, // None = on a cable without a battery reading
-    pub charging: bool,
 }
 
 /// Vibrate a PlayStation pad read over HID (strong/weak 0..255).
@@ -286,7 +277,7 @@ pub fn spawn(app: AppHandle) {
                     read_pad(&app, dev, model, &id);
                     open.lock().unwrap().remove(&path);
                     let _ = app.emit("ps-pad", PadState { id: &id, pressed: &[] });
-                    let _ = app.emit("pad-battery-gone", &id);
+                    crate::battery::gone(&app, &id);
                     log::info!("PlayStation controller disconnected ({id})");
                 });
             }
@@ -304,7 +295,9 @@ fn read_pad(app: &AppHandle, dev: HidDevice, model: Model, id: &str) {
     let mut bluetooth = false;
     let mut rumble_seen = RUMBLE_N.load(Ordering::SeqCst);
     let mut rumble_off: Option<Instant> = None;
-    let mut last_battery: Option<(u8, bool)> = None;
+    let mut last_battery: Option<Level> = None;
+    // The same pad comes back under a new id: its serial number tells.
+    let key = format!("ps:{model:?}:{}", dev.get_serial_number_string().ok().flatten().unwrap_or_default());
     let mut last_stick = (0.0f32, 0.0f32);
     let (mut l2, mut r2) = (false, false);
     loop {
@@ -332,7 +325,7 @@ fn read_pad(app: &AppHandle, dev: HidDevice, model: Model, id: &str) {
                 if let Some(b) = battery(model, &buf[..n]) {
                     if last_battery != Some(b) {
                         last_battery = Some(b);
-                        let _ = app.emit("pad-battery", PadBattery { id: id.to_string(), kind: "playstation", percent: Some(b.0), charging: b.1 });
+                        crate::battery::report(app, id, "playstation", &key, Some(b));
                     }
                 }
                 if let Some((x, y)) = right_stick(model, &buf[..n]) {
@@ -372,6 +365,10 @@ fn read_pad(app: &AppHandle, dev: HidDevice, model: Model, id: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn level(percent: u8, charging: bool, full: bool) -> Level {
+        Level { percent, charging, full, coarse: false }
+    }
 
     #[test]
     fn dualsense_usb_report() {
@@ -416,17 +413,17 @@ mod tests {
         let mut r = [0u8; 64];
         r[0] = 0x01;
         r[53] = 0x07; // DualSense on battery, 70 %
-        assert_eq!(battery(Model::DualSense, &r), Some((70, false)));
+        assert_eq!(battery(Model::DualSense, &r), Some(level(70, false, false)));
         r[53] = 0x13; // charging, 30 %
-        assert_eq!(battery(Model::DualSense, &r), Some((30, true)));
+        assert_eq!(battery(Model::DualSense, &r), Some(level(30, true, false)));
         r[53] = 0x20; // full
-        assert_eq!(battery(Model::DualSense, &r), Some((100, false)));
+        assert_eq!(battery(Model::DualSense, &r), Some(level(100, false, true)));
         let mut d = [0u8; 64];
         d[0] = 0x01;
         d[30] = 0x05; // DualShock 4 on battery, 50 %
-        assert_eq!(battery(Model::DualShock4, &d), Some((50, false)));
+        assert_eq!(battery(Model::DualShock4, &d), Some(level(50, false, false)));
         d[30] = 0x1b; // cable, full
-        assert_eq!(battery(Model::DualShock4, &d), Some((100, false)));
+        assert_eq!(battery(Model::DualShock4, &d), Some(level(100, false, true)));
         // Short Bluetooth report: no battery.
         assert_eq!(battery(Model::DualSense, &r[..10]), None);
     }

@@ -82,11 +82,11 @@ if (many) {
 
 let settings: Settings = {
   scanners: { steam: true, epic: true, gog: true, xbox: true, ea: true, ubisoft: true, battlenet: true, amazon: true, riot: true, itch: true, emulators: true },
-  indieFolders: [], childLock: false, raUser: "", raKey: "", achievementAlerts: true, accentColor: "#5ab0ff", animationSpeed: 1, showPerf: true, autostart: false,
+  indieFolders: [], childLock: false, raUser: "", raKey: "", achievementAlerts: true, batteryAlerts: true, emulatorsDir: "", accentColor: "#5ab0ff", animationSpeed: 1, showPerf: true, autostart: false,
   fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
   intro: true, homeScreen: true, updateUrl: "",
-  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc", language: (location.search.includes("lang=en") ? "en" : "ar") as "ar" | "en", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", homeTop: 20, homeSize: 0.58, homeBg: "logo", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, homeLogoDim: 0.35, homeLive: true, hdrGames: false, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [], keyBindings: {},
+  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: (new URLSearchParams(location.search).get("layout") ?? "arc") as Settings["shelfLayout"], language: (location.search.includes("lang=en") ? "en" : "ar") as "ar" | "en", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", homeTop: 20, homeSize: 0.58, homeBg: "logo", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, homeLogoDim: 0.35, homeLive: true, hdrGames: false, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [], keyBindings: {},
 };
 let emulators: EmulatorProfile[] = [];
 let profiles: Profile[] = [{ id: 1, name: "اللاعب 1", color: "#5ab0ff" }];
@@ -236,6 +236,29 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
     case "rescan_cover_folder": return 0;
     case "get_settings": return { ...settings };
     case "save_settings": settings = args.settings as Settings; return settings;
+    case "emulators_page": {
+      const list: [string, string, string, "" | "bios" | "firmware"][] = [["duckstation", "DuckStation", "ps1", "bios"], ["pcsx2", "PCSX2", "ps2", "bios"], ["rpcs3", "RPCS3", "ps3", "firmware"],
+        ["shadps4", "shadPS4", "ps4", ""], ["ppsspp", "PPSSPP", "psp", ""], ["vita3k", "Vita3K", "vita", "firmware"], ["dolphin", "Dolphin", "gamecube", ""], ["cemu", "Cemu", "wiiu", ""],
+        ["xemu", "xemu", "xboxog", "bios"], ["xenia", "Xenia Canary", "x360", ""], ["retroarch", "RetroArch", "retro", ""]];
+      return {
+        dir: "C:\\Users\\Player\\AppData\\Local\\GameShelf\\Emulators", noRuntime: location.search.includes("nocpp"),
+        cards: list.map(([preset, name, console, needs]) => {
+          const profile = emulators.find((e) => e.preset === preset) ?? null;
+          return { preset, name, console, needs, site: "", profile, ready: !!profile, managed: !!profile, version: profile ? "v1.0" : "", downloading: false };
+        }),
+      };
+    }
+    case "download_emulator": {
+      for (const phase of ["download", "unpack"]) for (let i = 0; i <= 10; i++) { emit("emu-progress", { preset: args.preset, phase, done: i / 10 }); await new Promise((r) => setTimeout(r, 90)); }
+      const had = emulators.some((e) => e.preset === args.preset);
+      if (!had) emulators = emulators.concat({ id: emulators.length + 1, name: String(args.preset), preset: String(args.preset), exePath: "C:\\emu.exe", argsTemplate: "", romDirs: [], extensions: ["iso"], platform: "ps2", defaultCore: "", enabled: true });
+      emit("emu-progress", { preset: args.preset, phase: "end", done: 1 });
+      return !had;
+    }
+    case "cancel_emulator_download": case "open_emulator": return null;
+    case "remove_emulator": emulators = emulators.filter((e) => e.id !== args.id); return null;
+    case "pad_batteries": return [];
+    case "try_notice": return null;
     case "list_emulators": return emulators;
     case "emulator_presets": return [];
     case "save_emulator": {

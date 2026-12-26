@@ -1174,3 +1174,60 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .home-info h1, .home-info p { text-shadow: 0 2px 14px rgba(0, 0, 0, 0.9); }
 .home-info p { color: rgba(225, 233, 245, 0.85); }
 @media (max-height: 760px) { .home-head { top: 20px; } }
+
+/* ---------- 1.4.0: library shelf ---------- */
+.shelf.layout-library { perspective: 1600px; }
+.layout-library .shelf-floor { display: none; }
+/* No fading here: a hint of opacity flattens the boxes and their spines vanish. */
+.layout-library .shelf-item { will-change: transform; }
+/* The cases stand on their left edges, whatever their width. */
+.layout-library .case { margin-left: 0; }
+.layout-library .shelf-item::after { display: none; }
+.layout-library .shelf-item:not(.selected) .case { box-shadow: none; }
+.lib-back, .lib-top, .lib-board { position: absolute; left: -30%; right: -30%; pointer-events: none; }
+/* The bookcase: a dark back, the board above and the board they stand on. */
+.lib-back {
+  top: calc(4vh - var(--case-h) * 0.06); height: calc(var(--case-h) * 1.06); transform: translateZ(calc(var(--case-w) * -1.05));
+  background: linear-gradient(180deg, rgba(4, 5, 8, 0.88), rgba(8, 9, 13, 0.6) 40%, rgba(4, 5, 8, 0.85));
+}
+.lib-top {
+  top: calc(4vh - var(--case-h) * 0.055); height: calc(var(--case-h) * 0.03); transform: translateZ(4px);
+  background: linear-gradient(180deg, #2c2f37, #14161b); box-shadow: 0 18px 30px 6px rgba(0, 0, 0, 0.55);
+}
+.lib-board {
+  top: calc(4vh + var(--case-h)); height: calc(var(--case-h) * 0.05); transform: translateZ(4px); transform-style: preserve-3d;
+  background: linear-gradient(180deg, #3a3e48, #1a1c22 30%, #101217); box-shadow: 0 22px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.lib-board::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: calc(var(--case-w) * 1.06);
+  transform-origin: bottom; transform: rotateX(90deg);
+  background: linear-gradient(0deg, #2b2e36, #0b0c10 80%);
+}
+
+/* ---------- 1.4.0: grid ---------- */
+.games-grid {
+  position: absolute; left: 0; right: 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 5%, #000 94%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 5%, #000 94%, transparent);
+}
+.games-grid-layer { position: absolute; inset: 0; transition: transform 260ms cubic-bezier(0.2, 0.8, 0.3, 1); will-change: transform; }
+.grid-item { position: absolute; cursor: pointer; transition: transform 180ms cubic-bezier(0.2, 0.8, 0.3, 1.2), opacity 180ms ease; opacity: 0.8; }
+.grid-item .case { box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.grid-item .case-depth { display: none; }
+.grid-item .case-band { min-height: 14px; letter-spacing: 1px; }
+.grid-item.selected { transform: scale(1.09); opacity: 1; z-index: 2; }
+.grid-item.selected .case { box-shadow: 0 0 0 3px var(--accent), 0 0 30px color-mix(in srgb, var(--accent) 65%, transparent), 0 16px 34px rgba(0, 0, 0, 0.6); }
+
+/* ---------- 1.4.0: emulators page ---------- */
+.emu-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.emu-line { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
+.emu-line.ready { background: color-mix(in srgb, var(--accent) 9%, transparent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.emu-console { flex: none; width: 88px; padding: 9px 4px; border-radius: 8px; text-align: center; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.emu-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.emu-text b { font-size: 16px; }
+.emu-text small { color: var(--muted); font-size: 13px; }
+.emu-text small.warn { color: #ffb86b; }
+.emu-actions { display: flex; gap: 8px; flex: none; }
+.emu-bar { align-self: stretch; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.1); direction: ltr; }
+.emu-bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform 200ms linear; }
+.emu-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 184, 107, 0.12); border: 1px solid rgba(255, 184, 107, 0.35); font-size: 14px; }

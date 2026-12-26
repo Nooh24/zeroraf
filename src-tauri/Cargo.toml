@@ -1,6 +1,6 @@
 [package]
 name = "zeroraf"
-version = "1.3.2"
+version = "1.4.0"
 description = "ZERORAF - a controller-first game launcher for Windows"
 edition = "2021"
 authors = ["Nooh24", "KIRA"]
@@ -36,10 +36,13 @@ base64 = "0.22"
 log = "0.4"
 # Backup files (.zip).
 zip = { version = "2", default-features = false, features = ["deflate"] }
+# Emulator downloads: .7z archives and their checksums.
+sevenz-rust2 = { version = "0.30", default-features = false }
+sha2 = "0.11"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"
-windows = { version = "0.62", features = ["Win32_Media_Audio", "Win32_System_Com", "Win32_Foundation"] }
+windows = { version = "0.62", features = ["Win32_Media_Audio", "Win32_System_Com", "Win32_Foundation", "Gaming_Input", "Devices_Power", "System_Power", "Foundation_Collections"] }
 windows-sys = { version = "0.59", features = [
   "Win32_Foundation",
   "Win32_Devices_Display",
@@ -53,6 +56,7 @@ windows-sys = { version = "0.59", features = [
   "Win32_System_Registry",
   "Win32_System_Power",
   "Win32_Security",
+  "Win32_Storage_FileSystem",
 ] }
 
 [profile.release]
@@ -60,3 +64,11 @@ opt-level = 3
 lto = true
 codegen-units = 1
 strip = true
+
+# Unpacking is far too slow without optimisation.
+[profile.dev.package.sevenz-rust2]
+opt-level = 3
+[profile.dev.package.lzma-rust2]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3

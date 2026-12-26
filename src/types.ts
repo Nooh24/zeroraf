@@ -67,6 +67,10 @@ export interface Settings {
   childLock: boolean; // the app cannot be closed or left
   raUser: string; // RetroAchievements
   raKey: string;
+  /** Notice when a controller's battery is low or charged. */
+  batteryAlerts: boolean;
+  /** Where downloaded emulators go (empty = the usual place). */
+  emulatorsDir: string;
   achievementAlerts: boolean; // Windows notification while playing
   scanners: Record<string, boolean>;
   indieFolders: string[];
@@ -129,7 +133,7 @@ export interface Settings {
 }
 
 export type SoundPack = "classic" | "soft" | "retro" | "crystal" | "wood" | "space";
-export type ShelfLayout = "arc" | "coverflow" | "big";
+export type ShelfLayout = "arc" | "coverflow" | "big" | "library" | "grid";
 
 export interface PerfStats {
   cpu: number;
@@ -157,6 +161,21 @@ export interface ArtOption {
 }
 
 export type ArtKind = "cover" | "background" | "back" | "wrap";
+
+/** One line of the emulators page (see src-tauri/src/emudl.rs). */
+export interface EmulatorCard {
+  preset: string;
+  name: string;
+  console: string;
+  needs: "" | "bios" | "firmware";
+  site: string;
+  profile: EmulatorProfile | null;
+  ready: boolean;
+  managed: boolean;
+  version: string;
+  downloading: boolean;
+}
+export interface EmulatorsPageInfo { cards: EmulatorCard[]; dir: string; noRuntime: boolean }
 
 export interface ScanReport {
   found: Record<string, number>;

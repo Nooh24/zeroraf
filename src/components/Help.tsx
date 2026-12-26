@@ -87,13 +87,15 @@ const PAGES: Page[] = [
     title: { ar: "المحاكيات", en: "Emulators" },
     body: {
       ar: [
-        "الإعدادات ← المحاكيات ← «إضافة من إعداد جاهز» (RetroArch وPCSX2 وRPCS3 وDolphin وغيرها)، ثم حدد ملف exe للمحاكي ومجلدات الـ ROMs.",
-        "بعد الحفظ أعد الفحص، فتظهر الألعاب في مجلد منصتها.",
+        "الإعدادات ← المحاكيات: اضغط «تنزيل» جنب المحاكي، ثم «اختر مجلد الألعاب»، وتظهر ألعابك في مجلد منصتها. التنزيل من الموقع الرسمي لكل محاكي.",
+        "عندك المحاكي من قبل؟ اضغط «عندي من قبل» وحدد ملفه. ومحاكي مو في القائمة تضيفه من «خيارات متقدمة ومحاكيات ثانية».",
+        "ARCADE N&H ما يوفر ألعاباً ولا ملفات BIOS. المحاكي اللي يحتاجها مكتوب عنده، وتجيبها من جهازك الأصلي.",
         "قالب أمر التشغيل يحدد كيف تُفتح اللعبة، مثل \"{emu}\" \"{rom}\". ولـ RetroArch يُختار الـ Core حسب امتداد الملف، وتقدر تغيّره لكل لعبة.",
       ],
       en: [
-        "Settings → Emulators → \"Add from a preset\" (RetroArch, PCSX2, RPCS3, Dolphin and more), then choose the emulator exe and the ROM folders.",
-        "Save and scan again: the games appear in their platform's folder.",
+        "Settings → Emulators: press \"Download\" next to an emulator, then \"Choose the games folder\", and your games appear in their platform's folder. Downloads come from each emulator's official site.",
+        "Already have it? Press \"I already have it\" and pick its exe. An emulator that is not listed can be added under \"Advanced options and other emulators\".",
+        "ARCADE N&H offers no games or BIOS files. Emulators that need one say so; it comes from your own console.",
         "The launch command template says how a game is opened, like \"{emu}\" \"{rom}\". For RetroArch the core is picked by file extension and can be changed per game.",
       ],
     },
@@ -159,14 +161,14 @@ const PAGES: Page[] = [
       ar: [
         "Select + Start معاً (أو H في الكيبورد) يفتح القائمة السريعة، حتى وأنت داخل اللعبة. تقدر تخليها بزر Xbox / PS من الإعدادات ← الشكل والصوت. القائمة فيها: الرجوع للعبة، أو إغلاقها، أو تصفح ARCADE N&H وهي شغالة، أو سكون الجهاز أو إعادة تشغيله أو إطفاؤه.",
         "تذكير الراحة (الإعدادات ← عام): إشعار بعد مدة لعب تختارها. إذا كان «عدم الإزعاج» يعمل تلقائياً أثناء الألعاب في Windows، تجد الإشعار في مركز الإشعارات؛ أوقفه من إعدادات Windows ← النظام ← الإشعارات ليظهر فوق اللعبة.",
-        "بطارية كل يد تحكم متصلة تظهر أعلى الشاشة بجانب الساعة.",
+        "بطارية كل يد تحكم متصلة تظهر أعلى الشاشة بجانب الساعة، ويجيك إشعار في زاوية الشاشة عند 20% وعند اكتمال الشحن (الإعدادات ← الشكل والصوت).",
         "وأنت تتصفح ARCADE N&H فوق لعبة شغالة، صوت اللعبة ينكتم ويرجع لما ترجع لها. ARCADE N&H ما يستجيب ليد التحكم إلا وهو في المقدمة، لكن اللعبة نفسها قد تقرأ اليد حتى وهي خلفه، وهذا من اللعبة لا من ARCADE N&H.",
         "Discord: فعّل «يلعب الآن» وأضف Application ID ليرى أصحابك ما تلعبه.",
       ],
       en: [
         "Select + Start together (or H on the keyboard) opens the quick menu, even from inside a game; Settings can switch it to the Xbox / PS button. It offers: back to the game, close it, browse ARCADE N&H while it runs, or sleep, restart or shut down the PC.",
         "Break reminder (Settings → General): a notification after a play time you choose. If Windows turns on Do Not Disturb during games, the reminder goes to the notification centre; turn that off in Windows Settings → System → Notifications to see it over the game.",
-        "Every connected controller's battery shows at the top, next to the clock.",
+        "Every connected controller's battery shows at the top, next to the clock. A notice appears in the corner of the screen at 20% and when fully charged (Settings → Look & sound).",
         "While you browse ARCADE N&H over a running game, the game is muted until you go back. ARCADE N&H only reacts to the controller while it is in front, but a game may still read the pad behind it; that is the game's doing, not ARCADE N&H's.",
         "Discord: turn on \"Playing\" and add an Application ID so friends see what you play.",
       ],

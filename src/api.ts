@@ -4,7 +4,8 @@
 // tested without the Rust side.
 
 import type {
-  ArtKind, ArtOption, EmulatorProfile, Game, IndieCandidate, PerfStats, Profile, Profiles, ScanReport, Settings, Stats, GameExtras } from "./types";
+  ArtKind, ArtOption, EmulatorProfile, EmulatorsPageInfo, Game, IndieCandidate, PerfStats, Profile, Profiles, ScanReport, Settings, Stats, GameExtras } from "./types";
+import type { Battery } from "./components/PadBattery";
 import { mockInvoke, mockListen } from "./mock";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -112,6 +113,14 @@ export const api = {
   getSettings: () => call<Settings>("get_settings"),
   saveSettings: (settings: Settings) => call<Settings>("save_settings", { settings }),
 
+  emulatorsPage: () => call<EmulatorsPageInfo>("emulators_page"),
+  /** False = the newest version was already there. */
+  downloadEmulator: (preset: string) => call<boolean>("download_emulator", { preset }),
+  cancelEmulatorDownload: () => call<void>("cancel_emulator_download"),
+  openEmulator: (id: number) => call<void>("open_emulator", { id }),
+  removeEmulator: (id: number) => call<void>("remove_emulator", { id }),
+  padBatteries: () => call<Battery[]>("pad_batteries"),
+  tryNotice: (full: boolean) => call<void>("try_notice", { full }),
   listEmulators: () => call<EmulatorProfile[]>("list_emulators"),
   emulatorPresets: () => call<EmulatorProfile[]>("emulator_presets"),
   saveEmulator: (profile: EmulatorProfile) => call<EmulatorProfile>("save_emulator", { profile }),

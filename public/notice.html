@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- A small notice in the corner of the screen (see src-tauri/src/notice.rs).
+     On its own page so that it opens fast and loads nothing else. -->
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>ARCADE N&amp;H</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; user-select: none; }
+      body { font-family: "Segoe UI", Tahoma, sans-serif; }
+      #bar {
+        --c: #ffb02e;
+        position: absolute; right: 12px; bottom: 12px; width: 348px; height: 68px; box-sizing: border-box;
+        display: flex; align-items: center; gap: 14px; padding: 0 16px 0 14px; direction: ltr;
+        border-radius: 12px; overflow: hidden; color: #14100a;
+        background: linear-gradient(180deg, color-mix(in srgb, var(--c) 86%, #fff), var(--c) 45%, color-mix(in srgb, var(--c) 88%, #000));
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+        transform: translateY(96px); opacity: 0;
+        animation: in 420ms cubic-bezier(0.2, 0.9, 0.25, 1.1) 120ms forwards, out 360ms ease-in 6100ms forwards;
+      }
+      #bar.full { --c: #4fd08a; color: #06160d; }
+      @keyframes in { to { transform: none; opacity: 1; } }
+      @keyframes out { from { transform: none; opacity: 1; } to { transform: translateY(96px); opacity: 0; } }
+      svg { width: 58px; flex: none; }
+      svg[hidden] { display: none; }
+      .body { fill: currentColor; }
+      .cut { fill: var(--c); stroke: none; }
+      .line { stroke: var(--c); stroke-width: 1.5; stroke-linecap: round; fill: none; }
+      #text { flex: 1; min-width: 0; line-height: 1.3; }
+      #text b { display: block; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #text span { display: block; font-size: 13px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      /* What is left, along the bottom edge. */
+      #left { position: absolute; left: 0; bottom: 0; height: 4px; background: currentColor; opacity: 0.55; }
+    </style>
+  </head>
+  <body>
+    <div id="bar">
+      <svg id="xbox" viewBox="0 0 40 26" hidden>
+        <path class="body" d="M12 3.5c2.6 0 4.2 1.2 8 1.2s5.4-1.2 8-1.2c3.6 0 6 2.2 7.2 5.8l2.6 8.4c1.1 3.6-.9 6.3-3.8 6.3-2 0-3.2-1.2-4.4-3.2l-1.4-2.4h-16.4l-1.4 2.4c-1.2 2-2.4 3.2-4.4 3.2-2.9 0-4.9-2.7-3.8-6.3l2.6-8.4C6 5.7 8.4 3.5 12 3.5z" />
+        <circle class="cut" cx="20" cy="8.6" r="1.9" /><circle class="cut" cx="11.6" cy="10" r="2.3" /><circle class="cut" cx="24.6" cy="15" r="2.1" />
+        <path class="line" d="M15.2 13.4v3.8M13.3 15.3h3.8" />
+        <circle class="cut" cx="29.6" cy="8.2" r="1" /><circle class="cut" cx="29.6" cy="12" r="1" /><circle class="cut" cx="27.7" cy="10.1" r="1" /><circle class="cut" cx="31.5" cy="10.1" r="1" />
+      </svg>
+      <svg id="playstation" viewBox="0 0 40 26" hidden>
+        <path class="body" d="M11 3h18c3.2 0 5.6 1.8 6.6 4.8l3.2 10.6c.9 3-1 5.6-3.8 5.6-1.6 0-2.8-.8-3.6-2.2L28.6 18H11.4l-2.8 3.8C7.8 23.2 6.6 24 5 24c-2.8 0-4.7-2.6-3.8-5.6L4.4 7.8C5.4 4.8 7.8 3 11 3z" />
+        <rect class="cut" x="15" y="5" width="10" height="6" rx="1.6" /><circle class="cut" cx="14.5" cy="14.5" r="2.2" /><circle class="cut" cx="25.5" cy="14.5" r="2.2" />
+        <path class="line" d="M7.5 8.6v3.8M5.6 10.5h3.8" />
+        <circle class="cut" cx="32.5" cy="8.6" r="1" /><circle class="cut" cx="32.5" cy="12.4" r="1" /><circle class="cut" cx="30.6" cy="10.5" r="1" /><circle class="cut" cx="34.4" cy="10.5" r="1" />
+      </svg>
+      <div id="text"><b></b><span></span></div>
+      <i id="left"></i>
+    </div>
+    <script>
+      // In the app the data comes with the window; a browser can pass it as ?{...json}.
+      const n = window.__NOTICE || JSON.parse(decodeURIComponent(location.search.slice(1)) || "{}");
+      const $ = (id) => document.getElementById(id);
+      $("bar").classList.toggle("full", n.type === "full");
+      $(n.pad === "playstation" ? "playstation" : "xbox").removeAttribute("hidden");
+      $("text").dir = n.rtl ? "rtl" : "ltr";
+      $("text").children[0].textContent = n.title || "";
+      $("text").children[1].textContent = n.body || "";
+      $("left").style.width = (n.percent || 0) + "%";
+      // Two soft notes: falling for "low", rising for "full".
+      if (n.volume > 0) {
+        try {
+          const ac = new AudioContext();
+          (n.type === "full" ? [523, 784] : [659, 440]).forEach((f, i) => {
+            const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + 0.25 + i * 0.17;
+            o.type = "triangle"; o.frequency.value = f;
+            g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.22 * n.volume, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.5);
+            o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.55);
+          });
+        } catch {}
+      }
+    </script>
+  </body>
+</html>

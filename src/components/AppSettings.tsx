@@ -2,6 +2,7 @@
 // appearance, performance overlay, autostart and fullscreen.
 // LB / RB switch tabs.
 
+import { LAYOUTS } from "../lib/layouts";
 import { useEffect, useRef, useState } from "react";
 import type { EmulatorProfile, Settings, Action } from "../types";
 import { api, type HdrState } from "../api";
@@ -15,6 +16,7 @@ import { SOUND_PACKS, previewPack } from "../lib/sound";
 import type { ShelfLayout, SoundPack } from "../types";
 import { FONTS_AR, FONTS_EN } from "../lib/fonts";
 import { MUSIC_STYLES, configureMusic, playMusic } from "../lib/music";
+import { EmulatorsPage } from "./Emulators";
 import { HelpPages } from "./Help";
 import { WhatsNew } from "./WhatsNew";
 import { APP_VERSION, CHANGELOG } from "../lib/changelog";
@@ -42,6 +44,7 @@ interface Props {
 
 export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, onRescan, toast, startTab }: Props) {
   const [s, setS] = useState<Settings>(settings);
+  const [advanced, setAdvanced] = useState(false); // emulators: the profile editor
   const [tab, setTab] = useState<Tab>(startTab ?? "عام");
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((x) => ({ ...x, [k]: v }));
   // A music style tried here but not saved goes back to the saved one.
@@ -164,9 +167,7 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
           </Field>
           <Field label="شكل الرف">
             <select data-nav value={s.shelfLayout} onChange={(e) => set("shelfLayout", e.target.value as ShelfLayout)}>
-              <option value="arc">قوس ثلاثي الأبعاد (الألعاب تلتف للخلف)</option>
-              <option value="big">علب كبيرة (لعبة واحدة بحجم كبير)</option>
-              <option value="coverflow">كلاسيكي (Cover Flow)</option>
+              {LAYOUTS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select>
           </Field>
           <Toggle label="إظهار شريط اسم المنصة أعلى الغلاف" checked={s.showBand} onChange={(v) => set("showBand", v)} />
@@ -199,6 +200,11 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
             <input data-nav type="range" min={0} max={1} step={0.05} value={s.musicVolume} onChange={(e) => set("musicVolume", Number(e.target.value))} />
           </Field>
           <Toggle label="اهتزاز يد التحكم" checked={s.rumble} onChange={(v) => set("rumble", v)} />
+          <Toggle label="إشعار بطارية اليد: عند 20% وعند اكتمال الشحن" checked={s.batteryAlerts} onChange={(v) => set("batteryAlerts", v)} />
+          <div className="btn-row">
+            <button data-nav data-nav-row="bn" className="btn" onClick={() => api.tryNotice(false)}>تجربة إشعار البطارية المنخفضة</button>
+            <button data-nav data-nav-row="bn" className="btn" onClick={() => api.tryNotice(true)}>تجربة إشعار اكتمال الشحن</button>
+          </div>
           <Field label="فتح القائمة السريعة من اليد">
             <select data-nav value={s.guideMode ?? "combo"} onChange={(e) => set("guideMode", e.target.value as "combo" | "button" | "both")}>
               <option value="combo">Select + Start معاً</option>
@@ -249,7 +255,15 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
       )}
 
       {tab === "المحاكيات" && <>
-        <EmulatorTab onChanged={onEmulatorsChanged} toast={toast} />
+        <EmulatorsPage toast={toast} onChanged={onEmulatorsChanged} onDir={async (emulatorsDir) => {
+          const saved = await api.saveSettings({ ...settings, emulatorsDir });
+          onSaved(saved);
+          set("emulatorsDir", emulatorsDir);
+        }} />
+        <div className="btn-row">
+          <button data-nav className="btn" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>{advanced ? "إخفاء الخيارات المتقدمة" : "خيارات متقدمة ومحاكيات ثانية"}</button>
+        </div>
+        {advanced && <EmulatorTab onChanged={onEmulatorsChanged} toast={toast} />}
         <RetroAccount user={s.raUser ?? ""} apiKey={s.raKey ?? ""} toast={toast}
           onChange={(u, k) => setS((x) => ({ ...x, raUser: u, raKey: k }))} />
         <Toggle label="إشعار وأنا ألعب عند الحصول على إنجاز (ألعاب المحاكيات و Steam)" checked={s.achievementAlerts} onChange={(v) => set("achievementAlerts", v)} />

@@ -4,6 +4,7 @@
 
 mod art;
 mod audio;
+mod battery;
 mod extras;
 mod commands;
 mod covers;
@@ -13,12 +14,14 @@ mod launchbox;
 mod kiosk;
 mod wraps;
 mod dualsense;
+mod emudl;
 mod guide;
 mod hdr;
 mod backup;
 mod icons;
 mod launcher;
 mod models;
+mod notice;
 mod paths;
 mod perf;
 mod scanners;
@@ -30,6 +33,9 @@ use rusqlite::Connection;
 use std::collections::HashSet;
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
+
+/// The same as `additionalBrowserArgs` of the main window in tauri.conf.json.
+pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
 
 pub struct AppState {
     pub db: Mutex<Connection>,
@@ -128,6 +134,7 @@ pub fn run() {
             commands::set_child_lock(settings.child_lock);
             guide::spawn(app.handle().clone());
             dualsense::spawn(app.handle().clone());
+            battery::spawn(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -173,6 +180,13 @@ pub fn run() {
             commands::save_emulator,
             commands::delete_emulator,
             commands::retroarch_cores,
+            commands::pad_batteries,
+            commands::emulators_page,
+            commands::download_emulator,
+            commands::cancel_emulator_download,
+            commands::open_emulator,
+            commands::remove_emulator,
+            commands::try_notice,
             commands::perf_stats,
             commands::open_data_dir,
             commands::set_fullscreen,
@@ -205,8 +219,8 @@ pub fn run() {
         .expect("error while running ZERORAF")
         .run(|_, event| {
             // Kids lock: the window stays open (Alt+F4, the close button).
-            if let tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::CloseRequested { api, .. }, .. } = &event {
-                if commands::CHILD_LOCK.load(std::sync::atomic::Ordering::Relaxed) {
+            if let tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::CloseRequested { api, .. }, .. } = &event {
+                if label == "main" && commands::CHILD_LOCK.load(std::sync::atomic::Ordering::Relaxed) {
                     api.prevent_close();
                 }
             }

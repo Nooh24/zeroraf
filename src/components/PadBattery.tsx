@@ -1,17 +1,17 @@
 // Controller batteries, next to the clock: every connected pad, each with
 // its battery when Windows knows it. Xbox pads come from XInput (slots
 // "x0".."x3"), PS4 / PS5 pads from their own reports ("p1", "p2"...; see
-// guide.rs and dualsense.rs).
+// battery.rs and dualsense.rs).
 //
 // A PlayStation pad that a remapper (Steam Input, DS4Windows) also turns into
 // an Xbox pad shows twice; that is better than hiding a real pad. With no
 // backend (the browser preview) the webview's own pad list is used.
 
 import { useSyncExternalStore } from "react";
-import { onEvent } from "../api";
+import { api, onEvent } from "../api";
 import { detectStyle } from "../input/input";
 
-export interface Battery { id?: string; kind: "xbox" | "playstation"; percent: number | null; charging: boolean }
+export interface Battery { id?: string; kind: "xbox" | "playstation"; percent: number | null; charging: boolean; full?: boolean }
 
 const pads = new Map<string, Battery>();
 let current: Battery[] = [];
@@ -49,8 +49,11 @@ let started = false;
 function start() {
   if (started) return;
   started = true;
-  onEvent<Battery>("pad-battery", (b) => receive(b));
-  onEvent<string>("pad-battery-gone", (id) => receive(null, id));
+  // Listen first, then ask for what was sent before this page was listening.
+  Promise.all([
+    onEvent<Battery>("pad-battery", (b) => receive(b)),
+    onEvent<string>("pad-battery-gone", (id) => receive(null, id)),
+  ]).then(() => api.padBatteries()).then((l) => l.forEach((b) => receive(b))).catch(() => {});
   window.addEventListener("gamepadconnected", scan);
   window.addEventListener("gamepaddisconnected", scan);
   setInterval(scan, 3000);
@@ -106,7 +109,7 @@ export function PadBatteryOne({ b, n }: { b: Battery; n?: number }) {
     );
   }
   const low = pct <= 20 && !b.charging;
-  const title = `${label}: ${pct}%${b.charging ? " (يشحن)" : ""}`;
+  const title = `${label}: ${pct}%${b.charging ? " (يشحن)" : b.full ? " (مشحونة)" : ""}`;
   return (
     <div className={`pad-battery ${low ? "low" : ""} ${b.charging ? "charging" : ""}`} title={title} aria-label={title}>
       <PadShape kind={b.kind} />

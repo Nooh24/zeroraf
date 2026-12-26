@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.4.0",
+    ar: ["طرق عرض جديدة للألعاب: رف المكتبة والشبكة.", "صفحة أسهل لتنزيل المحاكيات وإدارتها.", "تحسين قراءة بطارية يد التحكم، وإشعار عند 20% وعند اكتمال الشحن."],
+    en: ["New ways to show your games: library shelf and grid.", "An easier page to download and manage emulators.", "Better controller battery readings, with a notice at 20% and when fully charged."],
+  },
+  {
     version: "1.3.2",
     ar: ["شاشة الألعاب أخف على الجهاز.", "تحسين مكان اسم اللعبة تحت العلبة.", "إصلاح إرسال الاقتراحات."],
     en: ["The games screen is lighter on your PC.", "Better placement of the game's name under its box.", "Fixed sending suggestions."],
