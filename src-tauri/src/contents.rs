@@ -12,9 +12,10 @@ use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use std::time::Duration;
 
-/// The console whose box the game is in: a PC game may wear a PS4 one.
+/// The console whose box the game is in: the one the user chose, or the one
+/// of its cover (a PC game may wear a PS4 one).
 pub fn shown_platform(g: &Game) -> &str {
-    if g.box_from.is_empty() { &g.platform } else { &g.box_from }
+    [&g.box_case, &g.box_from].into_iter().find(|p| !p.is_empty()).unwrap_or(&g.platform)
 }
 
 /// Do this game's boxes hold a disc (not a cartridge or a card)?
@@ -73,6 +74,21 @@ pub struct Manual {
     pub title: String,
     pub pages: usize,
     pub base: String,
+    /// The front, kept on this PC.
+    #[serde(default)]
+    pub cover: Option<String>,
+    /// The first picture shows the back (left half) and the front (right half).
+    #[serde(default)]
+    pub cover_spread: bool,
+    /// The pictures inside show two pages each.
+    #[serde(default)]
+    pub spreads: bool,
+    /// Width / height of one page.
+    #[serde(default)]
+    pub shape: f32,
+    /// And of the front.
+    #[serde(default)]
+    pub cover_shape: f32,
 }
 
 pub fn booklet(g: &Game) -> Booklet {
@@ -223,8 +239,14 @@ fn manual(g: &Game) -> Result<Option<Manual>, String> {
             return Ok(k.manual);
         }
     }
-    let manual = find_manual(&g.title, platform)?;
     let _ = std::fs::create_dir_all(file.parent().unwrap_or(std::path::Path::new("")));
+    let manual = match find_manual(&g.title, platform)? {
+        Some(mut m) => {
+            look_at(&mut m, &file.with_extension("jpg"))?;
+            Some(m)
+        }
+        None => None,
+    };
     if let Ok(s) = serde_json::to_string(&Kept { key, manual: manual.clone() }) {
         let _ = std::fs::write(&file, s);
     }
@@ -265,8 +287,51 @@ pub fn find_manual(title: &str, platform: &str) -> Result<Option<Manual>, String
             page_zip.then(|| x["filecount"].as_str().and_then(|n| n.parse::<usize>().ok()).or(x["filecount"].as_u64().map(|n| n as usize))).flatten()
         });
         if let Some(pages) = pages.filter(|n| (2..=400).contains(n)) {
-            return Ok(Some(Manual { base: format!("https://archive.org/download/{}/page", f.id), id: f.id, title: f.title, pages }));
+            return Ok(Some(Manual { base: format!("https://archive.org/download/{}/page", f.id), id: f.id, title: f.title, pages, cover: None, cover_spread: false, spreads: false, shape: 0.0, cover_shape: 0.0 }));
         }
     }
     Ok(None)
+}
+
+/// Without the plain bars a scanner leaves at the left and right.
+pub fn trim_bars(img: &image::RgbImage) -> image::RgbImage {
+    let (w, h) = img.dimensions();
+    let plain = |x: u32, like: u32| (0..h).step_by(4).all(|y| img.get_pixel(x, y).0.iter().zip(img.get_pixel(like, h / 2).0).all(|(a, b)| a.abs_diff(b) < 14));
+    let left = (0..w / 3).take_while(|x| plain(*x, 0)).count() as u32;
+    let right = (0..w / 3).take_while(|x| plain(w - 1 - *x, w - 1)).count() as u32;
+    // Both sides, or it is part of the picture.
+    if left < w / 20 || right < w / 20 {
+        return img.clone();
+    }
+    image::imageops::crop_imm(img, left, 0, w - left - right, h).to_image()
+}
+
+/// How the manual was scanned (one page a picture, or two), from its first
+/// pictures; its front is saved as `cover`.
+pub fn look_at(m: &mut Manual, cover: &std::path::Path) -> Result<(), String> {
+    const WIDE: f32 = 1.2;
+    let get = |n: usize| -> Result<image::RgbImage, String> {
+        let b = covers::download(&format!("{}/n{n}_w800.jpg", m.base))?;
+        Ok(image::load_from_memory(&b).map_err(|e| e.to_string())?.to_rgb8())
+    };
+    let inside = m.pages.saturating_sub(1).min(3);
+    let (first, page) = std::thread::scope(|s| {
+        let page = s.spawn(|| get(inside));
+        (get(0), page.join().unwrap_or_else(|_| Err("scan".into())))
+    });
+    let (first, page) = (trim_bars(&first?), page?);
+    let shape = |i: &image::RgbImage| i.width() as f32 / i.height() as f32;
+    m.spreads = shape(&page) > WIDE;
+    m.shape = if m.spreads { shape(&page) / 2.0 } else { shape(&page) };
+    m.cover_spread = shape(&first) > WIDE;
+    let front = if m.cover_spread {
+        let half = first.width() / 2;
+        image::imageops::crop_imm(&first, first.width() - half, 0, half, first.height()).to_image()
+    } else {
+        first
+    };
+    m.cover_shape = shape(&front);
+    image::DynamicImage::ImageRgb8(front).save_with_format(cover, image::ImageFormat::Jpeg).map_err(|e| e.to_string())?;
+    m.cover = Some(cover.to_string_lossy().into_owned());
+    Ok(())
 }

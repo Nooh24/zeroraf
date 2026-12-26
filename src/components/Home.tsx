@@ -169,7 +169,8 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
   const target = useRef(idx);
   target.current = idx;
   const arcade = settings.homeLayout === "arcade";
-  const put = arcade ? placeMachine : place;
+  const simple = settings.homeLayout === "simple";
+  const put = arcade ? placeMachine : simple ? placeIcon : place;
   const share = settings.homeSize ?? 0.58;
   const top = settings.homeTop ?? 20;
   const [size, setSize] = useState(() => measure(share, top));
@@ -265,6 +266,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
           <LiveScene shown={!!level} live={settings.homeLive !== false} paused={covered} />
         </div>
       )}
+      {simple && <div className="home-calm" aria-hidden />}
       <div className="home-battery"><PadBatteryIcon /></div>
       <button className={`home-profile home-layout ${level ? "away" : ""}`} dir="rtl" tabIndex={-1} onClick={() => onLayout(curFolder)}>
         <span className="layout-icon" aria-hidden><i /><i /><i /></span>
@@ -288,7 +290,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
         </span>
       </div>
       <div className={`level-page top ${level ? "away" : ""}`}>
-      <div className={`home-stage ${arcade ? "arcade" : ""}`} ref={stage} style={{ "--tile-w": `${size.w}px`, "--tile-h": `${size.h}px` } as React.CSSProperties}>
+      <div className={`home-stage ${arcade ? "arcade" : simple ? "simple" : ""}`} ref={stage} style={{ "--tile-w": `${size.w}px`, "--tile-h": `${size.h}px` } as React.CSSProperties}>
         {arcade ? tiles.map((t, n) => (
           <div key={t.key ?? "all"} className="cab-spot"
             ref={(el) => {
@@ -301,6 +303,16 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
                 emblem={t.emblem ? <img className="tile-emblem custom" src={t.emblem} alt="" draggable={false} /> : <FolderEmblem platform={t.resume ? platformGroup(t.resume) : t.key} />}
                 on={n === idx} playing={!covered && !level} start={t.resume ? "اضغط للتشغيل" : "اضغط للدخول"} />
             )}
+          </div>
+        )) : simple ? tiles.map((t, n) => (
+          <div key={t.key ?? "all"} className={`icon-tile ${n === idx ? "on" : ""}`} style={{ "--c1": t.colors[0], "--c2": t.colors[1] } as React.CSSProperties}
+            ref={(el) => {
+              if (el) { nodes.current.set(n, el); put(el, n - pos.current, size); } else nodes.current.delete(n);
+            }}
+            onClick={() => (n === idx ? open(t) : go(n))}>
+            {t.resume ? <>{(t.covers[0] || t.art) && <div className="tile-art" style={{ backgroundImage: `url("${t.covers[0] || t.art}")` }} />}<span className="icon-play" aria-hidden>▶</span></>
+              : t.image ? <div className="tile-art" style={{ backgroundImage: `url("${t.image}")` }} />
+              : t.emblem ? <img className="tile-emblem custom" src={t.emblem} alt="" draggable={false} /> : <FolderEmblem platform={t.key} />}
           </div>
         )) : tiles.map((t, n) => (
           <div key={t.key ?? "all"} className={`home-tile ${n === idx ? "focused" : ""} ${t.resume ? "resume" : ""} ${t.key === null ? "all" : ""}`}
@@ -317,6 +329,12 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
         <div className="home-info" key={cur.key ?? "all"}>
           <h1 dir="auto">{cur.name}</h1>
           <p>{cur.resume ? `تابع اللعب · ${formatPlaytime(cur.resume.playtime)}` : gamesCount(cur.count)}</p>
+        </div>
+      )}
+      {simple && cur && !cur.resume && (
+        // The folder's last games, small, under its name.
+        <div className="home-strip" key={`s${cur.key ?? "all"}`} style={{ "--tile-h": `${size.h}px` } as React.CSSProperties} aria-hidden>
+          {cur.covers.slice(0, 7).map((c) => <img key={c} src={c} alt="" draggable={false} />)}
         </div>
       )}
       <LevelPeek label="الإعدادات والثيمات" onClick={() => goLevel(1)} />
@@ -412,6 +430,16 @@ function placeMachine(el: HTMLDivElement, d: number, { h }: Size) {
   el.style.zIndex = String(1000 - Math.round(ad * 10));
   el.style.visibility = Math.abs(x) > window.innerWidth * 0.5 + w ? "hidden" : "visible";
   // Fading or a filter would flatten the machine.
+  el.style.opacity = ""; el.style.filter = "";
+}
+
+/** Simple look: one flat row of icons, the chosen one larger. */
+function placeIcon(el: HTMLDivElement, d: number, { h }: Size) {
+  const s = h * 0.3, ad = Math.abs(d), t = Math.min(ad, 1);
+  const x = Math.sign(d) * (t * s * 1.42 + Math.max(ad - 1, 0) * s * 1.18);
+  el.style.transform = `translateX(${x.toFixed(1)}px) scale(${(1.4 - 0.4 * t).toFixed(3)})`;
+  el.style.zIndex = String(1000 - Math.round(ad * 10));
+  el.style.visibility = Math.abs(x) > window.innerWidth * 0.5 + s ? "hidden" : "visible";
   el.style.opacity = ""; el.style.filter = "";
 }
 

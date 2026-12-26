@@ -9,6 +9,9 @@ import { Dialog, Field } from "./Dialog";
 import { BackCase, GameCase } from "./GameCase";
 import { IMAGE_FILTER, listenDrop, pickFile } from "../lib/files";
 import { caseBand } from "../lib/platforms";
+import { boxOf, boxVars } from "../lib/boxes";
+import { CaseMedia, isDisc } from "./CaseMedia";
+import { SpineFace } from "./BoxSides";
 
 interface Props {
   game: Game;
@@ -27,6 +30,9 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
   const isBack = kind === "back";
   // Full cover: one scan with the back, spine and front side by side.
   const isWrap = kind === "wrap";
+  // Only the disc (or cartridge), or only the side of the box.
+  const part = kind === "disc" || kind === "spine" ? kind : null;
+  const round = isDisc(game);
   // Background position: shown at once, saved shortly after the last change.
   const [pos, setPos] = useState({ x: game.bgX ?? 50, y: game.bgY ?? 30 });
   const posTimer = useRef(0);
@@ -38,7 +44,7 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
       api.updateGame({ ...game, bgX: x, bgY: y }).then(onChanged).catch((e) => toast(String(e), true));
     }, 400);
   };
-  const what = isCover ? "الغلاف" : isBack ? "الغلاف الخلفي" : isWrap ? "الغلاف الكامل" : "الخلفية";
+  const what = isCover ? "الغلاف" : isBack ? "الغلاف الخلفي" : isWrap ? "الغلاف الكامل" : part === "disc" ? (round ? "صورة القرص" : "صورة الشريط") : part ? "جانب الغلاف" : "الخلفية";
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [hover, setHover] = useState(false);
@@ -58,16 +64,16 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
     }
   };
 
-  const setFromPath = (p: string) => run(isWrap ? api.setWrap(game.id, { path: p }) : isCover ? api.setCoverFromPath(game.id, p) : isBack ? api.setBackFromPath(game.id, p) : api.setBackgroundFromPath(game.id, p));
+  const setFromPath = (p: string) => run(part ? api.setPart(game.id, part, { path: p }) : isWrap ? api.setWrap(game.id, { path: p }) : isCover ? api.setCoverFromPath(game.id, p) : isBack ? api.setBackFromPath(game.id, p) : api.setBackgroundFromPath(game.id, p));
   const fromFile = async (f: File) => {
     const data = await blobToBase64(f);
-    run(isWrap ? api.setWrap(game.id, { data }) : isCover ? api.setCoverFromBytes(game.id, data) : isBack ? api.setBackFromBytes(game.id, data) : api.setBackgroundFromBytes(game.id, data));
+    run(part ? api.setPart(game.id, part, { data }) : isWrap ? api.setWrap(game.id, { data }) : isCover ? api.setCoverFromBytes(game.id, data) : isBack ? api.setBackFromBytes(game.id, data) : api.setBackgroundFromBytes(game.id, data));
   };
   const fromUrl = (u: string) => {
     if (!u.trim()) return;
-    run(isWrap ? api.setWrap(game.id, { url: u.trim() }) : isCover ? api.setCoverFromUrl(game.id, u.trim()) : isBack ? api.setBackFromUrl(game.id, u.trim()) : api.setBackgroundFromUrl(game.id, u.trim()));
+    run(part ? api.setPart(game.id, part, { url: u.trim() }) : isWrap ? api.setWrap(game.id, { url: u.trim() }) : isCover ? api.setCoverFromUrl(game.id, u.trim()) : isBack ? api.setBackFromUrl(game.id, u.trim()) : api.setBackgroundFromUrl(game.id, u.trim()));
   };
-  const remove = () => run(isWrap ? api.setWrap(game.id, {}) : isCover ? api.clearCover(game.id) : isBack ? api.setBackFromPath(game.id, null) : api.setBackgroundFromPath(game.id, null), `تمت إزالة ${what}`);
+  const remove = () => run(part ? api.setPart(game.id, part, {}) : isWrap ? api.setWrap(game.id, {}) : isCover ? api.clearCover(game.id) : isBack ? api.setBackFromPath(game.id, null) : api.setBackgroundFromPath(game.id, null), `تمت إزالة ${what}`);
 
   // Results come a page at a time, without a limit: the next page loads when
   // the end of the list is near.
@@ -160,16 +166,20 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
   };
 
   const bg = fileUrl(game.background, game.updatedAt);
-  const perRow = isCover || isBack ? 5 : 3;
+  const perRow = kind === "spine" ? 8 : isCover || isBack || part ? 5 : 3;
   // Extra for back covers: search the web, then paste or drop the image here.
   const webSearch = (q: string) => api.openUrl(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`).catch((e) => toast(String(e), true));
   const platformName = caseBand(game).label;
 
   return (
     <Dialog title={`تغيير ${what}`} onClose={onClose} wide>
-      <div className={`cover-picker ${isCover || isBack ? "" : "bg-mode"} ${hover ? "drop-hover" : ""}`}>
+      <div className={`cover-picker ${isCover || isBack || part ? "" : "bg-mode"} ${hover ? "drop-hover" : ""}`}>
         <div className="cover-preview">
-          {isCover || isBack || isWrap ? (
+          {part === "disc" ? (
+            <div className="picker-media"><CaseMedia game={game} W={300} H={300} /></div>
+          ) : part ? (
+            <div className="picker-spine" style={{ "--case-h": "400px", ...boxVars(boxOf(game)) } as React.CSSProperties}><SpineFace game={game} showBand={showBand} /></div>
+          ) : isCover || isBack || isWrap ? (
             <div className={`picker-case ${caseStyle === "physical" ? "physical" : ""}`}>
               {isBack
                 ? <BackCase game={game} caseStyle={caseStyle} showBand={showBand} />
@@ -202,7 +212,7 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
             {!options ? (searching && <div className="spinner small" />) : options.length === 0 && !more && !searching ? (
               <p className="muted">لم يُعثر على صور لهذا الاسم. جرّب الاسم الإنجليزي الكامل للعبة، أو أضف صورتك بالطرق في الأسفل.</p>
             ) : (
-              <div className={`art-grid ${isCover || isBack ? "" : "wide"}`}>
+              <div className={`art-grid ${part ?? (isCover || isBack ? "" : "wide")}`}>
                 {options.map((o, i) => (
                   <button key={o.url} data-nav data-nav-row={`g${Math.floor(i / perRow)}`} data-autofocus={i === 0 || undefined}
                     className="art-item" onClick={() => fromUrl(o.url)} title={o.source}>
@@ -218,6 +228,11 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
                 <button data-nav data-nav-row="w" className="btn" onClick={() => api.openUrl(`https://www.thecoverproject.net/view.php?searchstring=${encodeURIComponent(game.title)}`).catch(() => {})}>The Cover Project</button>
                 <button data-nav data-nav-row="w" className="btn" onClick={() => api.openUrl(`https://www.mobygames.com/search/?q=${encodeURIComponent(game.title)}&type=game`).catch(() => {})}>MobyGames</button>
                 <button data-nav data-nav-row="w" className="btn" onClick={() => webSearch(`${game.title} ${platformName} full cover scan`)}>🔍 Google</button>
+              </div>
+            )}
+            {part && (
+              <div className="btn-row">
+                <button data-nav data-nav-row="w" className="btn" onClick={() => webSearch(`${game.title} ${platformName} ${part === "spine" ? "spine scan" : round ? "disc scan" : "cartridge label"}`)}>🔍 بحث في Google</button>
               </div>
             )}
             {isBack && (

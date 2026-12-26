@@ -4,7 +4,7 @@
 // tested without the Rust side.
 
 import type {
-  ArtKind, ArtOption, EmulatorProfile, EmulatorsPageInfo, Game, IndieCandidate, PerfStats, Profile, Profiles, ScanReport, Settings, Stats, GameExtras } from "./types";
+  ArtKind, ArtOption, BookletData, EmulatorProfile, EmulatorsPageInfo, Game, IndieCandidate, PerfStats, Profile, Profiles, ScanReport, Settings, Stats, GameExtras } from "./types";
 import type { Battery } from "./components/PadBattery";
 import { mockInvoke, mockListen } from "./mock";
 
@@ -60,6 +60,11 @@ export const api = {
   /** Full cover (back | spine | front): from a file, a link or pasted bytes; nothing = remove. */
   setWrap: (id: number, src: { path?: string; url?: string; data?: string }) =>
     call<Game>("set_wrap", { id, path: src.path ?? null, url: src.url ?? null, data: src.data ?? null }),
+  /** Disc / cartridge, or only the side of the box; an empty source removes it. */
+  setPart: (id: number, part: "disc" | "spine", src: { path?: string; url?: string; data?: string }) =>
+    call<Game>(`set_${part}`, { id, path: src.path ?? null, url: src.url ?? null, data: src.data ?? null }),
+  boxDisc: (id: number) => call<Game | null>("box_disc", { id }),
+  boxBooklet: (id: number) => call<BookletData>("box_booklet", { id }),
   lockKids: (on: boolean, pin?: string) => call<Settings>("lock_kids", { on, pin: pin ?? null }),
   quitApp: () => call<void>("quit_app"),
   raCheck: (user: string, key: string) => call<string>("ra_check", { user, key }),

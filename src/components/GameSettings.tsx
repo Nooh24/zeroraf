@@ -4,6 +4,8 @@
 import { tr } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import type { ArtKind, EmulatorProfile, Game, PlayStatus } from "../types";
+import { BOX_CHOICES } from "../lib/boxes";
+import { isDisc } from "./CaseMedia";
 import { STATUSES } from "../lib/status";
 import { api } from "../api";
 import { Dialog, Field, Toggle, SaveButton } from "./Dialog";
@@ -88,6 +90,8 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
           </div>
           <button data-nav className="btn block" onClick={() => onChangeArt("cover")}>🖼 تغيير الغلاف</button>
           <button data-nav className="btn block" onClick={() => onChangeArt("back")}>🔁 تغيير الغلاف الخلفي</button>
+          <button data-nav className="btn block" onClick={() => onChangeArt("spine")}>📏 تغيير جانب الغلاف</button>
+          <button data-nav className="btn block" onClick={() => onChangeArt("disc")}>{isDisc(g) ? "💿 تغيير صورة القرص" : "🕹 تغيير صورة الشريط"}</button>
           <button data-nav className="btn block" onClick={() => onChangeArt("wrap")}>📖 غلاف كامل (خلف + جنب + أمام)</button>
           <button data-nav className="btn block" onClick={() => onChangeArt("background")}>🌄 تغيير الخلفية</button>
         </div>
@@ -98,6 +102,11 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
             <Field label="المنصة">
               <select data-nav value={g.platform} onChange={(e) => set("platform", e.target.value)}>
                 {Object.entries(PLATFORMS).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
+              </select>
+            </Field>
+            <Field label="نوع العلبة" hint="لون البلاستيك وطريقة الفتح، مثل العلبة الحقيقية.">
+              <select data-nav value={g.boxCase ?? ""} onChange={(e) => set("boxCase", e.target.value)}>
+                {BOX_CHOICES.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
               </select>
             </Field>
             <Field label="الوسوم" hint="مفصولة بفواصل، مثل: 4K, Mods, HDR">

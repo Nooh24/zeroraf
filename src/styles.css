@@ -128,7 +128,7 @@ img { -webkit-user-drag: none; }
   width: calc(var(--case-h) * var(--ar, 0.64));
   margin-left: calc((var(--case-w) - var(--case-h) * var(--ar, 0.64)) / 2);
   border-radius: 4px;
-  background: linear-gradient(90deg, #161616, #262626 8%, #1b1b1b 92%, #0e0e0e);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--shell, #1b1c1f) 82%, #000), color-mix(in srgb, var(--shell, #1b1c1f) 88%, #fff) 8%, var(--shell, #1b1c1f) 92%, color-mix(in srgb, var(--shell, #1b1c1f) 60%, #000));
   padding: 0 5px 5px;
   display: flex; flex-direction: column;
   box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -149,7 +149,7 @@ img { -webkit-user-drag: none; }
   transform: translateZ(-30px); pointer-events: none;
 }
 /* The sides hang behind the front face and look outwards. */
-.case-depth { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; --plastic: #17181a; }
+.case-depth { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; --plastic: var(--shell, #17181a); }
 /* "clip", never "hidden", inside the faces of a box: "hidden" makes a scroll box,
    and the browser then sometimes draws the face out of its plane. */
 .cd { position: absolute; overflow: clip; backface-visibility: hidden; background: var(--plastic); }
@@ -1264,8 +1264,8 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .v-veil { position: absolute; left: 50%; top: 50%; width: 400vw; height: 400vh; background: #03050a; opacity: 0; visibility: hidden; pointer-events: none; }
 /* The parts of the box; every face shows from its own side only. */
 .bx-part { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; transform-style: preserve-3d; }
-.bx { position: absolute; left: 0; top: 0; transform-origin: 0 0; backface-visibility: hidden; overflow: clip; --plastic: #17181a; background: var(--plastic); }
-.bx-edge-art { position: absolute; top: 0; --plastic: #17181a; }
+.bx { position: absolute; left: 0; top: 0; transform-origin: 0 0; backface-visibility: hidden; overflow: clip; --plastic: var(--shell, #17181a); background: var(--plastic); }
+.bx-edge-art { position: absolute; top: 0; --plastic: var(--shell, #17181a); }
 .cd-edge.bx-edge-art { transform: none; right: auto; }
 .bx-top, .bx-bottom {
   background: linear-gradient(180deg, var(--plastic), color-mix(in srgb, var(--plastic) 82%, #fff) 40%, color-mix(in srgb, var(--plastic) 60%, #fff) 46%, #020304 47%, #020304 53%, color-mix(in srgb, var(--plastic) 70%, #fff) 54%, var(--plastic) 70%, color-mix(in srgb, var(--plastic) 75%, #fff)) top / 100% 200%;
@@ -1273,42 +1273,82 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 /* The top is drawn from the back, the bottom from the front. */
 .bx-top.lid, .bx-bottom.tray { background-position: bottom; }
 .bx-bottom { filter: brightness(0.75); }
-.bx-in { background: linear-gradient(90deg, #0c0d0f, #202226); }
-.bx-rim { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 0 solid #34373d; border-radius: 0 4px 4px 0; }
-.tray { position: absolute; inset: 0; display: grid; place-items: center; background: linear-gradient(120deg, #1d1f23, #111215 45%, #1a1c20); box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6); overflow: clip; }
+.bx-in { background: linear-gradient(90deg, color-mix(in srgb, var(--inner) 70%, #000), var(--inner)); }
+.bx-rim { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 0 solid color-mix(in srgb, var(--shell) 78%, #fff); border-radius: 0 4px 4px 0; }
+.tray { position: absolute; inset: 0; display: grid; place-items: center; overflow: clip;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--inner) 88%, #fff), var(--inner) 45%, color-mix(in srgb, var(--inner) 92%, #fff)); box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.45); }
 .tray > * { grid-area: 1 / 1; }
-.tray-art { position: absolute; inset: 0; opacity: 0.16; }
-.tray-seat { position: relative; border-radius: 5%; background: rgba(0, 0, 0, 0.35); box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.14); display: grid; place-items: center; }
+.tray-seat { position: relative; border-radius: 5%; background: color-mix(in srgb, var(--inner) 72%, #000); box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.14); display: grid; place-items: center; }
 .tray-seat.round { border-radius: 50%; }
-.tray-seat i { width: 12%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #0a0b0d 25%, #3b3e45 28% 60%, #17181c 64%); box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7); }
-.lid-in { position: absolute; inset: 0; background: #17181b; overflow: clip; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
-.lid-sheet { position: absolute; inset: 2.2%; background: center / cover no-repeat; border-radius: 2px; }
-/* No background art: the cover, only as colour. */
-.lid-sheet.soft { background-size: 160%; filter: blur(9px) saturate(1.2); inset: 0; }
-.lid-sheet::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255, 255, 255, 0.18), transparent 28% 62%, rgba(255, 255, 255, 0.08)), linear-gradient(180deg, transparent 45%, rgba(4, 6, 10, 0.88)); }
-.lid-text { position: absolute; left: 7%; right: 7%; bottom: 6%; display: flex; flex-direction: column; gap: 10px; }
-.lid-text b { font-size: clamp(18px, 2.4vw, 34px); line-height: 1.15; text-shadow: 0 2px 10px #000; }
-.lid-text span { display: flex; flex-wrap: wrap; gap: 6px; }
-.lid-text i { font-style: normal; font-size: 13px; padding: 3px 10px; border-radius: 99px; background: rgba(0, 0, 0, 0.5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
-.lid-clip { position: absolute; right: 0; width: 5%; height: 7%; border-radius: 40% 0 0 40%; background: linear-gradient(90deg, #3a3d43, #212327); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
-.lid-clip.one { top: 20%; } .lid-clip.two { bottom: 20%; }
+/* The button the disc is pressed onto: it shows through the hole. */
+.tray-seat i { width: 11%; aspect-ratio: 1; border-radius: 50%; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6);
+  background: repeating-conic-gradient(from 6deg, rgba(0, 0, 0, 0.55) 0 5deg, transparent 5deg 45deg), radial-gradient(circle, color-mix(in srgb, var(--inner) 60%, #000) 24%, color-mix(in srgb, var(--inner) 72%, #fff) 28% 62%, var(--inner) 70%); }
+/* Finger room at the disc's edge. */
+.tray-notch { width: 16%; aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--inner) 66%, #000); box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.5); }
+.tray-notch.one { transform: translate(230%, -190%); } .tray-notch.two { transform: translate(-230%, 190%); }
+.tray-jewel .tray-notch { display: none; }
+/* CD tray: fine rings, and the ribbed bar beside the spine. */
+.tray-jewel .tray-seat { background: repeating-radial-gradient(circle, transparent 0 7px, rgba(255, 255, 255, 0.05) 7px 8px), color-mix(in srgb, var(--inner) 80%, #000); }
+.tray-hinge { justify-self: start; width: 7.5%; height: 100%; background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0 2px, transparent 2px 3.6%), linear-gradient(90deg, #0c0d0f, #25272b 60%, #101113); box-shadow: 1px 0 0 rgba(255, 255, 255, 0.12); }
+/* The lid from inside, with the booklet under its clips. */
+.lid-in { position: absolute; inset: 0; display: grid; place-items: center; overflow: clip; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), inset 0 0 36px rgba(0, 0, 0, 0.4);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--inner) 86%, #fff), var(--inner) 50%, color-mix(in srgb, var(--inner) 90%, #fff)); }
+.lid-jewel { background: linear-gradient(120deg, #c9d0d6, #8f989f 40%, #b9c1c7 60%, #868f96); }
+.lid-clip { position: absolute; width: 4%; height: 8%; background: linear-gradient(90deg, color-mix(in srgb, var(--shell) 80%, #fff), var(--shell)); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.lid-clip.one { left: 5%; top: 18%; border-radius: 0 40% 40% 0; } .lid-clip.two { left: 5%; bottom: 18%; border-radius: 0 40% 40% 0; }
+.lid-clip.three { right: 5%; top: 18%; border-radius: 40% 0 0 40%; } .lid-clip.four { right: 5%; bottom: 18%; border-radius: 40% 0 0 40%; }
+/* CD lid: half-moon tabs at the top and bottom. */
+.lid-jewel .lid-clip { width: 11%; height: 3.4%; }
+.lid-jewel .one { left: 22%; top: 0; bottom: auto; border-radius: 0 0 50% 50%; } .lid-jewel .three { right: 22%; top: 0; border-radius: 0 0 50% 50%; }
+.lid-jewel .two { left: 22%; bottom: 0; border-radius: 50% 50% 0 0; } .lid-jewel .four { right: 22%; bottom: 0; border-radius: 50% 50% 0 0; }
+
+/* ---------- 1.5.0: booklet ---------- */
+.lid-book { position: relative; cursor: pointer; background: #f1ede4; border-radius: 2px 3px 3px 2px;
+  box-shadow: 1px 1px 0 #d8d2c5, 2px 2px 0 #f4f0e7, 3px 3px 0 #cbc4b5, 4px 4px 0 #efeadf, 6px 8px 16px rgba(0, 0, 0, 0.6); transition: opacity 180ms ease; }
+.lid-book.gone { opacity: 0; }
+.bk-img { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
+/* The fold, and the two staples in it. */
+.bk-fold { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0, 0, 0, 0.42), rgba(255, 255, 255, 0.22) 1.6%, rgba(0, 0, 0, 0.2) 3.4%, transparent 7%), linear-gradient(115deg, rgba(255, 255, 255, 0.14), transparent 30%); }
+.bk-staple { position: absolute; left: -1px; width: 3px; height: 5%; border-radius: 2px; background: linear-gradient(180deg, #f3f5f7, #8c949c); }
+.bk-staple.one { top: 24%; } .bk-staple.two { bottom: 24%; }
+.bk-made { position: absolute; inset: 0; overflow: clip; container-type: inline-size; }
+.bk-made-art { position: absolute; inset: 5% 6% 21%; background: center 20% / cover no-repeat; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 6px 14px rgba(0, 0, 0, 0.4); }
+.bk-made-foot { position: absolute; left: 6%; right: 6%; bottom: 3.5%; display: flex; flex-direction: column; gap: 0.25em; text-align: center; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); font-size: 6cqw; }
+.bk-made-foot b { line-height: 1.15; max-height: 2.3em; overflow: clip; } .bk-made-foot span { font-size: 0.72em; letter-spacing: 0.06em; opacity: 0.9; }
+.carton-book { position: absolute; transform-style: preserve-3d; }
+/* Leafing through it */
+.reader { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; cursor: default; background: rgba(3, 5, 10, 0.82); animation: fade-in 240ms ease; }
+.reader.leaving { opacity: 0; transition: opacity 240ms ease; }
+.book { position: relative; perspective: 2600px; margin-top: -7vh; transition: transform 620ms cubic-bezier(0.4, 0.1, 0.2, 1); animation: book-in 380ms cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@keyframes book-in { from { opacity: 0; scale: 0.62; translate: -16vw 0; } }
+.leaf { position: absolute; left: 50%; top: 0; transform-origin: 0 50%; transform-style: preserve-3d; transition: transform 620ms cubic-bezier(0.4, 0.1, 0.2, 1), z-index 0s 310ms; cursor: pointer; }
+.page { position: absolute; inset: 0; backface-visibility: hidden; overflow: clip; background: #f3efe6; display: grid; place-items: center; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5); border-radius: 0 3px 3px 0; }
+.page.back { transform: rotateY(180deg); border-radius: 3px 0 0 3px; }
+.page-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0.08) 6%, transparent 14%); }
+.page.back .page-shade { background: linear-gradient(270deg, rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0.08) 6%, transparent 14%); }
+.paper { position: absolute; inset: 0; padding: 9% 10%; color: #22262d; font-size: calc(var(--pw) * 0.037); line-height: 1.55; overflow: clip; display: flex; flex-direction: column; }
+.paper h3 { margin: 0 0 0.7em; padding-bottom: 0.35em; font-size: 1.45em; border-bottom: 2px solid currentColor; }
+.paper p { margin: 0; } .paper dl { margin: 0; } .paper dl div { display: flex; justify-content: space-between; gap: 1em; padding: 0.5em 0; border-bottom: 1px solid rgba(0, 0, 0, 0.14); } .paper dt { color: #6a6459; } .paper dd { margin: 0; font-weight: 700; text-align: end; }
+.paper-shots { flex: 1; min-height: 0; display: grid; grid-template-rows: 1fr 1fr; gap: 5%; } .paper-shots img { width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(0, 0, 0, 0.25); }
+.paper-lines { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; } .paper-lines i { height: 1px; background: rgba(0, 0, 0, 0.2); }
+.bk-back { position: absolute; inset: 0; display: grid; place-items: end center; padding-bottom: 8%; color: rgba(255, 255, 255, 0.85); font-weight: 800; letter-spacing: 0.1em; }
+.reader-foot { position: absolute; left: 0; right: 0; bottom: 9vh; display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 700; pointer-events: none; } .reader-foot small { color: var(--muted); font-weight: 400; }
+
 /* Disc */
 .media { position: absolute; inset: 0; transform-style: preserve-3d; }
 .m-face { position: absolute; inset: 0; backface-visibility: hidden; overflow: clip; background: #ccd1d8; }
-.disc .m-face { border-radius: 50%; box-shadow: inset 0 0 0 calc(var(--m) * 0.006) rgba(255, 255, 255, 0.55); }
-.disc-print { position: absolute; inset: 1.4%; border-radius: 50%; background: center 25% / cover no-repeat; }
-.disc-shade { position: absolute; inset: 1.4%; border-radius: 50%; background: linear-gradient(180deg, rgba(5, 7, 12, 0.72), transparent 34% 66%, rgba(5, 7, 12, 0.78)); }
-.disc-text { position: absolute; left: 20%; right: 20%; text-align: center; color: #fff; text-shadow: 0 1px 6px #000; }
-.disc-text.top { top: 11%; max-height: 20%; overflow: clip; font-weight: 800; font-size: calc(var(--m) * 0.055); line-height: 1.15; }
-.disc-text.low { bottom: 13%; font-weight: 800; font-size: calc(var(--m) * 0.036); letter-spacing: 0.08em; }
-.disc-text.low span { padding: 0.35em 1em; border-radius: 99px; text-shadow: none; }
-.disc-hub { position: absolute; left: 50%; top: 50%; width: 31%; aspect-ratio: 1; margin: -15.5% 0 0 -15.5%; border-radius: 50%;
-  background: radial-gradient(circle, #06070a 20%, #f3f5f8 21% 23%, rgba(196, 204, 216, 0.96) 24% 42%, #8f98a6 43% 45%, #dfe4ec 46% 60%, #a5adba 62% 66%, transparent 68%); }
-.disc-shine { position: absolute; inset: 0; border-radius: 50%; mix-blend-mode: screen; opacity: 0.4;
+/* A disc is 120 mm across and its hole 15 mm: the tray's button shows through. */
+.disc .m-face { border-radius: 50%; background: none; }
+.disc.shelled .m-face { border-radius: 0; }
+.disc-real { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
+/* Drawn from the cover: the print runs to the edge, a thin clear ring round the hole. */
+.disc-print { position: absolute; inset: 0; border-radius: 50%; background: center 25% / cover no-repeat; mask: radial-gradient(circle closest-side, transparent 12.4%, #000 13%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.disc-hub { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle closest-side, transparent 12.4%, rgba(235, 240, 246, 0.6) 13% 17.5%, rgba(20, 24, 30, 0.45) 18% 18.6%, transparent 19%); }
+.disc-shine { position: absolute; inset: 0; border-radius: 50%; opacity: 0.16; mask: radial-gradient(circle closest-side, transparent 12.4%, #000 13%);
   background: conic-gradient(from 20deg, transparent 0 8%, rgba(255, 255, 255, 0.75) 13%, transparent 19% 47%, rgba(255, 255, 255, 0.6) 55%, transparent 62%); }
-.disc-data { background: conic-gradient(from 0deg, #c7ccd4, #f2b8d8, #b9c8ff, #b6f3e3, #f6f1b0, #c7ccd4, #f2b8d8, #b9c8ff, #b6f3e3, #f6f1b0, #c7ccd4); }
+.disc .disc-data { mask: radial-gradient(circle closest-side, transparent 12.4%, #000 13%) center / 100% 100%; background: conic-gradient(from 0deg, #c7ccd4, #f2b8d8, #b9c8ff, #b6f3e3, #f6f1b0, #c7ccd4, #f2b8d8, #b9c8ff, #b6f3e3, #f6f1b0, #c7ccd4); }
 .disc-data::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: repeating-radial-gradient(circle, rgba(60, 70, 90, 0.12) 0 1px, transparent 1px 4px), radial-gradient(circle, transparent 60%, rgba(40, 48, 62, 0.35)); }
-.disc-data .disc-shine { opacity: 0.8; }
+.disc-data .disc-shine { opacity: 0.5; }
 .disc.dark .disc-data { filter: brightness(0.22) saturate(0.5); }
 /* Cartridge */
 .cart .m-face { border-radius: 5% / 6%; background: linear-gradient(180deg, color-mix(in srgb, var(--plastic) 82%, #fff), var(--plastic) 12% 80%, color-mix(in srgb, var(--plastic) 70%, #000)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
@@ -1324,7 +1364,7 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 /* ---------- 1.4.2: the folders as arcade machines ---------- */
 .layout-head { margin: 0 0 10px; font-size: 15px; color: var(--muted); }
 .layout-cards + .layout-head { margin-top: 18px; }
-.layout-cards.two { grid-template-columns: repeat(2, minmax(0, 220px)); }
+.layout-cards.three { grid-template-columns: repeat(3, minmax(0, 220px)); }
 .layout-sketch path.on { fill: var(--accent); }
 .layout-sketch g path { fill: rgba(255, 255, 255, 0.28); stroke: none; }
 .layout-sketch g path.on { fill: var(--accent); }
@@ -1390,3 +1430,73 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .cab-coin { position: absolute; left: 33%; right: 33%; bottom: 7%; height: 32%; display: flex; gap: 10%; padding: 3%; border-radius: 4px; background: linear-gradient(180deg, #30343f, #14161c); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 3px 8px rgba(0, 0, 0, 0.7); }
 .cab-coin i { flex: 1; border-radius: 3px; background: linear-gradient(90deg, transparent 44%, #000 44% 56%, transparent 56%), linear-gradient(180deg, #ffb03b, #a24e00); opacity: 0.45; }
 .cab.on .cab-coin i { opacity: 1; box-shadow: 0 0 10px #ff9b2f; }
+
+/* The real cartridge: its picture in front, darker copies give it its thickness. */
+.cart.real .m-face { background: center / 100% 100% no-repeat; border-radius: 0; box-shadow: none; }
+.cart-layer { position: absolute; inset: 0; background: color-mix(in srgb, var(--plastic) 70%, #000); mask: center / 100% 100% no-repeat; }
+.cart.real .cart-back { background: linear-gradient(180deg, color-mix(in srgb, var(--plastic) 86%, #fff), var(--plastic)); mask: center / 100% 100% no-repeat; }
+
+/* ---------- 1.5.0: the box of each console ---------- */
+/* See-through plastic: light along its edges. */
+.box-clear .cd-edge, .box-clear .bx-edge > .cd-edge { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4), inset 0 0 14px rgba(255, 255, 255, 0.25); }
+.case.box-clear { box-shadow: 0 24px 50px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+/* CD case: a wide ribbed strip beside the booklet, all under a clear lid. */
+.case.box-jewel { padding: 5px 5px 5px calc(var(--case-h) * var(--ar) * 0.088); background: linear-gradient(120deg, #cfd6dc, #7d868d 22%, #b4bcc3 48%, #757e85 78%, #a9b1b8); }
+.case.box-jewel::before {
+  left: 1.2%; top: 1.4%; bottom: 1.4%; width: 7%; border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.28), transparent 18% 80%, rgba(255, 255, 255, 0.2)), repeating-linear-gradient(180deg, #08090b 0 1.1%, #2c2f35 1.7% 2.2%, #08090b 3.2%);
+}
+.case.box-jewel.case-back::before { display: none; }
+.case.box-jewel.case-back { padding-left: 5px; }
+.box-jewel .case-sheen { background: linear-gradient(115deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.07) 24%, transparent 34% 62%, rgba(255, 255, 255, 0.14) 72%, transparent 80%); }
+.ed-jewel { position: absolute; inset: 0; display: flex; }
+.ed-jewel i { height: 100%; }
+.ed-jewel .lid { flex: 0 0 34%; background: linear-gradient(90deg, #e6ebef, #8c959c 40%, #cdd4da); }
+.ed-jewel .tray-dark { flex: 1; background: linear-gradient(90deg, #050607, #202226, #0a0b0c); }
+.ed-jewel .base { flex: 0 0 18%; background: linear-gradient(90deg, #c9d0d6, #868f96); }
+.ed-jewel b { position: absolute; left: 0; width: 60%; height: 9%; background: linear-gradient(90deg, rgba(255, 255, 255, 0.7), rgba(200, 208, 215, 0.35)); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.box-jewel :is(.cd-top, .cd-bottom), .box-jewel :is(.bx-top, .bx-bottom) { background: linear-gradient(180deg, #a2abb2, #e2e7eb 30%, #0b0c0e 36%, #1b1d20 78%, #aeb6bd 84%, #878f96); }
+/* Cardboard: no plastic round the picture. */
+.case.box-carton { padding: 0; background: #14151a; border-radius: 1px; }
+.case.box-carton::before { width: 1.6%; top: 0; bottom: 0; border-radius: 0; background: linear-gradient(90deg, rgba(255, 255, 255, 0.28), transparent); }
+.case.box-carton .case-band { margin: 0; border-radius: 0; }
+.box-carton .case-cover { border-radius: 0; box-shadow: none; }
+.box-carton .case-sheen { background: linear-gradient(115deg, rgba(255, 255, 255, 0.1), transparent 30%); }
+.box-carton .sp-gloss { background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent 12% 90%, rgba(0, 0, 0, 0.25)); }
+.box-carton .sp-print { inset: 0; }
+.ed-carton { position: absolute; inset: 0; background: right center / auto 100% no-repeat; }
+.ed-carton::after { content: ""; position: absolute; inset: 0; background: rgba(6, 8, 12, 0.3); }
+.box-carton :is(.cd-top, .cd-bottom), .bx-card { background: linear-gradient(180deg, #3a3b42, #24252b); }
+.bx-card.in { background: linear-gradient(180deg, #b7a88c, #7a6d57 60%, #4d4435); }
+.flap { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: linear-gradient(180deg, #c2b395, #a39376); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18); }
+.flap.top { background: linear-gradient(180deg, #45464e, #2b2c33); }
+
+/* Pickers for the disc and the side */
+.picker-media { position: relative; width: 300px; height: 300px; margin: auto; display: grid; place-items: center; }
+.picker-media .media { position: relative; inset: auto; }
+.picker-media :is(.disc-data, .cart-back, .cart-layer, .m-side) { display: none; }
+.picker-spine { position: relative; width: 34px; height: 400px; margin: auto; overflow: clip; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6); }
+.art-grid.disc .art-item { aspect-ratio: 1; background: rgba(255, 255, 255, 0.05); } .art-grid.disc .art-item img { object-fit: contain; padding: 6px; box-sizing: border-box; }
+.art-grid.spine { grid-template-columns: repeat(8, 1fr); } .art-grid.spine .art-item { aspect-ratio: 1 / 4; } .art-grid.spine .art-item img { object-fit: contain; }
+.art-grid.spine .art-source { font-size: 9px; }
+/* In the viewer a box always fills the place kept for it. */
+.viewer .vf .case { width: 100%; margin-left: 0; }
+/* A scan is shown whole, never stretched; two-page scans lie across the fold. */
+.bk-img.scan { background-size: contain; }
+.bk-img.scan.l { right: -100%; } .bk-img.scan.r { left: -100%; }
+
+/* ---------- 1.5.0: simple platform screen ---------- */
+.home-stage.simple { height: calc(var(--tile-h) * 0.5); perspective: none; transform-style: flat; }
+.icon-tile { position: absolute; left: 50%; top: 50%; width: calc(var(--tile-h) * 0.3); height: calc(var(--tile-h) * 0.3); margin: calc(var(--tile-h) * -0.15) 0 0 calc(var(--tile-h) * -0.15);
+  border-radius: 24%; overflow: clip; cursor: pointer; display: grid; place-items: center; will-change: transform;
+  background: linear-gradient(160deg, var(--c1), color-mix(in srgb, var(--c1) 45%, var(--c2))); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4); }
+.icon-tile.on { overflow: visible; box-shadow: 0 0 0 3px rgba(5, 8, 14, 0.7), 0 0 0 6px #fff, 0 18px 40px rgba(0, 0, 0, 0.55); }
+.icon-tile .tile-art { border-radius: inherit; }
+.icon-tile .tile-emblem { position: static; width: 58%; height: 58%; margin: 0; transform: none; }
+.icon-play { position: relative; display: grid; place-items: center; width: 38%; aspect-ratio: 1; border-radius: 50%; background: rgba(5, 8, 14, 0.66); color: #fff; font-size: calc(var(--tile-h) * 0.05); }
+.home-strip { display: flex; justify-content: center; gap: 12px; margin-top: 2.4vh; height: calc(var(--tile-h) * 0.27); animation: fade-up 320ms ease both; }
+.home-strip img { height: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45); }
+.icon-tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(5, 8, 14, 0.42); transition: opacity 200ms ease; pointer-events: none; }
+.icon-tile.on::after { opacity: 0; }
+/* A quiet backdrop: whatever is behind stays a hint. */
+.home-calm { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 42%, rgba(7, 10, 18, 0.74), rgba(7, 10, 18, 0.9) 75%); }

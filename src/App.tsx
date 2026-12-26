@@ -683,7 +683,7 @@ export default function App() {
       )}
       {overlay === "viewer" && game && (
         <CaseViewer game={game} caseStyle={settings.caseStyle} showBand={settings.showBand} onClose={() => setOverlay(null)}
-          onChangeBack={() => { setArtKind("back"); setPickerReturn("viewer"); setOverlay("cover"); }} />
+          onChanged={patchGame} onChangeArt={(k) => { setArtKind(k); setPickerReturn("viewer"); setOverlay("cover"); }} />
       )}
       {overlay === "app" && (
         <AppSettings settings={settings} onClose={() => setOverlay(null)} onSaved={setSettings} startTab={settingsTab}

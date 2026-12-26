@@ -12,6 +12,7 @@ import { caseBand } from "../lib/platforms";
 import { useBoxRatio } from "../lib/boxShape";
 import { fallbackColors } from "../lib/color";
 import { BoxSides } from "./BoxSides";
+import { boxClass, boxOf, boxVars } from "../lib/boxes";
 
 interface Props {
   game: Game;
@@ -30,7 +31,7 @@ export const GameCase = memo(function GameCase({ game, hi, caseStyle, showBand: 
   const ratio = useBoxRatio(game, caseStyle);
 
   return (
-    <div className={`case ${showBand ? "" : "no-band"}`} style={{ "--ar": ratio } as React.CSSProperties}>
+    <div className={`case ${showBand ? "" : "no-band"} ${boxClass(boxOf(game))}`} style={{ "--ar": ratio, ...boxVars(boxOf(game)) } as React.CSSProperties}>
       {showBand && (
         <div className="case-band" style={{ background: p.color, color: p.text }}>
           <span>{p.label}</span>
@@ -60,7 +61,7 @@ export const BackCase = memo(function BackCase({ game, caseStyle, showBand: band
   const [failed, setFailed] = useState<string | null>(null);
   const ratio = useBoxRatio(game, caseStyle);
   return (
-    <div className={`case case-back ${showBand ? "" : "no-band"}`} style={{ "--ar": ratio } as React.CSSProperties}>
+    <div className={`case case-back ${showBand ? "" : "no-band"} ${boxClass(boxOf(game))}`} style={{ "--ar": ratio, ...boxVars(boxOf(game)) } as React.CSSProperties}>
       {showBand && (
         <div className="case-band" style={{ background: p.color, color: p.text }}>
           <span>{p.label}</span>

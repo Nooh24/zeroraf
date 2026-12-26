@@ -11,6 +11,7 @@ import type { Game } from "../types";
 import { fileUrl } from "../api";
 import { caseBand } from "../lib/platforms";
 import { fallbackColors } from "../lib/color";
+import { boxOf } from "../lib/boxes";
 
 /** Title size as a share of the box height: one line, or two when it is long. */
 function titleFit(title: string): { size: number; two: boolean } {
@@ -52,6 +53,18 @@ export function SpineFace({ game, showBand }: { game: Game; showBand: boolean })
 /** The opening edge: the lid's shell is its left half, the tray's its right half. */
 export function EdgeFace({ game }: { game: Game }) {
   const art = artOf(game);
+  const type = boxOf(game).type;
+  // Cardboard: the picture runs round the corner, nothing opens here.
+  if (type === "carton") return <div className="ed-carton" style={art} />;
+  // CD case: the clear lid over the dark tray, and the two small finger tabs.
+  if (type === "jewel") {
+    return (
+      <div className="ed-jewel">
+        <i className="lid" /><i className="tray-dark" /><i className="base" />
+        <b style={{ top: "9%" }} /><b style={{ bottom: "9%" }} />
+      </div>
+    );
+  }
   return (
     <>
       {/* The printed sheet shows at both rims, under the clear sleeve. */}

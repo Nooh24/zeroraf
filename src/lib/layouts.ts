@@ -12,8 +12,9 @@ export const LAYOUTS: [ShelfLayout, string][] = [
 
 /** The ways of showing the platform folders themselves. */
 export const HOME_LAYOUTS: [HomeLayout, string][] = [
-  ["arc", "قوس ثلاثي الأبعاد (أغلفة تلتف للخلف)"],
+  ["arc", "العادي (أغلفة على قوس)"],
   ["arcade", "صالة أركيد (كل مجلد جهاز أركيد)"],
+  ["simple", "بسيط (صف أيقونات نظيف)"],
 ];
 
 /** How a folder shows its games: its own way if it has one, otherwise the general one. */

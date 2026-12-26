@@ -43,7 +43,7 @@ export function LayoutPicker({ settings, folder, home, onApply, onClose }: Props
     <Dialog key="pick" title="طريقة العرض" onClose={onClose} wide>
       {home && <>
         <h4 className="layout-head">شكل المجلدات</h4>
-        <div className="layout-cards two">
+        <div className="layout-cards three">
           {HOME_LAYOUTS.map(([id, name]) => (
             <button key={id} data-nav data-nav-row="homes" data-autofocus={id === homeNow ? "" : undefined} className={`layout-card ${id === homeNow ? "on" : ""}`}
               onClick={() => { onApply({ ...settings, homeLayout: id }); onClose(); }}>
@@ -75,6 +75,13 @@ const noteOf = (id: ShelfLayout) => (full(id).split(" (")[1] ?? "").replace(")",
 
 function HomeSketch({ id }: { id: HomeLayout }) {
   if (id === "arc") return <LayoutSketch id="arc" />;
+  if (id === "simple") return (
+    <svg className="layout-sketch" viewBox="0 0 120 70" aria-hidden>
+      {[5, 25, 81, 101].map((x) => <rect key={x} x={x} y="20" width="15" height="15" rx="4" />)}
+      <rect className="on" x="48" y="13" width="25" height="25" rx="6" />
+      <rect x="45" y="46" width="31" height="3" rx="1.5" />{[36, 47, 58, 69, 80].map((x) => <rect key={`c${x}`} x={x - 2} y="54" width="8" height="11" rx="1" />)}
+    </svg>
+  );
   const machine = (x: number, y: number, s: number, on: boolean) => (
     <g key={x} transform={`translate(${x} ${y}) scale(${s})`}>
       <path d="M0 0H26V9H23V30H28V36H25V60H1V36H-2V30H3V9H0Z" className={on ? "on" : ""} />

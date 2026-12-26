@@ -2,7 +2,7 @@
 // Gives stage-1 demo data and lets every screen be exercised without Rust.
 // Add ?many=1 to the URL to generate 1500 games for performance testing.
 
-import type { EmulatorProfile, Game, Profile, Settings } from "./types";
+import type { BookletData, EmulatorProfile, Game, Profile, Settings } from "./types";
 
 const listeners = new Map<string, Set<(p: unknown) => void>>();
 export function mockListen(name: string, cb: (p: unknown) => void): () => void {
@@ -85,6 +85,19 @@ if (typeof location !== "undefined" && location.search.includes("scan")) {
   games = games.map((g, i) => ({ ...g, boxScan: true, coverFull: svgCover(g.title, g.colors[0], g.colors[1], i), coverThumb: svgCover(g.title, g.colors[0], g.colors[1], i), coverSpine: strip(g), coverBack: svgCover("BACK", g.colors[1], g.colors[0], i + 3) }));
 }
 
+// "?real": a few real games with their real box scans, from _pv/real.json (not in the repository).
+const booklets = new Map<number, BookletData>();
+let real = typeof location !== "undefined" && location.search.includes("real");
+async function loadReal() {
+  real = false;
+  const list = await fetch("/_pv/real.json").then((r) => r.json());
+  games = list.map((x: any, i: number) => {
+    const g = makeGame(i, x.title, x.platform === "pc" ? "steam" : "emu:1", x.platform, false);
+    booklets.set(g.id, { manual: x.manual ? { cover: `${x.manual.base}/n0_w800.jpg`, coverSpread: false, spreads: x.platform === "ps1", shape: x.platform === "ps1" ? 1 : 0.64, coverShape: x.platform === "ps1" ? 0.98 : x.platform === "snes" ? 0.68 : 0.63, ...x.manual } : null, about: x.about ?? null, shots: x.shots ?? [] });
+    return { ...g, boxScan: true, coverFull: x.front, coverThumb: x.front, coverSpine: x.spine, coverBack: x.back, discArt: x.disc, background: x.bg, boxFrom: x.boxFrom ?? "" };
+  });
+}
+
 let settings: Settings = {
   scanners: { steam: true, epic: true, gog: true, xbox: true, ea: true, ubisoft: true, battlenet: true, amazon: true, riot: true, itch: true, emulators: true },
   indieFolders: [], childLock: false, raUser: "", raKey: "", achievementAlerts: true, batteryAlerts: true, emulatorsDir: "", accentColor: "#5ab0ff", animationSpeed: 1, showPerf: true, autostart: false,
@@ -107,6 +120,7 @@ const stash = new Map<number, Pick<Game, "id" | "playtime" | "lastPlayed" | "fav
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  if (real) await loadReal();
   await sleep(10);
   const byId = (id: unknown) => games.find((g) => g.id === id)!;
   switch (cmd) {
@@ -293,6 +307,14 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
       return { launcher: "Steam", launcherMinutes: 8281, launcherLastPlayed: 1797832893, achievements: { total: 48, achieved: 5, list } };
     }
   }
+  if (cmd === "set_disc" || cmd === "set_spine") {
+    const g = byId(args.id), src = (args.url as string | null) ?? (args.data ? `data:image/png;base64,${args.data}` : null);
+    if (cmd === "set_disc") g.discArt = src; else g.coverSpine = src;
+    g.updatedAt++;
+    return { ...g };
+  }
+  if (cmd === "box_disc") return null;
+  if (cmd === "box_booklet") return booklets.get(args.id as number) ?? { manual: null, about: null, shots: [] };
   if (cmd === "set_wrap") { const g = byId(args.id); g.updatedAt++; return { ...g }; }
   if (cmd === "lock_kids") { settings = { ...settings, childLock: !!args.on }; return settings; }
   if (cmd === "quit_app") { console.log("[mock] quit"); return null; }

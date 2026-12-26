@@ -1,10 +1,11 @@
-// What is inside the box: a disc or a cartridge, drawn from the game's own
-// cover (nothing official is copied), and the printed inside of the lid.
+// What is inside the box: the game's own disc or cartridge (a cut-out picture
+// of the real one), or one drawn from its cover until there is a picture.
 
+import { useEffect, useState } from "react";
 import type { Game } from "../types";
 import { fileUrl } from "../api";
-import { caseBand } from "../lib/platforms";
-import { fallbackColors, formatBytes, formatPlaytime } from "../lib/color";
+import { fallbackColors } from "../lib/color";
+import { boxOf, boxPlatform } from "../lib/boxes";
 
 type Kind = "disc" | "mini" | "cart" | "card";
 
@@ -21,48 +22,90 @@ const CART: Record<string, [number, number, string]> = {
   switch: [0.2, 0.28, "#26272b"], vita: [0.2, 0.28, "#22242c"], nds: [0.26, 0.28, "#2c2d31"], "3ds": [0.26, 0.28, "#c9cbd0"],
 };
 
-export const mediaKind = (g: Game): Kind => KIND[g.platform] ?? "disc";
+export const mediaKind = (g: Game): Kind => KIND[boxPlatform(g)] ?? "disc";
 export const isDisc = (g: Game) => ["disc", "mini"].includes(mediaKind(g));
+
+/** Width / height of a picture, once it has loaded. */
+const shapes = new Map<string, number>();
+function shapeOf(src: string | null | undefined) { return src ? shapes.get(src) : undefined; }
+export function useShape(src: string | null | undefined): number | undefined {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (!src || shapes.has(src)) return;
+    let alive = true;
+    const img = new Image();
+    img.onload = () => { if (img.naturalHeight) { shapes.set(src, img.naturalWidth / img.naturalHeight); if (alive) redraw((n) => n + 1); } };
+    img.src = src;
+    return () => { alive = false; };
+  }, [src]);
+  return shapeOf(src);
+}
+
+const discSrc = (g: Game) => fileUrl(g.discArt ?? null, g.updatedAt);
+/** A cut-out has see-through corners; anything else is only a label. */
+const isCutout = (g: Game) => /\.png($|\?)/i.test(g.discArt ?? "");
 
 /** Size of the disc or cartridge in a case of width W and height H. */
 export function mediaSize(g: Game, W: number, H: number): { w: number; h: number; t: number } {
   const kind = mediaKind(g);
   if (kind === "disc" || kind === "mini") {
-    const d = Math.min(W, H) * (kind === "mini" ? 0.6 : 0.86);
+    const d = kind === "mini" ? Math.min(W, H) * 0.6 : boxOf(g).type === "jewel" ? Math.min(W * 0.86, H * 0.9) : Math.min(W, H) * 0.88;
     return { w: d, h: d, t: Math.max(2, H * 0.005) };
   }
-  const [w, h] = CART[g.platform] ?? CART.retro;
+  let [w, h] = CART[boxPlatform(g)] ?? CART.retro;
+  // The real one keeps its own shape.
+  const shape = isCutout(g) ? shapeOf(discSrc(g)) : undefined;
+  if (shape) { const area = w * h; h = Math.sqrt(area / shape); w = h * shape; }
   const fit = Math.min(1, (W * 0.84) / (w * H));
   return { w: w * H * fit, h: h * H * fit, t: H * (kind === "card" ? 0.014 : 0.045) };
 }
 
+/** Where it sits in the tray, from the middle. */
+export function mediaSeat(g: Game, W: number, H: number): { x: number; y: number } {
+  const type = boxOf(g).type;
+  if (type === "jewel") return { x: W * 0.045, y: 0 };
+  if (type === "card") return { x: 0, y: -H * 0.17 };
+  return { x: 0, y: 0 };
+}
+
 export function CaseMedia({ game, W, H }: { game: Game; W: number; H: number }) {
+  const real = discSrc(game);
+  useShape(real);
   const { w, h, t } = mediaSize(game, W, H);
-  const p = caseBand(game);
   const [a, b] = game.colors.length >= 2 ? game.colors : fallbackColors(game.title);
-  const cover = fileUrl(game.coverFull ?? game.coverThumb, game.updatedAt);
+  const cover = real ?? fileUrl(game.coverFull ?? game.coverThumb, game.updatedAt);
   const art: React.CSSProperties = cover ? { backgroundImage: `url("${cover}")` } : { background: `linear-gradient(150deg, ${a}, ${b})` };
   const style = { width: w, height: h, "--m": `${w}px`, "--mh": `${h}px`, "--c1": a, "--c2": b } as React.CSSProperties;
 
   if (isDisc(game)) {
+    // A PSP disc is in its own shell: not round.
+    const shelled = boxPlatform(game) === "psp" && !!real;
     return (
-      <div className={`media disc ${game.platform === "ps1" ? "dark" : ""}`} style={style}>
+      <div className={`media disc ${boxPlatform(game) === "ps1" ? "dark" : ""} ${shelled ? "shelled" : ""}`} style={style}>
         <div className="m-face" style={{ transform: `translateZ(${t / 2}px)` }}>
-          <div className="disc-print" style={art} />
-          <div className="disc-shade" />
-          <div className="disc-text top" dir="auto" data-no-tr>{game.title}</div>
-          <div className="disc-text low"><span style={{ background: p.color, color: p.text }}>{p.label}</span></div>
-          <div className="disc-hub" />
-          <div className="disc-shine" />
+          {real ? <div className="disc-real" style={art} /> : <><div className="disc-print" style={art} /><div className="disc-hub" /></>}
+          {!shelled && <div className="disc-shine" />}
         </div>
-        <div className="m-face disc-data" style={{ transform: `rotateY(180deg) translateZ(${t / 2}px)` }}>
-          <div className="disc-hub" />
+        <div className="m-face disc-data" style={{ transform: `rotateY(180deg) translateZ(${t / 2}px)`, ...(shelled ? { maskImage: `url("${cover}")` } : {}) }}>
           <div className="disc-shine" />
         </div>
       </div>
     );
   }
-  const plastic = (CART[game.platform] ?? CART.retro)[2];
+  const plastic = (CART[boxPlatform(game)] ?? CART.retro)[2];
+  if (real && isCutout(game)) {
+    // The real cartridge: its picture, made thick by darker copies behind it.
+    const layers = 7;
+    return (
+      <div className="media cart real" style={{ ...style, "--plastic": plastic } as React.CSSProperties}>
+        {Array.from({ length: layers }, (_, i) => (
+          <div key={i} className="cart-layer" style={{ transform: `translateZ(${(t / 2) * ((2 * i) / layers - 1)}px)`, maskImage: `url("${real}")` }} />
+        ))}
+        <div className="m-face cart-front" style={{ ...art, transform: `translateZ(${t / 2}px)` }} />
+        <div className="m-face cart-back" style={{ transform: `rotateY(180deg) translateZ(${t / 2}px)`, maskImage: `url("${real}")` }}><div className="cart-plate" /></div>
+      </div>
+    );
+  }
   const side = (tr: string, sw: number, sh: number, key: string) => (
     <div key={key} className="m-side" style={{ width: sw, height: sh, left: (w - sw) / 2, top: (h - sh) / 2, transform: tr }} />
   );
@@ -70,10 +113,7 @@ export function CaseMedia({ game, W, H }: { game: Game; W: number; H: number }) 
     <div className={`media cart ${mediaKind(game)}`} style={{ ...style, "--plastic": plastic } as React.CSSProperties}>
       <div className="m-face" style={{ transform: `translateZ(${t / 2}px)` }}>
         <div className="cart-ribs" />
-        <div className="cart-label" style={art}>
-          <div className="cart-strip" style={{ background: p.color, color: p.text }}>{p.label}</div>
-          <div className="cart-title" dir="auto" data-no-tr>{game.title}</div>
-        </div>
+        <div className="cart-label" style={art} />
       </div>
       <div className="m-face cart-back" style={{ transform: `rotateY(180deg) translateZ(${t / 2}px)` }}>
         <div className="cart-plate" />
@@ -87,38 +127,18 @@ export function CaseMedia({ game, W, H }: { game: Game; W: number; H: number }) 
   );
 }
 
-/** The inside of the lid: the sheet behind the clear plastic, with the game's facts. */
-export function LidInside({ game }: { game: Game }) {
-  const [a, b] = game.colors.length >= 2 ? game.colors : fallbackColors(game.title);
-  const art = fileUrl(game.background ?? game.coverFull ?? game.coverThumb, game.updatedAt);
-  const facts = [
-    caseBand(game).label,
-    game.playtime > 0 ? formatPlaytime(game.playtime) : "",
-    game.installSize > 0 ? formatBytes(game.installSize) : "",
-    "★".repeat(game.rating ?? 0),
-  ].filter(Boolean);
-  return (
-    <div className="lid-in">
-      <div className={`lid-sheet ${game.background ? "" : "soft"}`} style={art ? { backgroundImage: `url("${art}")` } : { background: `linear-gradient(200deg, ${a}, ${b})` }} />
-      <div className="lid-text">
-        <b dir="auto" data-no-tr>{game.title}</b>
-        <span>{facts.map((f) => <i key={f} dir="auto">{f}</i>)}</span>
-      </div>
-      <em className="lid-clip one" /><em className="lid-clip two" />
-    </div>
-  );
-}
-
-/** The tray: black plastic, and the place the disc or cartridge sits in. */
+/** The tray: the case's own plastic, and the place the disc or cartridge sits in. */
 export function Tray({ game, W, H }: { game: Game; W: number; H: number }) {
   const { w, h } = mediaSize(game, W, H);
-  const [a, b] = game.colors.length >= 2 ? game.colors : fallbackColors(game.title);
+  const at = mediaSeat(game, W, H);
+  const round = isDisc(game);
   return (
-    <div className="tray">
-      <div className="tray-art" style={{ background: `linear-gradient(150deg, ${a}, ${b})` }} />
-      <div className={`tray-seat ${isDisc(game) ? "round" : ""}`} style={{ width: w * 1.05, height: h * 1.05 }}>
-        {isDisc(game) && <i />}
+    <div className={`tray tray-${boxOf(game).type}`}>
+      {round && <><i className="tray-notch one" /><i className="tray-notch two" /></>}
+      <div className={`tray-seat ${round ? "round" : ""}`} style={{ width: w * 1.05, height: h * 1.05, transform: `translate(${at.x}px, ${at.y}px)` }}>
+        {round && <i />}
       </div>
+      {boxOf(game).type === "jewel" && <div className="tray-hinge" />}
     </div>
   );
 }

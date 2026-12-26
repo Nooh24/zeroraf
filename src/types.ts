@@ -29,6 +29,9 @@ export interface Game {
   coverFull: string | null; // absolute path to 1000px cover
   coverThumb: string | null; // absolute path to 400px cover
   coverSpine?: string | null; // spine of a full cover
+  discArt?: string | null; // its own disc or cartridge: a cut-out (.png) or a label (.jpg)
+  boxFrom?: string; // console whose box a PC game wears
+  boxCase?: string; // kind of box chosen by the user, "" = automatic
   boxScan?: boolean; // the cover is a scan of the real box: shown whole
   coverSource: string; // none | local | folder | user | sgdb
   background: string | null;
@@ -135,7 +138,12 @@ export interface Settings {
 
 export type SoundPack = "classic" | "soft" | "retro" | "crystal" | "wood" | "space";
 /** The platform folders: covers on an arc, or arcade machines. */
-export type HomeLayout = "arc" | "arcade";
+export type HomeLayout = "arc" | "arcade" | "simple";
+
+/** What is in a game's box besides the disc (contents.rs). */
+export interface Manual { id: string; title: string; pages: number; base: string; cover: string | null; coverSpread: boolean; spreads: boolean; shape: number; coverShape: number }
+export interface AboutGame { overview: string; developer: string; publisher: string; released: string; players: string; rating: string; genres: string[] }
+export interface BookletData { manual: Manual | null; about: AboutGame | null; shots: string[] }
 export type ShelfLayout = "arc" | "coverflow" | "big" | "library" | "grid";
 
 export interface PerfStats {
@@ -163,7 +171,7 @@ export interface ArtOption {
   source: string;
 }
 
-export type ArtKind = "cover" | "background" | "back" | "wrap";
+export type ArtKind = "cover" | "background" | "back" | "wrap" | "disc" | "spine";
 
 /** One line of the emulators page (see src-tauri/src/emudl.rs). */
 export interface EmulatorCard {

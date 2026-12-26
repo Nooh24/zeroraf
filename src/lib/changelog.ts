@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.5.0",
+    ar: ["علب مثل الحقيقية لكل جهاز، بالقرص الأصلي وكتيّب اللعبة.", "تغيير صورة القرص وجانب الغلاف.", "شكل جديد وبسيط لشاشة المنصات."],
+    en: ["Boxes like the real ones for each console, with the original disc and the game's booklet.", "Change the disc picture and the side of the box.", "A new, simple look for the platform screen."],
+  },
+  {
     version: "1.4.2",
     ar: ["عرض جديد للمجلدات: صالة أركيد.", "إصلاح السواد في رف المكتبة.", "تحسين فتح علبة اللعبة."],
     en: ["A new way to see your folders: the arcade hall.", "Fixed the black areas on the library shelf.", "Better opening of the game's box."],

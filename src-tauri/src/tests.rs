@@ -788,11 +788,27 @@ fn the_console_of_a_worn_box_is_known() {
     assert_eq!(picked_origin("https://x/y.png", "pc"), "wrap");
 }
 
+#[test]
+fn scanner_bars_are_cut_from_a_manual_cover() {
+    let page = |x: u32, y: u32| image::Rgb([(x * 7 % 250) as u8, (y * 5 % 250) as u8, 90]);
+    let barred = image::RgbImage::from_fn(700, 500, |x, y| if (180..520).contains(&x) { page(x, y) } else { image::Rgb([0, 0, 0]) });
+    assert_eq!(crate::contents::trim_bars(&barred).dimensions(), (340, 500));
+    let full = image::RgbImage::from_fn(700, 500, page);
+    assert_eq!(crate::contents::trim_bars(&full).dimensions(), (700, 500));
+}
+
 /// Live lookup (network): `cargo test --lib box_contents_live -- --ignored --nocapture`
 #[test]
 #[ignore]
 fn box_contents_live() {
     for (t, p) in [("God of War II", "ps2"), ("Crash Bandicoot", "ps1"), ("Halo 3", "x360"), ("Halo 2", "xboxog"), ("Super Mario World", "snes"), ("Metroid Prime", "gamecube"), ("Gran Turismo 4", "ps2"), ("Resident Evil 4", "ps2"), ("The Legend of Zelda: Ocarina of Time", "n64"), ("Uncharted 2: Among Thieves", "ps3")] {
-        println!("{t} [{p}] -> {:?}", crate::contents::find_manual(t, p));
+        let mut found = crate::contents::find_manual(t, p);
+        if let Ok(Some(m)) = &mut found {
+            let front = std::env::temp_dir().join("lbt").join(format!("front_{p}_{}.jpg", t.len()));
+            if let Err(e) = crate::contents::look_at(m, &front) {
+                println!("  look_at: {e}");
+            }
+        }
+        println!("{t} [{p}] -> {found:?}");
     }
 }
