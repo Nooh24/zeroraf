@@ -81,7 +81,7 @@ export function gameBadges(g: Game): string[] {
   }
   if (g.favorite) out.push("★ مفضلة");
   const st = statusInfo(g.status);
-  if (st) out.push(` `);
+  if (st) out.push(`${st.icon} ${st.label}`);
   if (g.rating) out.push(stars(g.rating));
   return Array.from(new Set(out));
 }

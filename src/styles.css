@@ -35,6 +35,7 @@ img { -webkit-user-drag: none; }
   transition: opacity 600ms ease;
 }
 .bg-base.hidden { opacity: 0; }
+.bg-base.hidden .bg-blob { animation-play-state: paused; }
 .bg-blob {
   position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%;
   filter: blur(90px); opacity: 0.42; mix-blend-mode: screen;
@@ -101,7 +102,7 @@ img { -webkit-user-drag: none; }
 
 /* ---------- Shelf ---------- */
 .shelf {
-  position: absolute; left: 0; right: 0; top: var(--shelf-top, 24vh); height: calc(var(--case-h) + 18vh);
+  position: absolute; left: 0; right: 0; top: var(--shelf-y, 24vh); height: calc(var(--case-h) + 18vh);
   transition: top 300ms ease;
   perspective: 1400px; perspective-origin: 50% 40%;
 }
@@ -197,11 +198,16 @@ img { -webkit-user-drag: none; }
 .cd-bottom { filter: brightness(0.75); }
 .shelf-item.selected .case {
   box-shadow: 0 0 0 3px var(--accent), 0 0 38px color-mix(in srgb, var(--accent) 70%, transparent), 0 30px 60px rgba(0, 0, 0, 0.6);
+}
+/* The pulse: a second glow that fades in and out. Fading costs nothing, while
+   animating the shadow itself redraws the box on every frame. */
+.shelf-item.selected .case-spin > .case::after {
+  content: ""; position: absolute; inset: 0; border-radius: 4px; pointer-events: none;
+  box-shadow: 0 0 56px color-mix(in srgb, var(--accent) 60%, transparent);
+  transform: translateZ(-1px); opacity: 0; will-change: opacity;
   animation: glow-pulse 2.4s ease-in-out infinite;
 }
-@keyframes glow-pulse {
-  50% { box-shadow: 0 0 0 3px var(--accent), 0 0 56px color-mix(in srgb, var(--accent) 85%, transparent), 0 30px 60px rgba(0, 0, 0, 0.6); }
-}
+@keyframes glow-pulse { 50% { opacity: 1; } }
 .case-band {
   height: 7%; min-height: 18px; margin: 0 -5px 4px; border-radius: 4px 4px 0 0;
   display: flex; align-items: center; justify-content: center;
@@ -240,7 +246,7 @@ img { -webkit-user-drag: none; }
 
 /* ---------- Game info ---------- */
 .game-info {
-  position: absolute; left: 0; right: 0; top: min(calc(var(--shelf-top, 24vh) + 4vh + var(--case-h, 50vh) + 3.2vh), calc(100vh - 150px));
+  position: absolute; left: 0; right: 0; top: var(--info-y, calc(100vh - 150px));
   text-align: center; z-index: 4; animation: rise 320ms ease;
   padding: 0 10vw;
 }
@@ -668,7 +674,7 @@ input[type="color"] { width: 64px; height: 34px; border: 1px solid var(--line); 
 /* ---------- 0.5.0 ---------- */
 .vf .case-depth, .picker-case .case-depth, .details-case .case-depth { display: none; }
 /* The focused case floats and turns a little, like it was picked up. */
-.shelf-item.selected .case { animation: glow-pulse 2.4s ease-in-out infinite, case-float 6s ease-in-out infinite; }
+.shelf-item.selected .case { animation: case-float 6s ease-in-out infinite; }
 @keyframes case-float {
   0%, 100% { transform: translateZ(18px) rotateY(-7deg) rotateX(2deg); }
   50% { transform: translateZ(30px) translateY(-8px) rotateY(7deg) rotateX(-1deg); }
@@ -871,6 +877,7 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .spin-back .case-depth { display: none; }
 /* Turned in the hand: no glow or shadow plate around the front. */
 .shelf-item.selected.spinning .case { animation: none; box-shadow: none; transition: none; }
+.shelf-item.selected.spinning .case-spin > .case::after { display: none; }
 
 /* ---------- 0.8.2: logo mark next to the name ---------- */
 .brand-mark { width: 46px; height: 46px; margin-inline-end: 8px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45)); }

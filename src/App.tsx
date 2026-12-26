@@ -324,9 +324,8 @@ export default function App() {
   }, [settings.tvMargin]);
   useEffect(() => {
     const r = document.documentElement.style;
-    r.setProperty("--shelf-top", `${settings.shelfTop ?? 24}vh`);
     r.setProperty("--home-top", `${settings.homeTop ?? 20}vh`);
-  }, [settings.shelfTop, settings.homeTop]);
+  }, [settings.homeTop]);
   useEffect(() => configureRumble(settings.rumble), [settings.rumble]);
 
   // "Who's playing?" once the intro is over (only with more than one profile).
@@ -599,7 +598,7 @@ export default function App() {
       {list.length > 0 ? (
         <>
           <div className={`level-page top ${shelfLevel ? "away" : ""}`}>
-            <Shelf games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand} layout={settings.shelfLayout ?? "arc"} sizeShare={settings.shelfSize ?? 0.48} focusStyle={settings.focusStyle ?? "pop"}
+            <Shelf games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand} layout={settings.shelfLayout ?? "arc"} sizeShare={settings.shelfSize ?? 0.48} top={settings.shelfTop ?? 24} focusStyle={settings.focusStyle ?? "pop"}
               spinActive={!overlay && !searchOpen && !spinning && shelfLevel === 0}
               onSelect={select} onLaunch={(i) => launch(list[i])} />
             <GameInfo game={game} />

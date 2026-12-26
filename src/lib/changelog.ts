@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.3.2",
+    ar: ["شاشة الألعاب أخف على الجهاز.", "تحسين مكان اسم اللعبة تحت العلبة."],
+    en: ["The games screen is lighter on your PC.", "Better placement of the game's name under its box."],
+  },
+  {
     version: "1.3.1",
     ar: ["إصلاح الوجه الخلفي للعلبة.", "تحسين الخلفية المتحركة وتقليل استهلاكها."],
     en: ["Fixed the back of the box.", "A better moving background that uses fewer resources."],

@@ -26,21 +26,28 @@ interface Props {
   layout: ShelfLayout;
   /** Height share of the selected case. */
   sizeShare: number;
+  /** Distance of the shelf from the top, % of the screen height. */
+  top: number;
   /** "pop": space around the selected game and brought forward; "flat": in line with the rest. */
   focusStyle: "pop" | "flat";
   /** Right stick turns the focused box in place (off while a dialog is open). */
   spinActive?: boolean;
 }
 
-export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, showBand, layout, sizeShare, focusStyle, spinActive = true }: Props) {
+export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, showBand, layout, sizeShare, top, focusStyle, spinActive = true }: Props) {
   const nodes = useRef(new Map<number, HTMLDivElement>());
   const pos = useRef(index);
   const vel = useRef(0);
   const target = useRef(index);
   const speedRef = useRef(speed);
   speedRef.current = speed;
-  const [size, setSize] = useState(() => measure(caseStyle, layout, sizeShare, focusStyle));
-  useEffect(() => setSize(measure(caseStyle, layout, sizeShare, focusStyle)), [caseStyle, layout, sizeShare, focusStyle]);
+  const [size, setSize] = useState(() => measure(caseStyle, layout, sizeShare, focusStyle, top));
+  useEffect(() => {
+    const fit = () => setSize(measure(caseStyle, layout, sizeShare, focusStyle, top));
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [caseStyle, layout, sizeShare, focusStyle, top]);
 
   target.current = index;
 
@@ -53,26 +60,27 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
     vel.current = 0;
   }
 
-  // Publish the case size so the title block under the shelf can line up with it.
-  useEffect(() => {
+  // Publish the case size and place so the title block under the shelf can line up with it.
+  useLayoutEffect(() => {
     const root = document.documentElement.style;
     root.setProperty("--case-w", `${size.w}px`);
     root.setProperty("--case-h", `${size.h}px`);
+    root.setProperty("--shelf-y", `${size.y}px`);
+    root.setProperty("--info-y", `${size.info}px`);
   }, [size]);
 
-  useEffect(() => {
-    const onResize = () => setSize(measure(caseStyle, layout, sizeShare, focusStyle));
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [caseStyle, layout]);
-
-  // Spring animation loop.
+  // Spring animation loop. Standing still needs no work; any redraw of the
+  // shelf places the cases once more.
+  const settled = useRef(false);
+  useLayoutEffect(() => { settled.current = false; });
   useLayoutEffect(() => {
     let raf = 0;
     let last = performance.now();
     const step = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      raf = requestAnimationFrame(step);
+      if (settled.current) return;
       const k = 190 * speedRef.current * speedRef.current; // stiffness
       const c = 2 * Math.sqrt(k) * 0.86; // slightly under-damped for a soft settle
       const x = pos.current - target.current;
@@ -81,9 +89,9 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
       if (Math.abs(x) < 0.0005 && Math.abs(vel.current) < 0.001) {
         pos.current = target.current;
         vel.current = 0;
+        settled.current = true;
       }
       layoutAll(nodes.current, pos.current, size);
-      raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
@@ -96,8 +104,9 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
   const spinOn = useRef(spinActive);
   spinOn.current = spinActive;
   const turn = useRef({ cur: { y: 0, x: 0 }, goal: { y: 0, x: 0 } });
+  const turned = useRef(false); // the box on screen carries a turn
   // A newly focused box starts from its front.
-  useEffect(() => { turn.current = { cur: { y: 0, x: 0 }, goal: { y: 0, x: 0 } }; }, [index]);
+  useEffect(() => { turn.current = { cur: { y: 0, x: 0 }, goal: { y: 0, x: 0 } }; turned.current = true; }, [index]);
   useEffect(() => {
     let raf = 0, last = performance.now(), idle = 0;
     const tick = (t: number) => {
@@ -117,8 +126,9 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
       cur.y += (goal.y - cur.y) * k;
       cur.x += (goal.x - cur.x) * k;
       const el = spin.current;
-      if (el) {
-        const turning = Math.abs(cur.y % 360) > 0.5 || Math.abs(cur.x) > 0.5;
+      const turning = Math.abs(cur.y % 360) > 0.5 || Math.abs(cur.x) > 0.5;
+      if (el && (turning || turned.current)) {
+        turned.current = turning;
         el.style.transform = turning ? `rotateX(${cur.x.toFixed(2)}deg) rotateY(${cur.y.toFixed(2)}deg)` : "";
         el.parentElement?.classList.toggle("spinning", turning);
       }
@@ -175,16 +185,46 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
   );
 }
 
-interface Size { w: number; h: number; vw: number; layout: ShelfLayout; pop: boolean }
+interface Size { w: number; h: number; vw: number; layout: ShelfLayout; pop: boolean; y: number; info: number }
 
-function measure(style: "physical" | "digital", layout: ShelfLayout, sizeShare = 0.48, focus: "pop" | "flat" = "pop"): Size {
+/** Same values as `perspective` in the styles. */
+const PERSPECTIVE: Record<ShelfLayout, number> = { arc: 1700, coverflow: 1400, big: 1200 };
+const HEADER = 120; // px kept for the name and page tabs
+const INFO = 150; // px kept for the title, its details and the button bar
+
+function measure(style: "physical" | "digital", layout: ShelfLayout, sizeShare = 0.48, focus: "pop" | "flat" = "pop", top = 24): Size {
   const vh = window.innerHeight, vw = window.innerWidth;
   // Focused case: ~50% of the viewport height (60% in the "big" layout). The
   // slot width (and so the spacing) fits the widest common case of the chosen
   // style; each case is then drawn at its own platform's width inside the slot.
   const share = layout === "big" ? sizeShare * 1.2 : sizeShare;
-  const h = Math.max(220, Math.min(vh * share, vw * (style === "physical" ? 0.36 : 0.42) * (layout === "big" ? 1.2 : 1)));
-  return { w: Math.round(h * (style === "physical" ? PHYSICAL_MAX_RATIO : DIGITAL_RATIO)), h: Math.round(h), vw, layout, pop: focus !== "flat" };
+  let h = Math.max(220, Math.min(vh * share, vw * (style === "physical" ? 0.36 : 0.42) * (layout === "big" ? 1.2 : 1)));
+  const ratio = style === "physical" ? PHYSICAL_MAX_RATIO : DIGITAL_RATIO;
+  const pop = focus !== "flat";
+  // The selected case stands nearer than the shelf, so it is drawn larger than
+  // `h`: find where its top and bottom really land on the screen.
+  const drawn = (h: number, y: number) => {
+    const z = (pop ? h * ratio * 0.22 : 0) + 30; // + the floating
+    const scale = PERSPECTIVE[layout] / (PERSPECTIVE[layout] - z);
+    const eye = y + (h + vh * 0.18) * 0.4;
+    const at = y + vh * 0.04;
+    return { top: eye + (at - eye) * scale, bottom: eye + (at + h - eye) * scale };
+  };
+  // It must end above the title: move the shelf up into free space first, and
+  // only then make the cases smaller.
+  const gap = vh * 0.02, floor = vh - INFO;
+  let y = (vh * top) / 100;
+  for (;;) {
+    const d = drawn(h, y);
+    const over = d.bottom + gap - floor;
+    if (over <= 0) break;
+    const up = Math.min(over, Math.max(0, d.top - HEADER));
+    y -= up;
+    if (up >= over || h <= 160) break;
+    h -= 4;
+  }
+  const info = Math.min(floor, Math.max(y + vh * 0.072 + h, drawn(h, y).bottom + gap));
+  return { w: Math.round(h * ratio), h: Math.round(h), vw, layout, pop, y: Math.round(y), info: Math.round(info) };
 }
 
 function layoutAll(nodes: Map<number, HTMLDivElement>, pos: number, size: Size) {
