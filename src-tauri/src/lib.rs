@@ -127,6 +127,9 @@ pub fn run() {
             game_pids: Mutex::new(HashSet::new()),
         })
         .setup(move |app| {
+            // Pictures are shown from the folder really in use, also when
+            // %APPDATA% was pointed elsewhere.
+            let _ = app.asset_protocol_scope().allow_directory(paths::data_dir(), true);
             if let Some(w) = app.get_webview_window("main") {
                 if settings.fullscreen || settings.child_lock {
                     let _ = w.set_fullscreen(true);
