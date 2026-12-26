@@ -1176,7 +1176,12 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 @media (max-height: 760px) { .home-head { top: 20px; } }
 
 /* ---------- 1.4.0: library shelf ---------- */
-.shelf.layout-library { perspective: 1600px; }
+/* Every case is its own little 3D scene, stacked by z-index: sorting all their
+   faces together on every frame cost more than the rest of the page. */
+.shelf.layout-library { perspective: none; }
+.layout-library .shelf-stage { transform-style: flat; perspective: 1600px; perspective-origin: 50% 40%; }
+.layout-library .shelf-item:not(.selected) :is(.cd-edge, .cd-top, .cd-bottom, .cd-back, .case-sheen) { display: none; }
+.layout-library .shelf-item.selected .case, .layout-library .shelf-item.selected .case::after { animation: none; }
 .layout-library .shelf-floor { display: none; }
 /* No fading here: a hint of opacity flattens the boxes and their spines vanish. */
 .layout-library .shelf-item { will-change: transform; }

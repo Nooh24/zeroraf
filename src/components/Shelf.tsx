@@ -7,6 +7,7 @@
 //    through refs, so React re-renders only when the selection changes.
 //  * Only transform/opacity change per frame (GPU-composited properties).
 
+import { useBoxRatio } from "../lib/boxShape";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Game, ShelfLayout } from "../types";
 import { BackCase, GameCase } from "./GameCase";
@@ -52,6 +53,8 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
   }, [caseStyle, layout, sizeShare, focusStyle, top]);
 
   target.current = index;
+  // Redraws the shelf when the chosen case turns out wider: the next ones make room.
+  useBoxRatio(games[index], caseStyle);
 
   // When the list itself changes (filter / sort), jump instead of animating across it.
   const listKey = games.length ? `${games.length}:${games[0].id}:${games[games.length - 1].id}` : "empty";
@@ -189,7 +192,7 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
   );
 }
 
-interface Size { w: number; h: number; vw: number; layout: ShelfLayout; pop: boolean; y: number; info: number }
+interface Size { cw?: number; w: number; h: number; vw: number; layout: ShelfLayout; pop: boolean; y: number; info: number }
 
 /** Same values as `perspective` in the styles. */
 const PERSPECTIVE: Record<ShelfLayout, number> = { arc: 1700, coverflow: 1400, big: 1200, library: 1600, grid: 1400 };
@@ -240,15 +243,15 @@ const LIB_SPINE = 1.13; // turn of the others
 const LIB_OUT = (pop: boolean) => (pop ? 0.34 : 0.16); // how far the chosen one comes out, in case widths
 
 /** Where the near left edges of the cases stand. */
-function librarySpots({ w, h }: { w: number; h: number }) {
+function librarySpots({ w, h, cw = w }: { w: number; h: number; cw?: number }) {
   const thick = h * 0.085;
-  return { step: (thick / Math.sin(LIB_SPINE)) * 1.05, right: w * 0.6, left: (w / 2) * Math.cos(LIB_FRONT) + thick * 1.5 };
+  return { step: (thick / Math.sin(LIB_SPINE)) * 1.05, right: Math.max(w * 0.6, (cw - w / 2) * Math.cos(LIB_FRONT) + w * 0.1), left: (w / 2) * Math.cos(LIB_FRONT) + thick * 1.5 };
 }
 
-function placeInLibrary(el: HTMLDivElement, d: number, { w, h, vw, pop }: Size) {
+function placeInLibrary(el: HTMLDivElement, d: number, { w, h, vw, pop, cw }: Size) {
   const ad = Math.abs(d), s = Math.sign(d), t = Math.min(ad, 1);
   const e = t * t * (3 - 2 * t); // slides out and in softly
-  const spots = librarySpots({ w, h });
+  const spots = librarySpots({ w, h, cw });
   const rot = LIB_FRONT + (LIB_SPINE - LIB_FRONT) * e;
   // The near left edge: of the chosen case (e = 0), and of one on the shelf (e = 1).
   const x0 = (-w / 2) * Math.cos(LIB_FRONT), z0 = LIB_OUT(pop) * w + (w / 2) * Math.sin(LIB_FRONT);
@@ -258,11 +261,18 @@ function placeInLibrary(el: HTMLDivElement, d: number, { w, h, vw, pop }: Size) 
   el.style.transform = `translate3d(${(x + (w / 2) * Math.cos(rot)).toFixed(1)}px,0,${(z - (w / 2) * Math.sin(rot)).toFixed(1)}px) rotateY(${(rot * 57.2958).toFixed(2)}deg)`;
   // Never see-through: that would flatten the box and hide its spine.
   el.style.opacity = "1";
-  el.style.zIndex = String(1000 - Math.round(ad * 10));
+  // Each case lies over the one to its left, and the chosen one over them all.
+  el.style.zIndex = String(ad < 0.5 ? 2000 : 1000 + Math.round(d * 10));
   el.style.visibility = Math.abs(x) > vw * 0.62 ? "hidden" : "visible";
 }
 
 function layoutAll(nodes: Map<number, HTMLDivElement>, pos: number, size: Size) {
+  if (size.layout === "library") {
+    // Width of the chosen case, passing smoothly from one to the next.
+    const width = (i: number) => size.h * (Number(nodes.get(i)?.querySelector<HTMLElement>(".case")?.style.getPropertyValue("--ar")) || size.w / size.h);
+    const a = Math.floor(pos), part = pos - a;
+    size = { ...size, cw: width(a) * (1 - part) + width(a + 1) * part };
+  }
   nodes.forEach((el, i) => placeOne(el, i - pos, size));
 }
 
