@@ -1182,6 +1182,10 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .layout-library .shelf-item { will-change: transform; }
 /* The cases stand on their left edges, whatever their width. */
 .layout-library .case { margin-left: 0; }
+/* As wide as the chosen case, so its back hangs exactly behind its front and it turns about its own middle. */
+.layout-library .case-spin { width: fit-content; }
+/* The back only shows while the case is turned; at rest it would peek out behind the spine. */
+.layout-library .shelf-item.selected:not(.spinning) .spin-back { visibility: hidden; }
 .layout-library .shelf-item::after { display: none; }
 .layout-library .shelf-item:not(.selected) .case { box-shadow: none; }
 .lib-back, .lib-top, .lib-board { position: absolute; left: -30%; right: -30%; pointer-events: none; }
