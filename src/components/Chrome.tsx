@@ -64,7 +64,7 @@ function PerfMeter({ label, value, detail }: { label: string; value: number; det
   return (
     <div className="perf-meter" title={detail}>
       <span className="perf-label">{label}</span>
-      <span className="perf-bar"><span style={{ width: `${v}%` }} /></span>
+      <span className="perf-bar"><span style={{ transform: `scaleX(${v / 100})` }} /></span>
       <span className="perf-val">{Math.round(v)}%</span>
     </div>
   );
