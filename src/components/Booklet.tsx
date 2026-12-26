@@ -15,9 +15,15 @@ import { play } from "../lib/sound";
 const cache = new Map<string, BookletData>();
 const EMPTY: BookletData = { manual: null, about: null, shots: [] };
 
+const keyOf = (g: Game) => `${g.id}|${g.title}|${boxPlatform(g)}`;
+/** The user chose another one: shown from now on. */
+export function keepBooklet(game: Game, d: BookletData) { cache.set(keyOf(game), d); }
+/** Tells two scans apart that are kept under the same file name. */
+const stamp = (s: string) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
+
 /** Looked up once per game, when its box is on screen. */
 export function useBooklet(game: Game): BookletData | null {
-  const key = `${game.id}|${game.title}|${boxPlatform(game)}`;
+  const key = keyOf(game);
   const [data, setData] = useState<BookletData | null>(() => cache.get(key) ?? null);
   useEffect(() => {
     const hit = cache.get(key);
@@ -36,7 +42,7 @@ const coverOf = (g: Game) => fileUrl(g.coverFull ?? g.coverThumb, g.updatedAt);
 /** The booklet's front, as it lies in the lid. */
 export function BookletFront({ game, data }: { game: Game; data: BookletData | null }) {
   const [a, b] = game.colors.length >= 2 ? game.colors : fallbackColors(game.title);
-  if (data?.manual?.cover) return <div className="bk-img" style={{ backgroundImage: `url("${fileUrl(data.manual.cover, data.manual.pages)}")` }} />;
+  if (data?.manual?.cover) return <div className="bk-img" style={{ backgroundImage: `url("${fileUrl(data.manual.cover, stamp(data.manual.id))}")` }} />;
   const art = coverOf(game);
   return (
     <div className="bk-made" style={{ background: `linear-gradient(165deg, ${a}, ${b})` }}>
@@ -66,7 +72,7 @@ export function BookletInLid({ game, data, W, H, gone }: { game: Game; data: Boo
 type Page = { src: string; half?: "l" | "r" } | { node: React.ReactNode; cover?: boolean };
 
 /** Out of the box: a full-size booklet, two pages at a time. */
-export function BookletReader({ game, data, onClose }: { game: Game; data: BookletData | null; onClose: () => void }) {
+export function BookletReader({ game, data, onClose, onChange }: { game: Game; data: BookletData | null; onClose: () => void; onChange: () => void }) {
   const pages = useMemo<Page[]>(() => (data?.manual ? scanned(game, data) : written(game, data)), [data, game]);
   const leaves = Math.ceil(pages.length / 2);
   // `at`: how many leaves are turned. 0 = the closed front, `leaves` = the closed back.
@@ -83,7 +89,8 @@ export function BookletReader({ game, data, onClose }: { game: Game; data: Bookl
       case "right": case "a": case "rt": case "rb": return at < leaves ? go(at + 1) : IGNORED;
       case "left": case "lt": case "lb": return at > 0 ? go(at - 1) : IGNORED;
       case "y": return go(0);
-      case "b": case "x": case "r3": return close();
+      case "x": return onChange();
+      case "b": case "r3": return close();
       case "guide": case "start": return false;
       default: return IGNORED;
     }
@@ -124,7 +131,7 @@ export function BookletReader({ game, data, onClose }: { game: Game; data: Bookl
       </div>
       <footer className="bottombar viewer-hints">
         <div className="hints">
-          {([["a", "الصفحة التالية", "right"], ["dpad", "تقليب", null], ["y", "الأمام", "y"], ["b", "رجّعه للعلبة", "b"]] as const).map(([b, label, act]) => (
+          {([["a", "الصفحة التالية", "right"], ["dpad", "تقليب", null], ["y", "الأمام", "y"], ["x", "تغيير الكتيّب", "x"], ["b", "رجّعه للعلبة", "b"]] as const).map(([b, label, act]) => (
             <button key={b} className="hint" tabIndex={-1} onClick={(e) => { e.stopPropagation(); if (act) fireAction(act); }}><ButtonGlyph b={b} /><span>{label}</span></button>
           ))}
         </div>

@@ -5,7 +5,7 @@
 
 use crate::art::{self, same_game};
 use crate::launchbox::{self, ImgKind, LbAbout, LbGame};
-use crate::models::Game;
+use crate::models::{ArtOption, Game};
 use crate::{covers, db, paths};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -116,10 +116,19 @@ pub struct Manual {
     pub cover_shape: f32,
 }
 
-pub fn booklet(g: &Game) -> Booklet {
+/// `online`: may be looked up; the user's own choice is shown either way.
+pub fn booklet(g: &Game, online: bool) -> Booklet {
     // The manual first; the rest is only needed without one.
-    if let Ok(Some(m)) = manual(g) {
+    let found = match chosen(g.id) {
+        Some(own) => own,
+        None if online => manual(g).ok().flatten(),
+        None => None,
+    };
+    if let Some(m) = found {
         return Booklet { manual: Some(m), ..Default::default() };
+    }
+    if !online {
+        return Booklet::default();
     }
     let Some(e) = entries(g).into_iter().next() else { return Booklet::default() };
     let shots = launchbox::images(&e.id).map(|i| launchbox::pick(&i, &[ImgKind::Screenshot, ImgKind::TitleScreen])).unwrap_or_default();
@@ -278,41 +287,137 @@ fn manual(g: &Game) -> Result<Option<Manual>, String> {
     Ok(manual)
 }
 
-pub fn find_manual(title: &str, platform: &str) -> Result<Option<Manual>, String> {
+/// Where the user's own choice is kept: with the covers, so it is backed up
+/// and never looked up again.
+fn choice_file(id: i64) -> std::path::PathBuf {
+    paths::back_dir().join(format!("{id}_booklet.json"))
+}
+
+/// What the user chose: None = nothing, Some(None) = the app's own booklet.
+fn chosen(id: i64) -> Option<Option<Manual>> {
+    let file = choice_file(id);
+    let mut own: Option<Manual> = serde_json::from_str(&std::fs::read_to_string(&file).ok()?).ok()?;
+    if let Some(m) = &mut own {
+        // The folder may have moved (a restored backup).
+        let front = file.with_extension("jpg");
+        m.cover = front.is_file().then(|| front.to_string_lossy().into_owned());
+    }
+    Some(own)
+}
+
+/// Keep the user's choice: a scan's id, "made", or nothing (automatic again).
+pub fn choose(id: i64, pick: Option<&str>) -> Result<(), String> {
+    let file = choice_file(id);
+    let Some(pick) = pick else {
+        for f in [file.with_extension("jpg"), file] {
+            if f.exists() {
+                std::fs::remove_file(&f).map_err(|e| e.to_string())?;
+            }
+        }
+        return Ok(());
+    };
+    let own = if pick == "made" {
+        None
+    } else {
+        if !is_item(pick) {
+            return Err("معرّف غير صالح".into());
+        }
+        let title = ask(&format!("https://archive.org/metadata/{pick}/metadata"), &[])?["result"]["title"].as_str().unwrap_or(pick).trim().to_string();
+        let mut m = scan_of(pick, &title)?.ok_or("لا توجد صفحات مصورة لهذا الكتيّب")?;
+        std::fs::create_dir_all(paths::back_dir()).map_err(|e| e.to_string())?;
+        look_at(&mut m, &file.with_extension("jpg"))?;
+        Some(m)
+    };
+    std::fs::create_dir_all(paths::back_dir()).map_err(|e| e.to_string())?;
+    std::fs::write(&file, serde_json::to_string(&own).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+}
+
+/// Could this be the name of an archive.org item?
+pub fn is_item(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 120 && id.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) && !id.starts_with('.')
+}
+
+/// Manuals to choose from, best first: this game on this console, then on
+/// others, then whatever else carries the name.
+pub fn choices(g: &Game, query: Option<&str>) -> Result<Vec<ArtOption>, String> {
+    let name = query.map(str::trim).filter(|q| !q.is_empty()).unwrap_or(&g.title);
+    let mut hits = search(name, "(consolemanuals OR gamemanuals)")?;
+    // "Halo 3: ODST" may be listed by the first half of its name only.
+    if hits.is_empty() {
+        if let Some((first, _)) = name.split_once([':', '–']).or_else(|| name.split_once(" - ")) {
+            hits = search(first, "(consolemanuals OR gamemanuals)")?;
+        }
+    }
+    Ok(in_order(name, shown_platform(g), hits)
+        .into_iter()
+        .take(60)
+        .map(|f| ArtOption { thumb: format!("https://archive.org/services/img/{}", f.id), url: f.id, width: 0, height: 0, source: f.title })
+        .collect())
+}
+
+pub fn in_order(name: &str, platform: &str, hits: Vec<Found>) -> Vec<Found> {
+    let mut hits: Vec<(u32, Found)> = hits
+        .into_iter()
+        .map(|f| {
+            let own = manual_title(&f.title);
+            let same = same_game(name, &own) || same_game(&manual_title(name), &own);
+            (manual_rank(name, platform, &f).unwrap_or(if same { 1000 } else { 2000 }), f)
+        })
+        .collect();
+    hits.sort_by_key(|(r, _)| *r);
+    hits.into_iter().map(|(_, f)| f).collect()
+}
+
+/// Scanned items of these collections whose title has all the words.
+fn search(title: &str, collection: &str) -> Result<Vec<Found>, String> {
     let plain = art::plain_title(title);
     // Only letters and digits go in: the rest has a meaning in a query.
     let words: Vec<String> = plain.split(|c: char| !c.is_alphanumeric() && c != '\'').map(|w| w.replace('\'', " ")).filter(|w| !w.trim().is_empty()).take(8).collect();
     if words.is_empty() {
-        return Ok(None);
+        return Ok(vec![]);
     }
-    let q = format!("mediatype:texts AND collection:consolemanuals AND title:({})", words.join(" ").to_lowercase());
-    let v = ask("https://archive.org/advancedsearch.php", &[("q", &q), ("fl[]", "identifier"), ("fl[]", "title"), ("fl[]", "collection"), ("rows", "80"), ("output", "json")])?;
-    let mut hits: Vec<(u32, Found)> = v["response"]["docs"]
+    let q = format!("mediatype:texts AND collection:{collection} AND title:({})", words.join(" ").to_lowercase());
+    let v = ask("https://archive.org/advancedsearch.php", &[("q", &q), ("fl[]", "identifier"), ("fl[]", "title"), ("fl[]", "collection"), ("fl[]", "format"), ("rows", "80"), ("output", "json")])?;
+    let list = |x: &serde_json::Value| -> Vec<String> {
+        match x {
+            serde_json::Value::Array(a) => a.iter().filter_map(|s| s.as_str().map(String::from)).collect(),
+            serde_json::Value::String(s) => vec![s.clone()],
+            _ => vec![],
+        }
+    };
+    Ok(v["response"]["docs"]
         .as_array()
         .map(|a| a.as_slice())
         .unwrap_or_default()
         .iter()
-        .map(|d| Found {
-            id: d["identifier"].as_str().unwrap_or_default().to_string(),
-            title: d["title"].as_str().unwrap_or_default().to_string(),
-            shelves: match &d["collection"] {
-                serde_json::Value::Array(a) => a.iter().filter_map(|s| s.as_str().map(String::from)).collect(),
-                serde_json::Value::String(s) => vec![s.clone()],
-                _ => vec![],
-            },
-        })
-        .filter_map(|f| manual_rank(title, platform, &f).map(|r| (r, f)))
-        .collect();
+        // Without page pictures there is nothing to leaf through; "manualzilla"
+        // items are pages of text gathered from the web, not scans.
+        .filter(|d| list(&d["format"]).iter().any(|f| f.contains("JP2 ZIP")))
+        .map(|d| Found { id: d["identifier"].as_str().unwrap_or_default().to_string(), title: d["title"].as_str().unwrap_or_default().trim().to_string(), shelves: list(&d["collection"]) })
+        .filter(|f| is_item(&f.id) && !f.id.starts_with("manualzilla"))
+        .collect())
+}
+
+/// The scan of one item, when it has page pictures.
+fn scan_of(id: &str, title: &str) -> Result<Option<Manual>, String> {
+    let files = ask(&format!("https://archive.org/metadata/{id}/files"), &[])?;
+    // The scanned pages are kept in one archive, a file for each page.
+    let pages = files["result"].as_array().into_iter().flatten().find_map(|x| {
+        let page_zip = x["format"].as_str().is_some_and(|f| f.contains("JP2 ZIP"));
+        page_zip.then(|| x["filecount"].as_str().and_then(|n| n.parse::<usize>().ok()).or(x["filecount"].as_u64().map(|n| n as usize))).flatten()
+    });
+    Ok(pages.filter(|n| (2..=400).contains(n)).map(|pages| Manual {
+        base: format!("https://archive.org/download/{id}/page"), id: id.into(), title: title.into(), pages,
+        cover: None, cover_spread: false, spreads: false, shape: 0.0, cover_shape: 0.0,
+    }))
+}
+
+pub fn find_manual(title: &str, platform: &str) -> Result<Option<Manual>, String> {
+    let mut hits: Vec<(u32, Found)> = search(title, "consolemanuals")?.into_iter().filter_map(|f| manual_rank(title, platform, &f).map(|r| (r, f))).collect();
     hits.sort_by_key(|(r, _)| *r);
     for (_, f) in hits.into_iter().take(3) {
-        let files = ask(&format!("https://archive.org/metadata/{}/files", f.id), &[])?;
-        // The scanned pages are kept in one archive, a file for each page.
-        let pages = files["result"].as_array().into_iter().flatten().find_map(|x| {
-            let page_zip = x["format"].as_str().is_some_and(|f| f.contains("JP2 ZIP"));
-            page_zip.then(|| x["filecount"].as_str().and_then(|n| n.parse::<usize>().ok()).or(x["filecount"].as_u64().map(|n| n as usize))).flatten()
-        });
-        if let Some(pages) = pages.filter(|n| (2..=400).contains(n)) {
-            return Ok(Some(Manual { base: format!("https://archive.org/download/{}/page", f.id), id: f.id, title: f.title, pages, cover: None, cover_spread: false, spreads: false, shape: 0.0, cover_shape: 0.0 }));
+        if let Some(m) = scan_of(&f.id, &f.title)? {
+            return Ok(Some(m));
         }
     }
     Ok(None)

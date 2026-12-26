@@ -416,7 +416,33 @@ pub async fn box_booklet(app: AppHandle, id: i64) -> R<crate::contents::Booklet>
             let conn = state.db.lock().unwrap();
             (db::get_game(&conn, id)?, db::get_settings(&conn).auto_art)
         };
-        Ok(if on { crate::contents::booklet(&game) } else { Default::default() })
+        Ok(crate::contents::booklet(&game, on))
+    })
+    .await
+}
+
+/// Scanned manuals to choose the game's booklet from.
+#[tauri::command]
+pub async fn booklet_options(app: AppHandle, id: i64, query: Option<String>) -> R<Vec<ArtOption>> {
+    blocking(&app, move |app| {
+        let game = db::get_game(&app.state::<AppState>().db.lock().unwrap(), id)?;
+        crate::contents::choices(&game, query.as_deref())
+    })
+    .await
+}
+
+/// The booklet the user wants: a scan's id, "made" = the app's own one,
+/// nothing = found automatically again.
+#[tauri::command]
+pub async fn set_booklet(app: AppHandle, id: i64, pick: Option<String>) -> R<crate::contents::Booklet> {
+    blocking(&app, move |app| {
+        let (game, on) = {
+            let state = app.state::<AppState>();
+            let conn = state.db.lock().unwrap();
+            (db::get_game(&conn, id)?, db::get_settings(&conn).auto_art)
+        };
+        crate::contents::choose(id, pick.as_deref())?;
+        Ok(crate::contents::booklet(&game, on))
     })
     .await
 }

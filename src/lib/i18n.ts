@@ -12,6 +12,16 @@ let observer: MutationObserver | null = null;
 export const getLang = () => lang;
 
 const EN: Record<string, string> = {
+  // --- 1.5.1 ---
+  "تغيير الكتيّب": "Change booklet",
+  "📕 تغيير الكتيّب": "📕 Change booklet",
+  "✨ اختيار تلقائي": "✨ Automatic",
+  "📝 كتيّب التطبيق": "📝 The app's booklet",
+  "الكتيّبات الموجودة": "Booklets found",
+  "ما لقينا كتيّباً بهذا الاسم. جرّب الاسم الإنجليزي، أو جزءاً منه.": "No booklet found by this name. Try part of the name.",
+  "الصور من Internet Archive.": "Scans from the Internet Archive.",
+  "تم تحديث الكتيّب": "Booklet changed",
+  "ما فيه كتيّب أصلي لهذه اللعبة، طلع كتيّب التطبيق": "No original booklet for this game: the app's own is shown",
   // --- 1.5.0: real boxes, discs and booklets ---
   "آخر مرة": "Last played",
   "التصنيف العمري": "Age rating",

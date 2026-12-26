@@ -221,6 +221,8 @@ pub fn run() {
             commands::set_spine,
             commands::box_disc,
             commands::box_booklet,
+            commands::booklet_options,
+            commands::set_booklet,
             commands::ra_check,
         ])
         .build(tauri::generate_context!())

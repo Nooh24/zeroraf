@@ -262,7 +262,7 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChanged, onCh
         </div>
         <div className="counter">العصا اليمنى أو السحب بالماوس للتدوير الحر</div>
       </footer>}
-      {reading && <BookletReader game={game} data={booklet} onClose={() => setReading(false)} />}
+      {reading && <BookletReader game={game} data={booklet} onClose={() => setReading(false)} onChange={() => onChangeArt("booklet")} />}
     </div>
   );
 }

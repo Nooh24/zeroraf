@@ -13,6 +13,7 @@ import { formatPlaytime } from "../lib/color";
 import { play } from "../lib/sound";
 import { fileUrl } from "../api";
 import { ButtonGlyph } from "./ButtonGlyph";
+import { LayoutButton } from "./LayoutButton";
 import { Avatar } from "./Avatar";
 import { PadBatteryIcon } from "./PadBattery";
 import { FolderEmblem } from "./FolderEmblem";
@@ -227,7 +228,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       case "right": return go(idx + 1);
       case "a": return tiles[idx] && open(tiles[idx]);
       case "y": return onProfiles();
-      case "rb": return level ? IGNORED : onLayout(curFolder);
+      case "layout": return level ? IGNORED : onLayout(curFolder);
       case "select": return onStats();
       case "r3": return onRandom();
       case "start": return onMenu();
@@ -268,11 +269,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       )}
       {simple && <div className="home-calm" aria-hidden />}
       <div className="home-battery"><PadBatteryIcon /></div>
-      <button className={`home-profile home-layout ${level ? "away" : ""}`} dir="rtl" tabIndex={-1} onClick={() => onLayout(curFolder)}>
-        <span className="layout-icon" aria-hidden><i /><i /><i /></span>
-        <span>طريقة العرض</span>
-        <ButtonGlyph b="rb" />
-      </button>
+      <LayoutButton hidden={!!level} onClick={() => onLayout(curFolder)} />
       <div className="home-head" dir="ltr">
         <img className="brand-mark" src={logoMark} alt="" draggable={false} />
         <span className="home-brand-block">

@@ -767,6 +767,40 @@ fn manuals_match_the_game_and_its_console() {
 }
 
 #[test]
+fn booklets_to_choose_from_put_this_game_first() {
+    use crate::contents::{in_order, is_item, Found};
+    let f = |id: &str, title: &str, shelf: &str| Found { id: id.into(), title: title.into(), shelves: vec![shelf.into()] };
+    let got = in_order("Half-Life", "ps2", vec![
+        f("of", "Half Life Opposing Force Manual", "gamemanuals"),
+        f("pc", "Half Life Manual", "gamemanuals"),
+        f("ps2", "Half-Life PS2 Manual", "sonyplaystation2manuals"),
+    ]);
+    assert_eq!(got.iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["ps2", "pc", "of"]);
+    assert!(is_item("ps2_God_of_War-II.USA"));
+    assert!(!is_item("../x") && !is_item("a/b") && !is_item("") && !is_item("a?b"));
+}
+
+/// Live (network), in a folder of its own: choose a scan, the app's booklet, automatic again.
+#[test]
+#[ignore]
+fn choose_booklet_live() {
+    use crate::contents::{booklet, choices, choose};
+    let g = |title: &str, platform: &str| crate::models::Game { id: 990077, title: title.into(), platform: platform.into(), ..Default::default() };
+    for (t, p) in [("Crash Bandicoot", "ps1"), ("Half-Life", "pc"), ("Minecraft", "pc"), ("Forza Horizon 4", "x360"), ("Grand Theft Auto: San Andreas", "ps2")] {
+        let c = choices(&g(t, p), None).unwrap();
+        println!("{t} [{p}] {}: {:?}", c.len(), c.iter().take(6).map(|o| &o.source).collect::<Vec<_>>());
+    }
+    let game = g("Half-Life", "pc");
+    choose(game.id, Some("Half-Life_Manual")).unwrap();
+    let m = booklet(&game, false).manual.expect("shown even with looking online off");
+    println!("{m:?}");
+    assert!(std::path::Path::new(m.cover.as_deref().unwrap()).is_file());
+    choose(game.id, Some("made")).unwrap();
+    assert!(booklet(&game, false).manual.is_none());
+    choose(game.id, None).unwrap();
+}
+
+#[test]
 fn a_flat_disc_picture_becomes_a_round_disc_with_a_hole() {
     let img = image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(600, 400, image::Rgb([200, 30, 30])));
     let (cut, d) = crate::art::disc_picture(&img, true);

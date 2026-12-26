@@ -92,6 +92,7 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
           <button data-nav className="btn block" onClick={() => onChangeArt("back")}>🔁 تغيير الغلاف الخلفي</button>
           <button data-nav className="btn block" onClick={() => onChangeArt("spine")}>📏 تغيير جانب الغلاف</button>
           <button data-nav className="btn block" onClick={() => onChangeArt("disc")}>{isDisc(g) ? "💿 تغيير صورة القرص" : "🕹 تغيير صورة الشريط"}</button>
+          <button data-nav className="btn block" onClick={() => onChangeArt("booklet")}>📕 تغيير الكتيّب</button>
           <button data-nav className="btn block" onClick={() => onChangeArt("wrap")}>📖 غلاف كامل (خلف + جنب + أمام)</button>
           <button data-nav className="btn block" onClick={() => onChangeArt("background")}>🌄 تغيير الخلفية</button>
         </div>

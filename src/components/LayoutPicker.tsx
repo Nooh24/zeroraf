@@ -1,6 +1,6 @@
 // "How the games are shown": pick a layout, then say where it applies: every
 // folder, or only the one in front of you. Opened from the platform screen
-// (the button facing the profile, R1) and from the menu.
+// or inside a folder (LayoutButton, L1 + R1) and from the menu.
 
 import { useState } from "react";
 import type { HomeLayout, Settings, ShelfLayout } from "../types";

@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.5.1",
+    ar: ["اختيار كتيّب اللعبة من الموجود.", "زر طريقة العرض داخل المجلدات أيضاً: RB + LB معاً."],
+    en: ["Choose the game's booklet from those found.", "The view button is inside folders too: RB + LB together."],
+  },
+  {
     version: "1.5.0",
     ar: ["علب مثل الحقيقية لكل جهاز، بالقرص الأصلي وكتيّب اللعبة.", "تغيير صورة القرص وجانب الغلاف.", "شكل جديد وبسيط لشاشة المنصات."],
     en: ["Boxes like the real ones for each console, with the original disc and the game's booklet.", "Change the disc picture and the side of the box.", "A new, simple look for the platform screen."],

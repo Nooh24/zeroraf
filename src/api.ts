@@ -65,6 +65,10 @@ export const api = {
     call<Game>(`set_${part}`, { id, path: src.path ?? null, url: src.url ?? null, data: src.data ?? null }),
   boxDisc: (id: number) => call<Game | null>("box_disc", { id }),
   boxBooklet: (id: number) => call<BookletData>("box_booklet", { id }),
+  /** Scanned manuals to choose from (url = the scan's id). */
+  bookletOptions: (id: number, query?: string) => call<ArtOption[]>("booklet_options", { id, query: query ?? null }),
+  /** A scan's id, "made" = the app's own booklet, null = automatic again. */
+  setBooklet: (id: number, pick: string | null) => call<BookletData>("set_booklet", { id, pick }),
   lockKids: (on: boolean, pin?: string) => call<Settings>("lock_kids", { on, pin: pin ?? null }),
   quitApp: () => call<void>("quit_app"),
   raCheck: (user: string, key: string) => call<string>("ra_check", { user, key }),

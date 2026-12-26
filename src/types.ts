@@ -171,7 +171,7 @@ export interface ArtOption {
   source: string;
 }
 
-export type ArtKind = "cover" | "background" | "back" | "wrap" | "disc" | "spine";
+export type ArtKind = "cover" | "background" | "back" | "wrap" | "disc" | "spine" | "booklet";
 
 /** One line of the emulators page (see src-tauri/src/emudl.rs). */
 export interface EmulatorCard {
@@ -215,7 +215,8 @@ export type Action =
   | "up" | "down" | "left" | "right"
   | "a" | "b" | "x" | "y"
   | "lb" | "rb" | "lt" | "rt" | "r3" | "l3"
-  | "start" | "select" | "guide";
+  | "start" | "select" | "guide"
+  | "layout"; // L1 + R1 together
 
 export type PlayStatus = "" | "playing" | "completed" | "backlog" | "dropped";
 

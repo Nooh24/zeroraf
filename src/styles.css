@@ -1509,3 +1509,9 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 /* The raised icon stays clear of the buttons at the top. */
 .home-stage.simple { margin-top: max(var(--home-top, 20vh), 172px); }
 @media (max-height: 760px) { .home-stage.simple { margin-top: max(var(--home-top, 20vh), 128px); } }
+/* ---------- 1.5.1 ---------- */
+.glyph-pair { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.picker-book { margin: 0 auto; cursor: default; }
+.picker-book-name { text-align: center; font-size: 13px; }
+.art-grid.booklet .art-item { aspect-ratio: 3 / 4; } .art-grid.booklet .art-item img { object-fit: contain; }
+.art-item.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }

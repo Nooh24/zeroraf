@@ -29,7 +29,7 @@ let nextId = 1;
 const SOUND: Partial<Record<Action, Sfx>> = {
   up: "move", down: "move", left: "move", right: "move",
   a: "select", b: "back", lb: "jump", rb: "jump", lt: "jump", rt: "jump",
-  start: "open", x: "open", y: "open", select: "open", r3: "open",
+  start: "open", x: "open", y: "open", select: "open", r3: "open", layout: "open",
 };
 
 const BUZZ: Partial<Record<Action, Buzz>> = {
@@ -210,6 +210,11 @@ const deferred = new Set<Action>();
 // alone acts on release, so pressing the pair never also opens anything.
 let lockLatch = false;
 const deferredSticks = new Set<Action>();
+// L1 + R1 together: how the games are shown. One of them alone acts a moment
+// later (or when released), so pressing the pair never also jumps.
+const PAIR_WAIT = 90;
+let pairLatch = false;
+const pairSince = new Map<Action, number>();
 /** Kids lock combo: L3 + R3 on a pad, Ctrl + L on the keyboard. */
 export const LOCK_EVENT = "arcade-lock-combo";
 
@@ -223,6 +228,8 @@ function poll(t: number) {
     comboLatch = false;
     deferredSticks.clear();
     lockLatch = false;
+    pairSince.clear();
+    pairLatch = false;
     requestAnimationFrame(poll);
     return;
   }
@@ -270,6 +277,23 @@ function poll(t: number) {
       for (const a of ["l3", "r3"] as Action[]) {
         if (now.has(a)) { deferredSticks.add(a); now.delete(a); }
         else if (deferredSticks.has(a)) { deferredSticks.delete(a); dispatch(a, true); }
+      }
+    }
+  }
+  {
+    const l = now.has("lb"), r = now.has("rb");
+    if (l && r && !pairLatch) { pairLatch = true; dispatch("layout", true); }
+    if (pairLatch) {
+      if (!l && !r) pairLatch = false;
+      pairSince.clear();
+      now.delete("lb");
+      now.delete("rb");
+    } else {
+      for (const a of ["lb", "rb"] as Action[]) {
+        if (now.has(a)) {
+          if (!pairSince.has(a)) pairSince.set(a, t);
+          if (t - pairSince.get(a)! < PAIR_WAIT) now.delete(a);
+        } else if (pairSince.delete(a) && !held.has(a)) dispatch(a, true);
       }
     }
   }
@@ -381,6 +405,27 @@ function keyToAction(e: KeyboardEvent): Action | null {
   return null;
 }
 
+// The same pair on the keyboard (Q + W unless changed).
+const pairKeys = new Set<Action>();
+const pairTimers = new Map<Action, number>();
+let pairKeyLatch = false;
+function pairKeyDown(a: Action, repeat: boolean) {
+  if (repeat) { if (!pairKeyLatch && !pairTimers.has(a)) dispatch(a); return; }
+  pairKeys.add(a);
+  if (pairKeys.size === 2) {
+    pairTimers.forEach((id) => clearTimeout(id));
+    pairTimers.clear();
+    if (!pairKeyLatch) { pairKeyLatch = true; dispatch("layout"); }
+    return;
+  }
+  pairTimers.set(a, window.setTimeout(() => { pairTimers.delete(a); dispatch(a); }, PAIR_WAIT));
+}
+function pairKeyUp(a?: Action) {
+  if (a) pairKeys.delete(a);
+  else pairKeys.clear();
+  if (!pairKeys.size) pairKeyLatch = false;
+}
+
 export function startInput() {
   if (polling) return;
   polling = true;
@@ -395,8 +440,14 @@ export function startInput() {
     e.preventDefault();
     setStyle("keyboard");
     enterPadMode();
-    dispatch(a);
+    if (a === "lb" || a === "rb") pairKeyDown(a, e.repeat);
+    else dispatch(a);
   });
+  window.addEventListener("keyup", (e) => {
+    const a = byKey.get(e.key.toLowerCase());
+    if (a === "lb" || a === "rb") pairKeyUp(a);
+  });
+  window.addEventListener("blur", () => pairKeyUp());
   // Only real movement counts: browsers also send mousemove (with zero
   // movement) when content scrolls under a still cursor.
   window.addEventListener("mousemove", (e) => {

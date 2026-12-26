@@ -315,6 +315,18 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
   }
   if (cmd === "box_disc") return null;
   if (cmd === "box_booklet") return booklets.get(args.id as number) ?? { manual: null, about: null, shots: [] };
+  if (cmd === "booklet_options") {
+    await sleep(400);
+    return ["crash_bandicoot_english|crash bandicoot [english]", "crash-bandicoot-playstation-manual|Crash Bandicoot PlayStation Manual", "crash-bandicoot-ps-1-manual-better-quality|Crash Bandicoot (PS 1) Manual", "Half-Life_Manual|Half Life Manual", "ps2_God_of_War_II_USA|God of War II (USA)", "ps2_God_of_War_USA|God of War (USA)"]
+      .map((x) => x.split("|")).map(([id, t]) => ({ url: id, thumb: `https://archive.org/services/img/${id}`, width: 0, height: 0, source: t }));
+  }
+  if (cmd === "set_booklet") {
+    const id = args.id as number, pick = args.pick as string | null;
+    const base = `https://archive.org/download/${pick}/page`;
+    const d: BookletData = pick && pick !== "made" ? { manual: { id: pick, title: pick, pages: 13, base, cover: `https://archive.org/services/img/${pick}`, coverSpread: false, spreads: false, shape: 0.7, coverShape: 0.7 }, about: null, shots: [] } : { manual: null, about: null, shots: [] };
+    booklets.set(id, d);
+    return d;
+  }
   if (cmd === "set_wrap") { const g = byId(args.id); g.updatedAt++; return { ...g }; }
   if (cmd === "lock_kids") { settings = { ...settings, childLock: !!args.on }; return settings; }
   if (cmd === "quit_app") { console.log("[mock] quit"); return null; }

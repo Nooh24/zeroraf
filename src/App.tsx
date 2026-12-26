@@ -39,6 +39,8 @@ import { Details } from "./components/Details";
 import { CaseViewer } from "./components/CaseViewer";
 import { GameSettings } from "./components/GameSettings";
 import { CoverPicker } from "./components/CoverPicker";
+import { BookletPicker } from "./components/BookletPicker";
+import { LayoutButton } from "./components/LayoutButton";
 import { AppSettings } from "./components/AppSettings";
 import { AddGame } from "./components/AddGame";
 import { IndieReview } from "./components/IndieReview";
@@ -499,6 +501,7 @@ export default function App() {
   const [customFolder, setCustomFolder] = useState<string | null>(null);
   const [layoutFolder, setLayoutFolder] = useState<string | null>(null);
   const jumpTimer = useRef<number>();
+  const openLayout = () => { setLayoutFolder(openFolder); setOverlay("layout"); };
   useActions((a) => {
     switch (a) {
       case "left": return select(index - 1);
@@ -513,6 +516,7 @@ export default function App() {
       case "y": return game && setOverlay("details");
       case "r3": return game && setOverlay("viewer");
       case "l3": setCustomFolder(null); return setOverlay("customize");
+      case "layout": return openLayout();
       case "start": return setOverlay("menu");
       case "select": return setSearchOpen(true);
       case "b":
@@ -602,6 +606,8 @@ export default function App() {
       <TopBar showPerf={settings.showPerf} subtitle={subtitle}
         levels={list.length ? { names: ["الألعاب", "الساعات والإنجازات"], level: shelfLevel, onPick: goShelfLevel } : undefined} />
 
+      <LayoutButton hidden={!!shelfLevel || searchOpen} onClick={openLayout} />
+
       {searchOpen && (
         <SearchBar query={query} results={list.length} onChange={setQuery}
           onClose={(keep) => { setSearchOpen(false); if (!keep) setQuery(""); }} />
@@ -661,7 +667,8 @@ export default function App() {
           caseStyle={settings.caseStyle} showBand={settings.showBand}
           onChangeArt={(k) => { setArtKind(k); setPickerReturn("game"); setOverlay("cover"); }} onLibraryChanged={reload} toast={toast} />
       )}
-      {overlay === "cover" && game && (
+      {overlay === "cover" && game && artKind === "booklet" && <BookletPicker game={game} onClose={() => setOverlay(pickerReturn)} toast={toast} />}
+      {overlay === "cover" && game && artKind !== "booklet" && (
         <CoverPicker game={game} kind={artKind} caseStyle={settings.caseStyle} showBand={settings.showBand} onClose={() => setOverlay(pickerReturn)} onChanged={patchGame} toast={toast} />
       )}
       {overlay === "customize" && (
