@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "../types";
 import { BackCase, GameCase } from "./GameCase";
-import { BoxSides } from "./BoxSides";
+import { EdgeFace, SpineFace } from "./BoxSides";
 import { CaseMedia, LidInside, Tray, isDisc, mediaSize } from "./CaseMedia";
 import { play } from "../lib/sound";
 import { ButtonGlyph } from "./ButtonGlyph";
@@ -33,6 +33,7 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
   // 0 = closed, 1 = open, 2 = the disc / cartridge is out, in the hand.
   const [step, setStep] = useState(0);
   const stepRef = useRef(0);
+  const hinge = useRef<HTMLDivElement>(null);
   const lid = useRef<HTMLDivElement>(null);
   const media = useRef<HTMLDivElement>(null);
   const veil = useRef<HTMLDivElement>(null);
@@ -55,8 +56,10 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
   const M = mediaSize(game, W, H);
   // Small cards come closer to the eye.
   const held = clamp((0.9 * W) / Math.max(M.w, M.h), 1.12, 2);
-  const geo = useRef({ W, H, D, t: M.t, disc, held });
-  geo.current = { W, H, D, t: M.t, disc, held };
+  // Open it is twice as wide: it steps back until both halves fit.
+  const open = Math.min(0.88, (window.innerWidth * 0.8) / (2 * W + D));
+  const geo = useRef({ W, H, D, t: M.t, disc, held, open });
+  geo.current = { W, H, D, t: M.t, disc, held, open };
 
   const goStep = (n: number) => {
     if (n < 0 || n > 2 || n === stepRef.current) return;
@@ -97,8 +100,10 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
       if (stepRef.current < 2 || openness.current === 1) lift.current = toward(lift.current, stepRef.current === 2 ? 1 : 0, 0.75);
       const o = ease(openness.current), p = ease(lift.current), q = geo.current;
       // The open box is twice as wide: it turns about its hinge, a little smaller.
-      if (box.current) box.current.style.transform = `scale(${c.z * (1 - 0.12 * o)}) rotateX(${c.x}deg) rotateY(${c.y}deg) translateX(${(o * q.W) / 2}px)`;
-      if (lid.current) lid.current.style.transform = `translateZ(${q.D / 2}px) rotateY(${-166 * o}deg)`;
+      if (box.current) box.current.style.transform = `scale(${c.z * (1 - (1 - q.open) * o)}) rotateX(${c.x}deg) rotateY(${c.y}deg) translate3d(${(o * (q.W + q.D)) / 2}px,0,${(o * q.D) / 2}px)`;
+      // The spine lies down beside the tray, and the lid beside the spine.
+      if (hinge.current) hinge.current.style.transform = `translateZ(${-q.D / 2}px) rotateY(${-86 * o}deg)`;
+      if (lid.current) lid.current.style.transform = `translateZ(${q.D}px) rotateY(${-82 * o}deg)`;
       if (veil.current) { veil.current.style.opacity = (p * 0.72).toFixed(3); veil.current.style.visibility = p > 0 ? "visible" : "hidden"; }
       const m = hand.current, mg = handTo.current;
       m.y += (mg.y - m.y) * k; m.x += (mg.x - m.x) * k;
@@ -106,7 +111,7 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
         const seat = -q.D / 2 + 3 + q.t / 2;
         media.current.classList.toggle("out", p > 0);
         media.current.style.visibility = o > 0.02 ? "visible" : "hidden";
-        media.current.style.transform = `translate3d(${(-p * q.W) / 2}px,0,${seat + (q.W * 0.86 - seat) * p}px) rotateX(${m.x * p}deg) rotateY(${m.y * p}deg) rotateZ(${q.disc ? (p - 1) * 360 : 0}deg) scale(${1 + (q.held - 1) * p})`;
+        media.current.style.transform = `translate3d(${(-p * (q.W + q.D)) / 2}px,0,${seat + (q.W * 0.86 - seat) * p}px) rotateX(${m.x * p}deg) rotateY(${m.y * p}deg) rotateZ(${q.disc ? (p - 1) * 360 : 0}deg) scale(${1 + (q.held - 1) * p})`;
       }
       const a = ((c.y % 360) + 360) % 360;
       setSide(a > 90 && a < 270 ? "back" : "front");
@@ -173,31 +178,32 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
       <div className="viewer-glow" style={{ color: ca }} />
       <div className="viewer-title">
         <h2 dir="auto">{game.title}</h2>
-        <span className="viewer-side">{step === 2 ? (disc ? "القرص" : "الشريط") : step === 1 ? "داخل العلبة" : side === "front" ? "الوجه الأمامي" : "الوجه الخلفي"}{!step && side === "back" && !game.coverBack ? " · مولّد تلقائياً" : ""}</span>
+        <span className="viewer-side">{step === 2 ? (disc ? "القرص" : "الشريط") : step === 1 && side === "front" ? "داخل العلبة" : side === "front" ? "الوجه الأمامي" : "الوجه الخلفي"}{!step && side === "back" && !game.coverBack ? " · مولّد تلقائياً" : ""}</span>
       </div>
       <div className="viewer-stage">
         <div className="viewer-box" ref={box} style={{ width: W, height: H }}>
-          {/* front: the lid, hinged on the spine, with its inside */}
-          <div className="v-lid" ref={lid} style={{ width: W, height: H }}>
-            <div className="vf" style={{ ...faceVars, width: W, height: H }}>
-              <GameCase game={game} hi caseStyle={caseStyle} showBand={showBand} />
+          {/* The box is three real parts: the tray with the back cover, the
+              spine hinged on it, and the lid hinged on the spine. */}
+          <div className="bx-part">
+            <div className="vf" style={{ ...faceVars, width: W, height: H, transform: `translateZ(${-D / 2}px) rotateY(180deg)` }}>
+              <BackCase game={game} caseStyle={caseStyle} showBand={showBand} />
             </div>
-            <div className="vf" style={{ width: W, height: H, transform: "rotateY(180deg) translateZ(1px)" }}><LidInside game={game} /></div>
+            <div className="bx" style={{ width: W, height: H, transform: `translateZ(${-D / 2 + 2}px)` }}><Tray game={game} W={W} H={H} /></div>
+            <Shell W={W} H={H} D={D} from={-D / 2} to={0} game={game} part="tray" />
           </div>
-          <div className="v-tray" style={{ width: W, height: H, "--d": `${D}px`, transform: `translateZ(${-D / 2 + 2}px)` } as React.CSSProperties}>
-            <Tray game={game} W={W} H={H} />
-            <i className="tw l" /><i className="tw r" /><i className="tw t" /><i className="tw b" />
+          <div className="bx-part" ref={hinge} style={{ transform: `translateZ(${-D / 2}px)` }}>
+            <div className="bx bx-spine" style={{ ...faceVars, width: D, height: H, transform: "rotateY(-90deg)" }}><SpineFace game={game} showBand={showBand} /></div>
+            <div className="bx bx-in" style={{ width: D, height: H, transform: `translate3d(1px,0,${D}px) rotateY(90deg)` }} />
+            <div className="bx-part" ref={lid} style={{ transform: `translateZ(${D}px)` }}>
+              <div className="vf" style={{ ...faceVars, width: W, height: H }}>
+                <GameCase game={game} hi caseStyle={caseStyle} showBand={showBand} />
+              </div>
+              <div className="vf" style={{ width: W, height: H, transform: "translateZ(-2px) rotateY(180deg)" }}><LidInside game={game} /></div>
+              <Shell W={W} H={H} D={D} from={-D / 2} to={0} game={game} part="lid" />
+            </div>
           </div>
           <div className="v-veil" ref={veil} style={{ transform: `translate3d(-50%,-50%,${W * 0.34}px)` }} />
           <div className="v-media" ref={media} style={{ width: M.w, height: M.h, left: (W - M.w) / 2, top: (H - M.h) / 2 }}><CaseMedia game={game} W={W} H={H} /></div>
-          {/* back */}
-          <div className="vf" style={{ ...faceVars, width: W, height: H, transform: `rotateY(180deg) translateZ(${D / 2}px)` }}>
-            <BackCase game={game} caseStyle={caseStyle} showBand={showBand} />
-          </div>
-          {/* spine, opening edge, top and bottom */}
-          <div className="v-sides" style={{ ...faceVars, "--thick": `${D}px`, transform: `translateZ(${D / 2}px)` } as React.CSSProperties}>
-            <BoxSides game={game} showBand={showBand} />
-          </div>
         </div>
         <div className="viewer-floor" style={{ width: W * 1.3 }} />
       </div>
@@ -215,6 +221,29 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
         <div className="counter">العصا اليمنى أو السحب بالماوس للتدوير الحر</div>
       </footer>
     </div>
+  );
+}
+
+/** One half of the box: its walls outside and inside, `from`..`to` deep, and the
+ *  rim they end in. The closed edge is drawn once; each half shows its own side of it. */
+function Shell({ W, H, D, from, to, game, part }: { W: number; H: number; D: number; from: number; to: number; game: Game; part: "lid" | "tray" }) {
+  const d = to - from, T = Math.max(3, H * 0.008); // how thick the plastic is
+  const tray = part === "tray";
+  const wall = (key: string, w: number, h: number, transform: string, cls: string, children?: React.ReactNode) => (
+    <div key={key} className={`bx ${cls} ${part}`} style={{ width: w, height: h, transform }}>{children}</div>
+  );
+  return (
+    <>
+      {wall("r", d, H, `translate3d(${W}px,0,${to}px) rotateY(90deg)`, "bx-edge",
+        <div className="cd-edge bx-edge-art" style={{ width: D, height: H, left: tray ? d - D : 0 }}><EdgeFace game={game} /></div>)}
+      {wall("t", W, d, `translate3d(0,0,${from}px) rotateX(90deg)`, "bx-top")}
+      {wall("b", W, d, `translate3d(0,${H}px,${to}px) rotateX(-90deg)`, "bx-bottom")}
+      {wall("ri", d, H, `translate3d(${W - T}px,0,${from}px) rotateY(-90deg)`, "bx-in")}
+      {wall("ti", W, d, `translate3d(0,${T}px,${to}px) rotateX(-90deg)`, "bx-in")}
+      {wall("bi", W, d, `translate3d(0,${H - T}px,${from}px) rotateX(90deg)`, "bx-in")}
+      {/* the rim: up from the tray, down from the lid */}
+      <div className="bx-rim" style={{ width: W, height: H, borderWidth: `${T}px ${T}px ${T}px 0`, transform: `translateZ(${tray ? to - 0.4 : from + 0.4}px)` }} />
+    </>
   );
 }
 

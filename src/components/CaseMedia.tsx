@@ -109,14 +109,13 @@ export function LidInside({ game }: { game: Game }) {
   );
 }
 
-/** The tray: art under the clear plastic, and the place the disc or cartridge sits in. */
+/** The tray: black plastic, and the place the disc or cartridge sits in. */
 export function Tray({ game, W, H }: { game: Game; W: number; H: number }) {
   const { w, h } = mediaSize(game, W, H);
   const [a, b] = game.colors.length >= 2 ? game.colors : fallbackColors(game.title);
-  const cover = fileUrl(game.coverFull ?? game.coverThumb, game.updatedAt);
   return (
     <div className="tray">
-      <div className="tray-art" style={cover ? { backgroundImage: `url("${cover}")` } : { background: `linear-gradient(150deg, ${a}, ${b})` }} />
+      <div className="tray-art" style={{ background: `linear-gradient(150deg, ${a}, ${b})` }} />
       <div className={`tray-seat ${isDisc(game) ? "round" : ""}`} style={{ width: w * 1.05, height: h * 1.05 }}>
         {isDisc(game) && <i />}
       </div>

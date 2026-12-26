@@ -215,8 +215,8 @@ function measure(style: "physical" | "digital", layout: ShelfLayout, sizeShare =
       ? LIB_OUT(pop) * h * ratio + (h * ratio / 2) * Math.sin(LIB_FRONT) + 34 // its near edge
       : (pop ? h * ratio * 0.22 : 0) + 30; // + the floating
     const scale = PERSPECTIVE[layout] / (PERSPECTIVE[layout] - z);
-    const eye = y + (h + vh * 0.18) * 0.4;
     const at = y + vh * 0.04;
+    const eye = layout === "library" ? at + h / 2 : y + (h + vh * 0.18) * 0.4;
     return { top: eye + (at - eye) * scale, bottom: eye + (at + h - eye) * scale };
   };
   // It must end above the title: move the shelf up into free space first, and
@@ -257,8 +257,10 @@ function placeInLibrary(el: HTMLDivElement, d: number, { w, h, vw, pop, cw }: Si
   const x0 = (-w / 2) * Math.cos(LIB_FRONT), z0 = LIB_OUT(pop) * w + (w / 2) * Math.sin(LIB_FRONT);
   const x1 = (s < 0 ? -spots.left : spots.right) + s * Math.max(ad - 1, 0) * spots.step;
   const x = x0 + (x1 - x0) * e, z = z0 * (1 - e);
-  // The case turns about its middle: move that so the edge lands there.
-  el.style.transform = `translate3d(${(x + (w / 2) * Math.cos(rot)).toFixed(1)}px,0,${(z - (w / 2) * Math.sin(rot)).toFixed(1)}px) rotateY(${(rot * 57.2958).toFixed(2)}deg)`;
+  // The case turns about its middle: move that so the edge lands there. Each has
+  // its own eye straight in front of it: with one eye for the whole shelf, the
+  // cases far to the right showed the dark back of their covers on wide screens.
+  el.style.transform = `translateX(${(x + (w / 2) * Math.cos(rot)).toFixed(1)}px) perspective(${PERSPECTIVE.library}px) translateZ(${(z - (w / 2) * Math.sin(rot)).toFixed(1)}px) rotateY(${(rot * 57.2958).toFixed(2)}deg)`;
   // Never see-through: that would flatten the box and hide its spine.
   el.style.opacity = "1";
   // Each case lies over the one to its left, and the chosen one over them all.

@@ -79,6 +79,11 @@ if (many) {
   }
   games = games.concat(extra);
 }
+// "?scan": every box has a scanned front, spine and back, like the user's PS2 games.
+if (typeof location !== "undefined" && location.search.includes("scan")) {
+  const strip = (g: Game) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="60" height="800"><rect width="60" height="800" fill="${g.colors[1]}"/><rect width="60" height="70" fill="#fff"/><text transform="translate(20 100) rotate(90)" font-size="30" font-weight="800" fill="#fff" font-family="Segoe UI">${g.title.replace(/&/g, "")}</text></svg>`);
+  games = games.map((g, i) => ({ ...g, boxScan: true, coverFull: svgCover(g.title, g.colors[0], g.colors[1], i), coverThumb: svgCover(g.title, g.colors[0], g.colors[1], i), coverSpine: strip(g), coverBack: svgCover("BACK", g.colors[1], g.colors[0], i + 3) }));
+}
 
 let settings: Settings = {
   scanners: { steam: true, epic: true, gog: true, xbox: true, ea: true, ubisoft: true, battlenet: true, amazon: true, riot: true, itch: true, emulators: true },
