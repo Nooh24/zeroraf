@@ -1180,7 +1180,9 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 /* Every case is its own little 3D scene, stacked by z-index: sorting all their
    faces together on every frame cost more than the rest of the page. */
 .shelf.layout-library { perspective: none; }
-.layout-library .shelf-stage { transform-style: flat; } /* the eye of each case is in its transform (Shelf.tsx) */
+/* The eye of each case is in its transform (Shelf.tsx). Isolated: the order of the
+   cases (z-index up to 2000) must not reach over dialogs and the box viewer. */
+.layout-library .shelf-stage { transform-style: flat; isolation: isolate; }
 .layout-library .shelf-item:not(.selected) :is(.cd-edge, .cd-top, .cd-bottom, .cd-back, .case-sheen) { display: none; }
 .layout-library .shelf-item.selected .case, .layout-library .shelf-item.selected .case::after { animation: none; }
 .layout-library .shelf-floor { display: none; }
@@ -1327,7 +1329,7 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .layout-sketch g path { fill: rgba(255, 255, 255, 0.28); stroke: none; }
 .layout-sketch g path.on { fill: var(--accent); }
 
-.home-stage.arcade { perspective: none; transform-style: flat; transform-origin: 50% 38%; }
+.home-stage.arcade { isolation: isolate; perspective: none; transform-style: flat; transform-origin: 50% 38%; }
 /* The hall's floor, under the machines. */
 .home-stage.arcade::before {
   content: ""; position: absolute; left: 0; right: 0; top: calc(2vh + var(--tile-h) * 0.8); height: calc(var(--tile-h) * 0.42); pointer-events: none;
