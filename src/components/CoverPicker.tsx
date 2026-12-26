@@ -183,7 +183,7 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
             <div className={`picker-case ${caseStyle === "physical" ? "physical" : ""}`}>
               {isBack
                 ? <BackCase game={game} caseStyle={caseStyle} showBand={showBand} />
-                : <GameCase game={game} hi caseStyle={caseStyle} showBand={showBand} />}
+                : <GameCase whole game={game} hi caseStyle={caseStyle} showBand={showBand} />}
             </div>
           ) : (
             bg ? (

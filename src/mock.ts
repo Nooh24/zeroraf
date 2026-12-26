@@ -94,7 +94,7 @@ async function loadReal() {
   games = list.map((x: any, i: number) => {
     const g = makeGame(i, x.title, x.platform === "pc" ? "steam" : "emu:1", x.platform, false);
     booklets.set(g.id, { manual: x.manual ? { cover: `${x.manual.base}/n0_w800.jpg`, coverSpread: false, spreads: x.platform === "ps1", shape: x.platform === "ps1" ? 1 : 0.64, coverShape: x.platform === "ps1" ? 0.98 : x.platform === "snes" ? 0.68 : 0.63, ...x.manual } : null, about: x.about ?? null, shots: x.shots ?? [] });
-    return { ...g, boxScan: true, coverFull: x.front, coverThumb: x.front, coverSpine: x.spine, coverBack: x.back, discArt: x.disc, background: x.bg, boxFrom: x.boxFrom ?? "" };
+    return { ...g, boxScan: true, coverFull: x.front, coverThumb: x.front, coverSpine: x.spine, coverBack: x.back, discArt: location.search.includes("nodisc") ? null : x.disc, background: x.bg, boxFrom: x.boxFrom ?? "" };
   });
 }
 

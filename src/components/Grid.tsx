@@ -77,7 +77,7 @@ export function Grid({ games, index, caseStyle, showBand, sizeShare, speed, onSe
             <div key={g.id} className={`grid-item ${on ? "selected" : ""}`}
               style={{ left: m.left + (i % m.cols) * (m.w + m.gap), top: Math.floor(i / m.cols) * m.rowH, width: m.w, height: m.h }}
               onClick={() => (on ? onLaunch(i) : onSelect(i))}>
-              <GameCase game={g} hi={on} caseStyle={caseStyle} showBand={showBand} />
+              <GameCase whole game={g} hi={on} caseStyle={caseStyle} showBand={showBand} />
             </div>
           );
         })}

@@ -1500,3 +1500,9 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .icon-tile.on::after { opacity: 0; }
 /* A quiet backdrop: whatever is behind stays a hint. */
 .home-calm { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 42%, rgba(7, 10, 18, 0.74), rgba(7, 10, 18, 0.9) 75%); }
+/* Boxes wider than their place (CD cases, SNES) are drawn smaller, whole. */
+.grid-item .case, .picker-case .case, .details-case .case {
+  position: absolute; left: 50%; bottom: 0; margin-left: 0; translate: -50% 0;
+  width: min(var(--case-h) * var(--ar, 0.64), 106%); height: auto; aspect-ratio: var(--ar, 0.64); max-height: 100%;
+}
+.picker-case .case, .details-case .case { bottom: auto; top: 0; }

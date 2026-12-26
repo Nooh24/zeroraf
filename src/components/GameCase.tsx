@@ -19,16 +19,18 @@ interface Props {
   hi?: boolean; // use the 1000px cover (focused case)
   caseStyle: "physical" | "digital";
   showBand: boolean;
+  /** Show a very wide box whole (the shelves keep it narrower). */
+  whole?: boolean;
 }
 
-export const GameCase = memo(function GameCase({ game, hi, caseStyle, showBand: band }: Props) {
+export const GameCase = memo(function GameCase({ game, hi, caseStyle, showBand: band, whole }: Props) {
   // A scan of the real box already has its platform strip.
   const showBand = band && !game.boxScan;
   const p = caseBand(game);
   const src = fileUrl(hi ? game.coverFull ?? game.coverThumb : game.coverThumb ?? game.coverFull, game.updatedAt);
   const [failed, setFailed] = useState<string | null>(null);
   const showImg = src && failed !== src;
-  const ratio = useBoxRatio(game, caseStyle);
+  const ratio = useBoxRatio(game, caseStyle, whole ? 1.5 : undefined);
 
   return (
     <div className={`case ${showBand ? "" : "no-band"} ${boxClass(boxOf(game))}`} style={{ "--ar": ratio, ...boxVars(boxOf(game)) } as React.CSSProperties}>

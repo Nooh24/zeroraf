@@ -39,7 +39,7 @@ export function Details({ game, mergedFrom, onClose, onLaunch, onToggleFavorite,
   return (
     <Dialog title="تفاصيل اللعبة" onClose={onClose} wide>
       <div className="details">
-        <div className="details-case" onClick={onViewCase} title="عرض العلبة من كل الجهات"><GameCase game={game} hi caseStyle={caseStyle} showBand={showBand} /></div>
+        <div className="details-case" onClick={onViewCase} title="عرض العلبة من كل الجهات"><GameCase whole game={game} hi caseStyle={caseStyle} showBand={showBand} /></div>
         <div className="details-body">
           <h1 dir="auto">{game.title}</h1>
           <div className="game-meta">{gameBadges(game).map((b) => <span key={b} className="badge">{b}</span>)}</div>

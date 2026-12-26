@@ -71,7 +71,7 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChanged, onCh
   const disc = isDisc(game);
   const M = mediaSize(game, W, H);
   // Open it is twice as wide: it steps back until both halves fit.
-  const open = kind.type === "carton" ? 0.74 : Math.min(0.88, (window.innerWidth * 0.8) / (2 * W + D));
+  const open = kind.type === "carton" ? 0.66 : Math.min(0.88, (window.innerWidth * 0.8) / (2 * W + D));
   // Small cards come closer to the eye; a big disc never covers the title or the buttons.
   const near = 1800 / (1800 - W * 0.86 * open); // the stage's perspective
   const held = Math.min(clamp((0.9 * W) / Math.max(M.w, M.h), 1.12, 2), (window.innerHeight * 0.64) / (Math.max(M.w, M.h) * open * near));
@@ -122,7 +122,7 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChanged, onCh
       // The open box is twice as wide: it turns about its hinge, a little smaller.
       const carton = q.type === "carton", jewel = q.type === "jewel";
       const wide = carton ? 0 : jewel ? q.W : q.W + q.D; // how much wider it gets
-      const drop = carton ? q.H * 0.3 : 0; // cardboard moves down: things come out of its top
+      const drop = carton ? q.H * 0.26 : 0; // cardboard moves down: things come out of its top
       if (box.current) box.current.style.transform = `scale(${c.z * (1 - (1 - q.open) * o)}) rotateX(${c.x}deg) rotateY(${c.y}deg) translate3d(${(o * wide) / 2}px,${drop * o}px,${carton ? 0 : (o * q.D) / 2}px)`;
       if (carton) {
         // The top folds back, and the game and its booklet slide up.

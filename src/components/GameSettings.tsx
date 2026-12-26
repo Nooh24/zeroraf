@@ -86,7 +86,7 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
       <div className="settings-layout">
         <div className="settings-side">
           <div className={`picker-case ${caseStyle === "physical" ? "physical" : ""}`}>
-            <GameCase game={g} hi caseStyle={caseStyle} showBand={showBand} />
+            <GameCase whole game={g} hi caseStyle={caseStyle} showBand={showBand} />
           </div>
           <button data-nav className="btn block" onClick={() => onChangeArt("cover")}>🖼 تغيير الغلاف</button>
           <button data-nav className="btn block" onClick={() => onChangeArt("back")}>🔁 تغيير الغلاف الخلفي</button>

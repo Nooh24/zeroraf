@@ -36,7 +36,7 @@ const coverOf = (g: Game) => fileUrl(g.coverFull ?? g.coverThumb, g.updatedAt);
 /** The booklet's front, as it lies in the lid. */
 export function BookletFront({ game, data }: { game: Game; data: BookletData | null }) {
   const [a, b] = game.colors.length >= 2 ? game.colors : fallbackColors(game.title);
-  if (data?.manual?.cover) return <div className="bk-img" style={{ backgroundImage: `url("${fileUrl(data.manual.cover, 1)}")` }} />;
+  if (data?.manual?.cover) return <div className="bk-img" style={{ backgroundImage: `url("${fileUrl(data.manual.cover, data.manual.pages)}")` }} />;
   const art = coverOf(game);
   return (
     <div className="bk-made" style={{ background: `linear-gradient(165deg, ${a}, ${b})` }}>
