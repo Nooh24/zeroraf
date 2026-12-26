@@ -16,6 +16,7 @@ const KINDS = [
 
 const TELEGRAM = "V3VNL";
 const REPO = "Nooh24/zeroraf";
+const MAX_LINK = 1900;
 
 export function Feedback({ onClose, toast }: { onClose: () => void; toast: (m: string, e?: boolean) => void }) {
   const [kind, setKind] = useState<(typeof KINDS)[number]["id"]>("idea");
@@ -24,9 +25,20 @@ export function Feedback({ onClose, toast }: { onClose: () => void; toast: (m: s
   const full = `${k.label} — ARCADE N&H ${APP_VERSION}\n\n${text.trim()}`;
   const empty = !text.trim();
 
-  const open = (url: string) => api.openUrl(url).then(() => toast("فُتحت الرسالة، اضغط إرسال هناك")).catch((e) => toast(String(e), true));
-  const telegram = () => open(`https://t.me/${TELEGRAM}?text=${encodeURIComponent(full)}`);
-  const github = () => open(`https://github.com/${REPO}/issues/new?title=${encodeURIComponent(`${k.en}: ${text.trim().split("\n")[0].slice(0, 70)}`)}&body=${encodeURIComponent(full)}`);
+  // The text is also copied: Windows refuses links over about 2000 characters
+  // (some 300 Arabic letters), so a long message is pasted instead.
+  const open = async (link: string, withText: string) => {
+    const copied = await navigator.clipboard.writeText(full).then(() => true, () => false);
+    const long = withText.length > MAX_LINK;
+    if (long && !copied) return toast("الرسالة طويلة وتعذّر نسخها، اختصرها شوي", true);
+    try {
+      await api.openUrl(long ? link : withText);
+      toast(long ? "الرسالة طويلة فنسخناها: الصقها هناك (Ctrl + V) واضغط إرسال" : "فُتحت الرسالة، اضغط إرسال هناك");
+    } catch (e) { toast(String(e), true); }
+  };
+  const telegram = () => open(`https://t.me/${TELEGRAM}`, `https://t.me/${TELEGRAM}?text=${encodeURIComponent(full)}`);
+  const issue = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(`${k.en}: ${[...text.trim().split("\n")[0]].slice(0, 70).join("")}`)}`;
+  const github = () => open(issue, `${issue}&body=${encodeURIComponent(full)}`);
   const copy = () => navigator.clipboard.writeText(full).then(() => toast("نُسخ النص")).catch(() => toast("تعذّر النسخ", true));
 
   return (

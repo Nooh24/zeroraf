@@ -699,3 +699,32 @@ fn logo_background_once() {
 fn live_hdr_state() {
     println!("{:?}", crate::hdr::state());
 }
+
+#[test]
+fn telegram_links_open_in_the_app() {
+    use crate::commands::telegram_app_link as f;
+    assert_eq!(f("https://t.me/V3VNL").as_deref(), Some("tg://resolve?domain=V3VNL"));
+    assert_eq!(f("https://t.me/V3VNL?text=a%20b%26c").as_deref(), Some("tg://resolve?domain=V3VNL&text=a%20b%26c"));
+    assert_eq!(f("https://t.me/a/b"), None);
+    assert_eq!(f("https://example.com/V3VNL"), None);
+}
+
+/// Opens a long local address in the default browser and checks that all of it
+/// arrives. Run by hand: cargo test --lib -- --ignored long_links_arrive
+#[test]
+#[ignore]
+fn long_links_arrive_whole() {
+    use std::io::{Read, Write};
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let path = format!("/?text={}", "%D8%A7".repeat(310));
+    let url = format!("http://{}{path}", server.local_addr().unwrap());
+    crate::launcher::open_link(&url).unwrap();
+    let (mut s, _) = server.accept().unwrap();
+    let mut buf = [0u8; 8192];
+    let n = s.read(&mut buf).unwrap();
+    let page = "<title>OK</title>OK";
+    let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}", page.len());
+    let got = String::from_utf8_lossy(&buf[..n]).to_string();
+    println!("link of {} characters", url.len());
+    assert!(got.starts_with(&format!("GET {path} ")), "{}", &got[..200.min(got.len())]);
+}

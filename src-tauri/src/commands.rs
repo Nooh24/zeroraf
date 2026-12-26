@@ -376,16 +376,51 @@ pub async fn set_wrap(app: AppHandle, id: i64, path: Option<String>, url: Option
     .await
 }
 
-/// Open a web page in the default browser (http/https only).
+/// Open a web page in the default browser (http/https only). Telegram chats
+/// open in the Telegram app when it is installed.
+/// (Not through explorer.exe: it opens the Documents folder instead of any
+/// link longer than about 260 characters.)
 #[tauri::command]
-pub fn open_url(url: String) -> R<()> {
+pub async fn open_url(app: AppHandle, url: String) -> R<()> {
     not_locked()?;
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err("رابط غير مسموح".into());
     }
-    std::process::Command::new("explorer").arg(&url).spawn().map_err(|e| e.to_string())?;
-    Ok(())
+    blocking(&app, move |_| {
+        if let Some(chat) = telegram_app_link(&url).filter(|_| telegram_installed()) {
+            if crate::launcher::open_link(&chat).is_ok() {
+                return Ok(());
+            }
+        }
+        crate::launcher::open_link(&url)
+    })
+    .await
 }
+
+/// https://t.me/name?text=... -> tg://resolve?domain=name&text=...
+pub(crate) fn telegram_app_link(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://t.me/")?;
+    let (name, query) = rest.split_once('?').unwrap_or((rest, ""));
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return None;
+    }
+    Some(if query.is_empty() { format!("tg://resolve?domain={name}") } else { format!("tg://resolve?domain={name}&{query}") })
+}
+
+/// Is there a program for tg:// links, and is it still on the disk?
+#[cfg(windows)]
+fn telegram_installed() -> bool {
+    use winreg::{enums::HKEY_CLASSES_ROOT, RegKey};
+    let Ok(key) = RegKey::predef(HKEY_CLASSES_ROOT).open_subkey(r"tg\shell\open\command") else { return false };
+    let command: String = key.get_value("").unwrap_or_default();
+    let exe = match command.trim().strip_prefix('"') {
+        Some(rest) => rest.split('"').next().unwrap_or(""),
+        None => command.split_whitespace().next().unwrap_or(""),
+    };
+    !exe.is_empty() && std::path::Path::new(exe).is_file()
+}
+#[cfg(not(windows))]
+fn telegram_installed() -> bool { false }
 
 /// One page of cover or background choices (null: no more).
 /// `kind`: "cover" | "background". `query`: a different name to search for.

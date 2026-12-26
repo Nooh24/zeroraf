@@ -201,6 +201,11 @@ fn spawn(exe: &str, args: &str, dir: Option<&str>, admin: bool) -> Result<Option
     }
 }
 
+/// Hand a link to the program Windows has for it.
+pub fn open_link(url: &str) -> Result<(), String> {
+    shell_open(url, "", None, false).map(|_| ())
+}
+
 /// ShellExecuteEx: opens URIs / shortcuts and supports "runas" elevation.
 #[cfg(windows)]
 fn shell_open(file: &str, args: &str, dir: Option<&str>, admin: bool) -> Result<Option<u32>, String> {
