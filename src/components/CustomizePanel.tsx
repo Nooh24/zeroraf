@@ -2,7 +2,7 @@
 // games shelf each have their own panel; on the platform screen it also
 // customises the selected folder. Changes show at once and are saved on close.
 
-import { LAYOUTS } from "../lib/layouts";
+import { LAYOUTS, layoutOf } from "../lib/layouts";
 import { useRef } from "react";
 import type { FolderStyle, Settings, ShelfLayout } from "../types";
 import { api, fileUrl } from "../api";
@@ -102,7 +102,11 @@ export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, f
       {range("الارتفاع من أعلى الشاشة", "shelfTop", 6, 40, 1, pct)}
       {range("حجم العلب", "shelfSize", 0.3, 0.62, 0.01, share)}
       <Field label="شكل الرف">
-        <select data-nav value={s.shelfLayout} onChange={(e) => set("shelfLayout", e.target.value as ShelfLayout)}>
+        <select data-nav value={layoutOf(s, folder)} onChange={(e) => {
+          const v = e.target.value as ShelfLayout;
+          // A folder with its own way keeps it to itself.
+          if (folder && folders[folder]?.layout) setFolder(folder, { layout: v }); else set("shelfLayout", v);
+        }}>
           {LAYOUTS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
       </Field>

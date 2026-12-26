@@ -10,6 +10,8 @@ import { configureRumble, rumble } from "./lib/rumble";
 import { setLanguage } from "./lib/i18n";
 import { applyFont } from "./lib/fonts";
 import { CustomizePanel } from "./components/CustomizePanel";
+import { LayoutPicker } from "./components/LayoutPicker";
+import { layoutOf } from "./lib/layouts";
 import { PinPad } from "./components/PinPad";
 import { WhatsNew } from "./components/WhatsNew";
 import { APP_VERSION, CHANGELOG, changesSince, type Release } from "./lib/changelog";
@@ -45,8 +47,8 @@ import { glowColor } from "./lib/color";
 import { listenDrop, pickFile } from "./lib/files";
 import { gamesCount, jumpIndex, jumpLabel, visibleGames } from "./lib/library";
 
-const LOCKED_OVERLAYS = new Set<string>(["game", "cover", "app", "add", "indie", "customize", "theme"]);
-type Overlay = null | "feedback" | "quit" | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "theme" | "guide";
+const LOCKED_OVERLAYS = new Set<string>(["game", "cover", "app", "add", "indie", "customize", "layout", "theme"]);
+type Overlay = null | "feedback" | "quit" | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "layout" | "theme" | "guide";
 type View = "loading" | "intro" | "home" | "boot" | "shelf";
 interface Toast { id: number; msg: string; error?: boolean }
 
@@ -489,9 +491,13 @@ export default function App() {
   useEffect(() => { if (view !== "shelf" || !game) setShelfLevel(0); }, [view, game]);
 
   // Shelf input (bottom of the handler stack).
-  const grid = settings.shelfLayout === "grid";
+  // The open folder may show its games its own way.
+  const openFolder = filter.startsWith("group:") ? filter.slice(6) : filter === "all" ? "all" : null;
+  const layout = layoutOf(settings, openFolder);
+  const grid = layout === "grid";
   const [columns, setColumns] = useState(6);
   const [customFolder, setCustomFolder] = useState<string | null>(null);
+  const [layoutFolder, setLayoutFolder] = useState<string | null>(null);
   const jumpTimer = useRef<number>();
   useActions((a) => {
     switch (a) {
@@ -564,7 +570,7 @@ export default function App() {
         <Home games={shown} lastGroup={filter.startsWith("group:") ? filter.slice(6) : null} onEnter={enterGroup}
           onMenu={() => setOverlay("menu")} onSettings={openSettings} onApplySettings={applySettings} onLaunch={launch}
           onFeedback={() => setOverlay("feedback")} onQuit={() => setOverlay("quit")} onNewTheme={() => setOverlay("theme")}
-          onProfiles={() => setOverlay("profiles")} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile}
+          onProfiles={() => setOverlay("profiles")} onLayout={(f) => { setLayoutFolder(f); setOverlay("layout"); }} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile}
           settings={settings} onCustomize={(f) => { setCustomFolder(f); setOverlay("customize"); }}
           covered={(overlay !== null && overlay !== "customize") || news !== null || runningGame !== undefined} />
       )}
@@ -604,10 +610,10 @@ export default function App() {
       {list.length > 0 ? (
         <>
           <div className={`level-page top ${shelfLevel ? "away" : ""}`}>
-            {settings.shelfLayout === "grid" ? (
+            {grid ? (
               <Grid games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand} sizeShare={settings.shelfSize ?? 0.48}
                 onSelect={select} onLaunch={(i) => launch(list[i])} onColumns={setColumns} />
-            ) : <Shelf games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand} layout={settings.shelfLayout ?? "arc"} sizeShare={settings.shelfSize ?? 0.48} top={settings.shelfTop ?? 24} focusStyle={settings.focusStyle ?? "pop"}
+            ) : <Shelf games={list} index={index} speed={settings.animationSpeed} caseStyle={settings.caseStyle} showBand={settings.showBand} layout={layout} sizeShare={settings.shelfSize ?? 0.48} top={settings.shelfTop ?? 24} focusStyle={settings.focusStyle ?? "pop"}
               spinActive={!overlay && !searchOpen && !spinning && shelfLevel === 0}
               onSelect={select} onLaunch={(i) => launch(list[i])} />}
             <GameInfo game={game} />
@@ -635,6 +641,7 @@ export default function App() {
           onHome={goHome} onShowHidden={setShowHidden} onClose={() => setOverlay(null)}
           onRandom={randomPick} onStats={() => setOverlay("stats")} onProfiles={() => setOverlay("profiles")}
           onCustomize={() => { setCustomFolder(null); setOverlay("customize"); }}
+          onLayout={() => { setLayoutFolder(view === "shelf" ? openFolder : null); setOverlay("layout"); }}
           profileName={profile?.name ?? ""}
           onRescan={() => { setOverlay(null); rescan(); }}
           onAddFolder={() => { setOverlay(null); guard(addFolder); }}
@@ -658,10 +665,11 @@ export default function App() {
         <CoverPicker game={game} kind={artKind} caseStyle={settings.caseStyle} showBand={settings.showBand} onClose={() => setOverlay(pickerReturn)} onChanged={patchGame} toast={toast} />
       )}
       {overlay === "customize" && (
-        <CustomizePanel settings={settings} onChange={setSettings} onClose={() => setOverlay(null)} toast={toast} focus={view === "home" ? "home" : "shelf"} folder={view === "home" ? customFolder : null}
+        <CustomizePanel settings={settings} onChange={setSettings} onClose={() => setOverlay(null)} toast={toast} focus={view === "home" ? "home" : "shelf"} folder={view === "home" ? customFolder : openFolder}
           folderOrder={folderKeys(shown, settings)}
           art={(() => { const g = [...games].filter((x) => x.background).sort((a, b) => b.lastPlayed - a.lastPlayed)[0]; return g ? fileUrl(g.background, g.updatedAt) : null; })()} />
       )}
+      {overlay === "layout" && <LayoutPicker settings={settings} folder={layoutFolder} onApply={applySettings} onClose={() => setOverlay(null)} />}
       {overlay === "theme" && (
         <ThemeEditor settings={settings} onPreview={setSettings} onSave={applySettings} onClose={() => setOverlay(null)} toast={toast} />
       )}

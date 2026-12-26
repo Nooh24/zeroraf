@@ -12,6 +12,30 @@ let observer: MutationObserver | null = null;
 export const getLang = () => lang;
 
 const EN: Record<string, string> = {
+  // --- 1.4.1: view picker, opening the box ---
+  "طريقة العرض": "View",
+  "▦ طريقة العرض": "▦ View",
+  "وين تطبّقها؟": "Where should it apply?",
+  "📚 على كل المجلدات": "📚 To all folders",
+  "على هذا المجلد فقط:": "To this folder only:",
+  "✓ الحالية": "✓ Current",
+  "قوس ثلاثي الأبعاد": "3D arc",
+  "الألعاب تلتف للخلف": "games curve to the back",
+  "رف المكتبة": "Library shelf",
+  "العلب واقفة جنب بعض": "boxes side by side",
+  "شبكة": "Grid",
+  "صفوف من الأغلفة": "rows of covers",
+  "علب كبيرة": "Big boxes",
+  "لعبة واحدة بحجم كبير": "one large game",
+  "كلاسيكي": "Classic",
+  "القرص": "The disc",
+  "الشريط": "The cartridge",
+  "داخل العلبة": "Inside the box",
+  "افتح العلبة": "Open the box",
+  "طلّع القرص": "Take the disc out",
+  "طلّع الشريط": "Take the cartridge out",
+  "رجّعه مكانه": "Put it back",
+  "سكّر العلبة": "Close the box",
   // --- 1.4.0: layouts, emulators page, battery notices ---
   "رف المكتبة (العلب واقفة جنب بعض)": "Library shelf (boxes side by side)",
   "شبكة (صفوف من الأغلفة)": "Grid (rows of covers)",

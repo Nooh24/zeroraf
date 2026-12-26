@@ -163,7 +163,7 @@ export function Shelf({ games, index, speed, onSelect, onLaunch, caseStyle, show
     <div className={`shelf layout-${layout}`} onWheel={onWheel}>
       <div className="shelf-floor" />
       <div className="shelf-stage">
-        {layout === "library" && <><div className="lib-back" /><div className="lib-top" /><div className="lib-board" /></>}
+        {layout === "library" && <div className="lib-board" />}
         {visible.map((i) => (
           <div
             key={games[i].id}

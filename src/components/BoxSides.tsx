@@ -11,7 +11,6 @@ import type { Game } from "../types";
 import { fileUrl } from "../api";
 import { caseBand } from "../lib/platforms";
 import { fallbackColors } from "../lib/color";
-import logoMark from "../assets/logo.webp";
 
 /** Title size as a share of the box height: one line, or two when it is long. */
 function titleFit(title: string): { size: number; two: boolean } {
@@ -39,7 +38,6 @@ export const BoxSides = memo(function BoxSides({ game, showBand }: { game: Game;
             <div className={`sp-title ${fit.two ? "two" : ""}`} style={{ fontSize: `calc(var(--case-h) * ${fit.size.toFixed(4)})` }}>
               <span dir="auto" data-no-tr>{game.title}</span>
             </div>
-            <img className="sp-mark" src={logoMark} alt="" draggable={false} />
           </div>
         )}
         <div className="sp-gloss" />

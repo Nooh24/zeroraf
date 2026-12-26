@@ -257,6 +257,9 @@ pub struct FolderStyle {
     /// The user's own intro (picture, animated picture or video) when the folder opens.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub intro: Option<String>,
+    /// Its own way of showing the games ("library", "grid"…).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layout: Option<String>,
     pub hidden: bool,
 }
 

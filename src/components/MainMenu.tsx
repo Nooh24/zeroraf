@@ -24,6 +24,7 @@ interface Props {
   onStats: () => void;
   onProfiles: () => void;
   onCustomize: () => void;
+  onLayout: () => void;
   profileName: string;
   scanning: boolean;
 }
@@ -69,6 +70,7 @@ export function MainMenu(p: Props) {
         <button data-nav className="menu-btn" onClick={p.onCustomize}>🎨 التخصيص</button>
         <button data-nav className="menu-btn" onClick={p.onStats}>📊 إحصائيات اللعب</button>
         <button data-nav className="menu-btn" onClick={p.onProfiles}>👤 الملف الشخصي: {p.profileName}</button>
+        <button data-nav className="menu-btn" onClick={p.onLayout}>▦ طريقة العرض</button>
         <button data-nav className="menu-btn" onClick={() => p.onOpen("search")}>🔍 بحث</button>
         <button data-nav className="menu-btn" onClick={p.onAddFolder}>📁 إضافة مجلد ألعاب (كل ما بداخله)</button>
         <button data-nav className="menu-btn" onClick={() => p.onOpen("add")}>＋ إضافة لعبة واحدة يدوياً</button>

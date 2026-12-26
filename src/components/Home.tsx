@@ -35,6 +35,8 @@ interface Props {
   onQuit: () => void;
   onNewTheme: () => void;
   onProfiles: () => void;
+  /** Choose how the games are shown, for this folder or all of them. */
+  onLayout: (folder: string | null) => void;
   onStats: () => void;
   onRandom: () => void;
   profile: Profile | null;
@@ -81,7 +83,7 @@ export function moveFolder(keys: string[], key: string, dir: -1 | 1): string[] {
   return out;
 }
 
-export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySettings, onLaunch, onFeedback, onQuit, onNewTheme, onProfiles, onStats, onRandom, profile, settings, onCustomize, covered }: Props) {
+export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySettings, onLaunch, onFeedback, onQuit, onNewTheme, onProfiles, onLayout, onStats, onRandom, profile, settings, onCustomize, covered }: Props) {
   // Lower page: settings, controllers, themes (see HomeMore.tsx).
   const [level, setLevel] = useState(0);
   const lock = useLevelLock();
@@ -196,6 +198,9 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
     return () => cancelAnimationFrame(raf);
   }, [size]);
 
+  // "Continue playing" stands for the folder its game is in.
+  const at = tiles[idx];
+  const curFolder = at ? (at.resume ? platformGroup(at.resume) : at.key ?? "all") : null;
   const open = (t: Tile) => (t.resume ? onLaunch(t.resume) : onEnter(t.key));
 
   useActions((a) => {
@@ -206,6 +211,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       case "right": return go(idx + 1);
       case "a": return tiles[idx] && open(tiles[idx]);
       case "y": return onProfiles();
+      case "rb": return level ? IGNORED : onLayout(curFolder);
       case "select": return onStats();
       case "r3": return onRandom();
       case "start": return onMenu();
@@ -245,6 +251,11 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
         </div>
       )}
       <div className="home-battery"><PadBatteryIcon /></div>
+      <button className={`home-profile home-layout ${level ? "away" : ""}`} dir="rtl" tabIndex={-1} onClick={() => onLayout(curFolder)}>
+        <span className="layout-icon" aria-hidden><i /><i /><i /></span>
+        <span>طريقة العرض</span>
+        <ButtonGlyph b="rb" />
+      </button>
       <div className="home-head" dir="ltr">
         <img className="brand-mark" src={logoMark} alt="" draggable={false} />
         <span className="home-brand-block">

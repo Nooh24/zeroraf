@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.4.1",
+    ar: ["افتح علبة اللعبة وعاين القرص أو الشريط.", "زر لتغيير طريقة العرض من شاشة المنصات، لكل المجلدات أو لمجلد واحد.", "تحسين شكل رف المكتبة."],
+    en: ["Open the game's box and look at the disc or cartridge.", "A button on the platform screen to change the view, for all folders or just one.", "A cleaner library shelf."],
+  },
+  {
     version: "1.4.0",
     ar: ["طرق عرض جديدة للألعاب: رف المكتبة والشبكة.", "صفحة أسهل لتنزيل المحاكيات وإدارتها.", "تحسين قراءة بطارية يد التحكم، وإشعار عند 20% وعند اكتمال الشحن."],
     en: ["New ways to show your games: library shelf and grid.", "An easier page to download and manage emulators.", "Better controller battery readings, with a notice at 20% and when fully charged."],

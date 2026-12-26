@@ -197,6 +197,7 @@ export interface FolderStyle {
   emblem?: string; // the user's own logo instead of the drawn device shape
   intro?: string; // the user's own intro: picture, GIF / WebP, or MP4 / WebM video
   hidden?: boolean;
+  layout?: ShelfLayout; // its own way of showing the games
 }
 
 export type Action =

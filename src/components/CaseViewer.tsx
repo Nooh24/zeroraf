@@ -1,11 +1,14 @@
 // Full-screen 3D box viewer (R3 / RS / R on the shelf, or from Details):
 // the game's case with front, back, spine and edges, turned freely with the
-// right stick, the d-pad, or by dragging with the mouse; A flips it over.
+// right stick, the d-pad, or by dragging with the mouse. A opens it, then takes
+// the disc or cartridge out to look at (B goes back a step); R2 flips over.
 
 import { useEffect, useRef, useState } from "react";
 import type { Game } from "../types";
 import { BackCase, GameCase } from "./GameCase";
 import { BoxSides } from "./BoxSides";
+import { CaseMedia, LidInside, Tray, isDisc, mediaSize } from "./CaseMedia";
+import { play } from "../lib/sound";
 import { ButtonGlyph } from "./ButtonGlyph";
 import { IGNORED, fireAction, getRightStick, useActions } from "../input/input";
 import { useBoxRatio } from "../lib/boxShape";
@@ -27,6 +30,17 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
   const target = useRef({ y: 0, x: 0, z: 1 });
   const drag = useRef<{ x: number; y: number } | null>(null);
   const [side, setSide] = useState<"front" | "back">("front");
+  // 0 = closed, 1 = open, 2 = the disc / cartridge is out, in the hand.
+  const [step, setStep] = useState(0);
+  const stepRef = useRef(0);
+  const lid = useRef<HTMLDivElement>(null);
+  const media = useRef<HTMLDivElement>(null);
+  const veil = useRef<HTMLDivElement>(null);
+  const openness = useRef(0); // how far the lid is open, 0..1
+  const lift = useRef(0); // how far the disc is out, 0..1
+  const hand = useRef({ y: 0, x: 0 }); // turn of the disc in the hand
+  const handTo = useRef({ y: 0, x: 0 });
+  const moved = useRef(0);
 
   const [size, setSize] = useState(() => dims());
   useEffect(() => {
@@ -37,6 +51,25 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
   const H = size;
   const W = H * useBoxRatio(game, caseStyle);
   const D = H * (caseStyle === "physical" ? 0.085 : 0.06);
+  const disc = isDisc(game);
+  const M = mediaSize(game, W, H);
+  const geo = useRef({ W, H, D, t: M.t, disc });
+  geo.current = { W, H, D, t: M.t, disc };
+
+  const goStep = (n: number) => {
+    if (n < 0 || n > 2 || n === stepRef.current) return;
+    play(n > stepRef.current ? "open" : "back");
+    stepRef.current = n;
+    setStep(n);
+    // Faces you while open; turning belongs to the disc once it is out.
+    const g = target.current;
+    g.y = Math.round(g.y / 360) * 360; g.x = n ? 10 : 0; g.z = 1;
+    handTo.current = { y: Math.round(handTo.current.y / 360) * 360, x: 0 };
+    if (n === 2) { hand.current = { y: 0, x: 0 }; handTo.current = { y: 0, x: 0 }; }
+  };
+  /** What the stick, the d-pad and the mouse turn at the moment. */
+  const turning = () => (stepRef.current === 2 ? handTo.current : target.current);
+  const tilt = () => (stepRef.current === 2 ? 80 : 40);
 
   // Frame loop: right stick + easing.
   useEffect(() => {
@@ -46,15 +79,33 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
       last = t;
       const s = getRightStick();
       if (s.x || s.y) {
-        target.current.y += s.x * 220 * dt;
-        target.current.x = clamp(target.current.x - s.y * 120 * dt, -40, 40);
+        const g = turning();
+        g.y += s.x * 220 * dt;
+        g.x = clamp(g.x - s.y * 120 * dt, -tilt(), tilt());
       }
       const c = cur.current, g = target.current;
       const k = drag.current ? 1 : 1 - Math.pow(0.0015, dt); // ~smooth spring-like ease
       c.y += (g.y - c.y) * k;
       c.x += (g.x - c.x) * k;
       c.z += (g.z - c.z) * k;
-      if (box.current) box.current.style.transform = `scale(${c.z}) rotateX(${c.x}deg) rotateY(${c.y}deg)`;
+      // Opening and taking out: steady moves with soft ends.
+      const toward = (v: number, goal: number, secs: number) => (v < goal ? Math.min(goal, v + dt / secs) : Math.max(goal, v - dt / secs));
+      // The disc is put back before the lid closes.
+      if (stepRef.current > 0 || lift.current === 0) openness.current = toward(openness.current, stepRef.current > 0 ? 1 : 0, 0.8);
+      if (stepRef.current < 2 || openness.current === 1) lift.current = toward(lift.current, stepRef.current === 2 ? 1 : 0, 0.75);
+      const o = ease(openness.current), p = ease(lift.current), q = geo.current;
+      // The open box is twice as wide: it turns about its hinge, a little smaller.
+      if (box.current) box.current.style.transform = `scale(${c.z * (1 - 0.12 * o)}) rotateX(${c.x}deg) rotateY(${c.y}deg) translateX(${(o * q.W) / 2}px)`;
+      if (lid.current) lid.current.style.transform = `translateZ(${q.D / 2}px) rotateY(${-166 * o}deg)`;
+      if (veil.current) { veil.current.style.opacity = (p * 0.72).toFixed(3); veil.current.style.visibility = p > 0 ? "visible" : "hidden"; }
+      const m = hand.current, mg = handTo.current;
+      m.y += (mg.y - m.y) * k; m.x += (mg.x - m.x) * k;
+      if (media.current) {
+        const seat = -q.D / 2 + 3 + q.t / 2;
+        media.current.classList.toggle("out", p > 0);
+        media.current.style.visibility = o > 0.02 ? "visible" : "hidden";
+        media.current.style.transform = `translate3d(${(-p * q.W) / 2}px,0,${seat + (q.W * 0.86 - seat) * p}px) rotateX(${m.x * p}deg) rotateY(${m.y * p}deg) rotateZ(${q.disc ? (p - 1) * 360 : 0}deg) scale(${1 + 0.12 * p})`;
+      }
       const a = ((c.y % 360) + 360) % 360;
       setSide(a > 90 && a < 270 ? "back" : "front");
       raf = requestAnimationFrame(tick);
@@ -63,40 +114,49 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const turn = (deg: number) => { target.current.y = Math.round((target.current.y + deg) / 15) * 15; };
+  const turn = (deg: number) => { const g = turning(); g.y = Math.round((g.y + deg) / 15) * 15; };
   useActions((a) => {
     switch (a) {
       case "left": return turn(-45);
       case "right": return turn(45);
-      case "up": target.current.x = clamp(target.current.x + 15, -40, 40); return;
-      case "down": target.current.x = clamp(target.current.x - 15, -40, 40); return;
-      case "a": return turn(180);
+      case "up": turning().x = clamp(turning().x + 15, -tilt(), tilt()); return;
+      case "down": turning().x = clamp(turning().x - 15, -tilt(), tilt()); return;
+      case "a": return goStep(stepRef.current === 2 ? 1 : stepRef.current + 1);
+      case "rt": case "lt": return turn(a === "rt" ? 180 : -180);
       case "y": {
         // Back to the nearest front view.
-        const g = target.current;
-        g.y = Math.round(g.y / 360) * 360; g.x = 0; g.z = 1;
+        const g = turning();
+        g.y = Math.round(g.y / 360) * 360; g.x = 0; target.current.z = 1;
         return;
       }
       case "lb": target.current.z = clamp(target.current.z - 0.12, 0.6, 1.5); return;
       case "rb": target.current.z = clamp(target.current.z + 0.12, 0.6, 1.5); return;
       case "x": return onChangeBack();
-      case "b": case "r3": return onClose();
+      case "b": if (stepRef.current) return goStep(stepRef.current - 1); return onClose();
+      case "r3": return onClose();
       default: return IGNORED;
     }
   });
 
   const onDown = (e: React.PointerEvent) => {
     drag.current = { x: e.clientX, y: e.clientY };
+    moved.current = 0;
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
   };
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
-    target.current.y += (e.clientX - d.x) * 0.45;
-    target.current.x = clamp(target.current.x - (e.clientY - d.y) * 0.3, -40, 40);
+    moved.current += Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y);
+    const g = turning();
+    g.y += (e.clientX - d.x) * 0.45;
+    g.x = clamp(g.x - (e.clientY - d.y) * 0.3, -tilt(), tilt());
     drag.current = { x: e.clientX, y: e.clientY };
   };
-  const onUp = () => { drag.current = null; };
+  const onUp = (e: React.PointerEvent) => {
+    // A click on the box (not a drag) does what A does.
+    if (e.type === "pointerup" && drag.current && moved.current < 6 && (e.target as HTMLElement).closest(".viewer-box")) fireAction("a");
+    drag.current = null;
+  };
   const onWheel = (e: React.WheelEvent) => {
     target.current.z = clamp(target.current.z - Math.sign(e.deltaY) * 0.08, 0.6, 1.5);
   };
@@ -111,14 +171,23 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
       <div className="viewer-glow" style={{ color: ca }} />
       <div className="viewer-title">
         <h2 dir="auto">{game.title}</h2>
-        <span className="viewer-side">{side === "front" ? "الوجه الأمامي" : "الوجه الخلفي"}{side === "back" && !game.coverBack ? " · مولّد تلقائياً" : ""}</span>
+        <span className="viewer-side">{step === 2 ? (disc ? "القرص" : "الشريط") : step === 1 ? "داخل العلبة" : side === "front" ? "الوجه الأمامي" : "الوجه الخلفي"}{!step && side === "back" && !game.coverBack ? " · مولّد تلقائياً" : ""}</span>
       </div>
       <div className="viewer-stage">
         <div className="viewer-box" ref={box} style={{ width: W, height: H }}>
-          {/* front */}
-          <div className="vf" style={{ ...faceVars, width: W, height: H, transform: `translateZ(${D / 2}px)` }}>
-            <GameCase game={game} hi caseStyle={caseStyle} showBand={showBand} />
+          {/* front: the lid, hinged on the spine, with its inside */}
+          <div className="v-lid" ref={lid} style={{ width: W, height: H }}>
+            <div className="vf" style={{ ...faceVars, width: W, height: H }}>
+              <GameCase game={game} hi caseStyle={caseStyle} showBand={showBand} />
+            </div>
+            <div className="vf" style={{ width: W, height: H, transform: "rotateY(180deg) translateZ(1px)" }}><LidInside game={game} /></div>
           </div>
+          <div className="v-tray" style={{ width: W, height: H, "--d": `${D}px`, transform: `translateZ(${-D / 2 + 2}px)` } as React.CSSProperties}>
+            <Tray game={game} W={W} H={H} />
+            <i className="tw l" /><i className="tw r" /><i className="tw t" /><i className="tw b" />
+          </div>
+          <div className="v-veil" ref={veil} style={{ transform: `translate3d(-50%,-50%,${W * 0.34}px)` }} />
+          <div className="v-media" ref={media} style={{ width: M.w, height: M.h, left: (W - M.w) / 2, top: (H - M.h) / 2 }}><CaseMedia game={game} W={W} H={H} /></div>
           {/* back */}
           <div className="vf" style={{ ...faceVars, width: W, height: H, transform: `rotateY(180deg) translateZ(${D / 2}px)` }}>
             <BackCase game={game} caseStyle={caseStyle} showBand={showBand} />
@@ -133,8 +202,8 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
       <footer className="bottombar viewer-hints">
         <div className="hints">
           {([
-            ["r3", "", null], ["dpad", "تدوير", null], ["a", "اقلب", "a"], ["y", "الأمام", "y"],
-            ["lb", "", "lb"], ["rb", "تكبير", "rb"], ["x", "تغيير الخلفي", "x"], ["b", "رجوع", "b"],
+            ["a", step === 0 ? "افتح العلبة" : step === 1 ? (disc ? "طلّع القرص" : "طلّع الشريط") : "رجّعه مكانه", "a"], ["r3", "", null], ["dpad", "تدوير", null], ["rt", "اقلب", "rt"], ["y", "الأمام", "y"],
+            ["lb", "", "lb"], ["rb", "تكبير", "rb"], ["x", "تغيير الخلفي", "x"], ["b", step === 1 ? "سكّر العلبة" : "رجوع", "b"],
           ] as const).map(([b, label, act], i) => (
             <button key={i} className="hint" tabIndex={-1} onPointerDown={(e) => e.stopPropagation()} onClick={() => act && fireAction(act)}>
               <ButtonGlyph b={b} />{label && <span>{label}</span>}
@@ -150,4 +219,5 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
 function dims() {
   return Math.round(Math.min(window.innerHeight * 0.66, window.innerWidth * 0.5, 760));
 }
+const ease = (t: number) => t * t * (3 - 2 * t);
 function clamp(v: number, a: number, b: number) { return Math.max(a, Math.min(b, v)); }
