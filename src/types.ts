@@ -120,6 +120,7 @@ export interface Settings {
   shelfTop: number; // % of screen height
   shelfSize: number; // share of screen height
   focusStyle: "pop" | "flat";
+  homeLayout: HomeLayout;
   homeTop: number;
   homeSize: number;
   homeBg: "logo" | "default" | "image" | "game";
@@ -133,6 +134,8 @@ export interface Settings {
 }
 
 export type SoundPack = "classic" | "soft" | "retro" | "crystal" | "wood" | "space";
+/** The platform folders: covers on an arc, or arcade machines. */
+export type HomeLayout = "arc" | "arcade";
 export type ShelfLayout = "arc" | "coverflow" | "big" | "library" | "grid";
 
 export interface PerfStats {

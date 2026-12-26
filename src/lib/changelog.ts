@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.4.2",
+    ar: ["عرض جديد للمجلدات: صالة أركيد.", "إصلاح السواد في رف المكتبة.", "تحسين فتح علبة اللعبة."],
+    en: ["A new way to see your folders: the arcade hall.", "Fixed the black areas on the library shelf.", "Better opening of the game's box."],
+  },
+  {
     version: "1.4.1",
     ar: ["افتح علبة اللعبة وعاين القرص أو الشريط.", "زر لتغيير طريقة العرض من شاشة المنصات، لكل المجلدات أو لمجلد واحد.", "تحسين شكل رف المكتبة."],
     en: ["Open the game's box and look at the disc or cartridge.", "A button on the platform screen to change the view, for all folders or just one.", "A cleaner library shelf."],

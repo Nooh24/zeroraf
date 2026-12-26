@@ -1,6 +1,6 @@
 // The ways of showing the games, in the order the pickers list them.
 
-import type { FolderStyle, Settings, ShelfLayout } from "../types";
+import type { FolderStyle, HomeLayout, Settings, ShelfLayout } from "../types";
 
 export const LAYOUTS: [ShelfLayout, string][] = [
   ["arc", "قوس ثلاثي الأبعاد (الألعاب تلتف للخلف)"],
@@ -8,6 +8,12 @@ export const LAYOUTS: [ShelfLayout, string][] = [
   ["grid", "شبكة (صفوف من الأغلفة)"],
   ["big", "علب كبيرة (لعبة واحدة بحجم كبير)"],
   ["coverflow", "كلاسيكي (Cover Flow)"],
+];
+
+/** The ways of showing the platform folders themselves. */
+export const HOME_LAYOUTS: [HomeLayout, string][] = [
+  ["arc", "قوس ثلاثي الأبعاد (أغلفة تلتف للخلف)"],
+  ["arcade", "صالة أركيد (كل مجلد جهاز أركيد)"],
 ];
 
 /** How a folder shows its games: its own way if it has one, otherwise the general one. */

@@ -2,7 +2,7 @@
 // games shelf each have their own panel; on the platform screen it also
 // customises the selected folder. Changes show at once and are saved on close.
 
-import { LAYOUTS, layoutOf } from "../lib/layouts";
+import { HOME_LAYOUTS, LAYOUTS, layoutOf } from "../lib/layouts";
 import { useRef } from "react";
 import type { FolderStyle, Settings, ShelfLayout } from "../types";
 import { api, fileUrl } from "../api";
@@ -28,7 +28,7 @@ interface Props {
 }
 
 const SHELF_DEFAULTS: Partial<Settings> = { shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", shelfLayout: "arc" };
-const HOME_DEFAULTS: Partial<Settings> = { homeTop: 20, homeSize: 0.58, homeBg: "logo", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, homeLogoDim: 0.35, homeLive: true };
+const HOME_DEFAULTS: Partial<Settings> = { homeLayout: "arc", homeTop: 20, homeSize: 0.58, homeBg: "logo", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, homeLogoDim: 0.35, homeLive: true };
 
 const folderName = (k: string) => (k === "all" ? "كل الألعاب" : groupInfo(k).name);
 const slotOf = (k: string, part: string) => `folder-${k.replace(/[^a-z0-9]/gi, "-")}-${part}`;
@@ -124,6 +124,13 @@ export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, f
   const home = (
     <section key="home">
       <h3>شاشة المنصات</h3>
+      <Field label="شكل المجلدات">
+        <div className="chip-row">
+          {HOME_LAYOUTS.map(([id, name]) => (
+            <button key={id} data-nav data-nav-row="hl" className={`chip ${(s.homeLayout ?? "arc") === id ? "on" : ""}`} onClick={() => set("homeLayout", id)}>{name.split(" (")[0]}</button>
+          ))}
+        </div>
+      </Field>
       {range("الارتفاع من أعلى الشاشة", "homeTop", 4, 36, 1, pct)}
       {range("حجم المنصات", "homeSize", 0.35, 0.72, 0.01, share)}
       <Field label="خلفية شاشة المنصات">

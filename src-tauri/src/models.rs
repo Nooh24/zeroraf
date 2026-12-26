@@ -190,6 +190,8 @@ pub struct Settings {
     pub focus_style: String,
     /// Platform screen: top (%), size, and background ("logo" | "default" | "image" | "game").
     pub home_top: f64,
+    /// The platform folders: "arc" (covers) or "arcade" (arcade machines).
+    pub home_layout: String,
     pub home_size: f64,
     pub home_bg: String,
     /// Picture used when `home_bg` is "image".
@@ -295,6 +297,7 @@ impl Default for Settings {
             shelf_size: 0.48,
             focus_style: "pop".into(),
             home_top: 20.0,
+            home_layout: "arc".into(),
             home_size: 0.58,
             home_bg: "logo".into(),
             home_bg_file: String::new(),

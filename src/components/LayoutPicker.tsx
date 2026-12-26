@@ -3,8 +3,8 @@
 // (the button facing the profile, R1) and from the menu.
 
 import { useState } from "react";
-import type { Settings, ShelfLayout } from "../types";
-import { LAYOUTS, layoutOf, withLayout } from "../lib/layouts";
+import type { HomeLayout, Settings, ShelfLayout } from "../types";
+import { HOME_LAYOUTS, LAYOUTS, layoutOf, withLayout } from "../lib/layouts";
 import { groupInfo } from "../lib/platforms";
 import { Dialog } from "./Dialog";
 
@@ -12,11 +12,13 @@ interface Props {
   settings: Settings;
   /** The folder in front of the user ("all" = All games), if there is one. */
   folder: string | null;
+  /** On the platform screen: also how the folders themselves look. */
+  home?: boolean;
   onApply: (s: Settings) => void;
   onClose: () => void;
 }
 
-export function LayoutPicker({ settings, folder, onApply, onClose }: Props) {
+export function LayoutPicker({ settings, folder, home, onApply, onClose }: Props) {
   const now = layoutOf(settings, folder);
   const [picked, setPicked] = useState<ShelfLayout | null>(null);
   const folderName = folder && (settings.folders?.[folder]?.name?.trim() || (folder === "all" ? "كل الألعاب" : groupInfo(folder).name));
@@ -36,11 +38,26 @@ export function LayoutPicker({ settings, folder, onApply, onClose }: Props) {
       </Dialog>
     );
   }
+  const homeNow = settings.homeLayout ?? "arc";
   return (
     <Dialog key="pick" title="طريقة العرض" onClose={onClose} wide>
+      {home && <>
+        <h4 className="layout-head">شكل المجلدات</h4>
+        <div className="layout-cards two">
+          {HOME_LAYOUTS.map(([id, name]) => (
+            <button key={id} data-nav data-nav-row="homes" data-autofocus={id === homeNow ? "" : undefined} className={`layout-card ${id === homeNow ? "on" : ""}`}
+              onClick={() => { onApply({ ...settings, homeLayout: id }); onClose(); }}>
+              <HomeSketch id={id} />
+              <b>{name.split(" (")[0]}</b>
+              <small>{id === homeNow ? "✓ الحالية" : name.split(" (")[1].replace(")", "")}</small>
+            </button>
+          ))}
+        </div>
+        <h4 className="layout-head">شكل الألعاب داخل المجلد</h4>
+      </>}
       <div className="layout-cards">
         {LAYOUTS.map(([id]) => (
-          <button key={id} data-nav data-nav-row="layouts" data-autofocus={id === now ? "" : undefined} className={`layout-card ${id === now ? "on" : ""}`} onClick={() => setPicked(id)}>
+          <button key={id} data-nav data-nav-row="layouts" data-autofocus={!home && id === now ? "" : undefined} className={`layout-card ${id === now ? "on" : ""}`} onClick={() => setPicked(id)}>
             <LayoutSketch id={id} />
             <b>{nameOf(id)}</b>
             <small>{id === now ? "✓ الحالية" : noteOf(id)}</small>
@@ -55,6 +72,17 @@ export function LayoutPicker({ settings, folder, onApply, onClose }: Props) {
 const full = (id: ShelfLayout) => LAYOUTS.find((l) => l[0] === id)![1];
 const nameOf = (id: ShelfLayout) => full(id).split(" (")[0];
 const noteOf = (id: ShelfLayout) => (full(id).split(" (")[1] ?? "").replace(")", "");
+
+function HomeSketch({ id }: { id: HomeLayout }) {
+  if (id === "arc") return <LayoutSketch id="arc" />;
+  const machine = (x: number, y: number, s: number, on: boolean) => (
+    <g key={x} transform={`translate(${x} ${y}) scale(${s})`}>
+      <path d="M0 0H26V9H23V30H28V36H25V60H1V36H-2V30H3V9H0Z" className={on ? "on" : ""} />
+      <rect x="6" y="12" width="14" height="14" rx="1.5" style={{ fill: "rgba(0,0,0,0.55)" }} />
+    </g>
+  );
+  return <svg className="layout-sketch" viewBox="0 0 120 70" aria-hidden>{machine(12, 15, 0.8, false)}{machine(87, 15, 0.8, false)}{machine(46, 3, 1.05, true)}</svg>;
+}
 
 /** A small drawing of each layout. */
 function LayoutSketch({ id }: { id: ShelfLayout }) {

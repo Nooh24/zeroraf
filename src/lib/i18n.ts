@@ -12,6 +12,15 @@ let observer: MutationObserver | null = null;
 export const getLang = () => lang;
 
 const EN: Record<string, string> = {
+  // --- 1.4.2: arcade hall ---
+  "شكل المجلدات": "Folders",
+  "شكل الألعاب داخل المجلد": "Games inside a folder",
+  "أغلفة تلتف للخلف": "covers curve to the back",
+  "صالة أركيد": "Arcade hall",
+  "الإعدادات والثيمات": "Settings & themes",
+  "كل مجلد جهاز أركيد": "every folder is an arcade machine",
+  "اضغط للدخول": "PRESS START",
+  "اضغط للتشغيل": "PRESS TO PLAY",
   // --- 1.4.1: view picker, opening the box ---
   "طريقة العرض": "View",
   "▦ طريقة العرض": "▦ View",

@@ -60,7 +60,7 @@ const DEFAULT_SETTINGS: Settings = {
   intro: true, homeScreen: true, updateUrl: "",
   music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc",
   language: "ar", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop",
-  homeTop: 20, homeSize: 0.58, homeBg: "logo", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, homeLogoDim: 0.35, homeLive: true, hdrGames: false, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [], keyBindings: {},
+  homeLayout: "arc", homeTop: 20, homeSize: 0.58, homeBg: "logo", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, homeLogoDim: 0.35, homeLive: true, hdrGames: false, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [], keyBindings: {},
 };
 
 // UI state that survives restarts (view choices only; library data lives in SQLite).
@@ -669,7 +669,7 @@ export default function App() {
           folderOrder={folderKeys(shown, settings)}
           art={(() => { const g = [...games].filter((x) => x.background).sort((a, b) => b.lastPlayed - a.lastPlayed)[0]; return g ? fileUrl(g.background, g.updatedAt) : null; })()} />
       )}
-      {overlay === "layout" && <LayoutPicker settings={settings} folder={layoutFolder} onApply={applySettings} onClose={() => setOverlay(null)} />}
+      {overlay === "layout" && <LayoutPicker settings={settings} folder={layoutFolder} home={view === "home"} onApply={applySettings} onClose={() => setOverlay(null)} />}
       {overlay === "theme" && (
         <ThemeEditor settings={settings} onPreview={setSettings} onSave={applySettings} onClose={() => setOverlay(null)} toast={toast} />
       )}

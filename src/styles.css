@@ -1318,3 +1318,73 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .cart-plate { position: absolute; left: 12%; right: 12%; top: 14%; height: 46%; border-radius: 4px; background: rgba(0, 0, 0, 0.14); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5); }
 .cart-pins { position: absolute; left: 15%; right: 15%; bottom: 0; height: 17%; display: flex; gap: 3%; padding: 0 3%; background: rgba(0, 0, 0, 0.62); border-radius: 4px 4px 0 0; }
 .cart-pins i { flex: 1; margin-top: 12%; background: linear-gradient(180deg, #f1d583, #b88a2c); border-radius: 1px 1px 0 0; }
+
+/* ---------- 1.4.2: the folders as arcade machines ---------- */
+.layout-head { margin: 0 0 10px; font-size: 15px; color: var(--muted); }
+.layout-cards + .layout-head { margin-top: 18px; }
+.layout-cards.two { grid-template-columns: repeat(2, minmax(0, 220px)); }
+.layout-sketch path.on { fill: var(--accent); }
+.layout-sketch g path { fill: rgba(255, 255, 255, 0.28); stroke: none; }
+.layout-sketch g path.on { fill: var(--accent); }
+
+.home-stage.arcade { perspective: none; transform-style: flat; transform-origin: 50% 38%; }
+/* The hall's floor, under the machines. */
+.home-stage.arcade::before {
+  content: ""; position: absolute; left: 0; right: 0; top: calc(2vh + var(--tile-h) * 0.8); height: calc(var(--tile-h) * 0.42); pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(6, 8, 16, 0.72) 30%, rgba(6, 8, 16, 0.5) 70%, transparent);
+}
+.cab-spot { position: absolute; left: 50%; top: 2vh; width: calc(var(--tile-h) * 0.56); height: var(--tile-h); margin-left: calc(var(--tile-h) * -0.28); transform-style: preserve-3d; will-change: transform; cursor: pointer; color: #fff; }
+.cab { position: absolute; left: 0; top: 0; transform-style: preserve-3d;
+  /* The folder's colour as light: dark ones glow too. */
+  --neon: oklch(from var(--c1) max(l, 0.66) c h); }
+.cab-side { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: visible; }
+.cab-part {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0; backface-visibility: hidden; box-sizing: border-box; overflow: clip;
+  border: solid var(--neon); border-width: 0 calc(var(--ch) * 0.007); background: #0c0e14;
+}
+.cab-part.top, .cab-part.under { background: #07080c; }
+.cab-part.lip { background: linear-gradient(180deg, #2b2f3a, #12141a); }
+/* Light on the floor */
+.cab-pool { position: absolute; left: -45%; right: -45%; top: 100%; height: calc(var(--ch) * 0.8); margin-top: calc(var(--ch) * -0.4); transform: rotateX(90deg); background: radial-gradient(closest-side, color-mix(in srgb, var(--neon) 30%, transparent), transparent); opacity: 0.6; }
+.cab.on .cab-pool { opacity: 1; background: radial-gradient(closest-side, color-mix(in srgb, var(--neon) 85%, transparent), transparent); }
+/* Sign */
+.cab-sign { position: absolute; inset: 5% 2.5%; display: grid; place-items: center; border-radius: 4px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.16); background: linear-gradient(180deg, color-mix(in srgb, var(--c1) 46%, #0a0c12), color-mix(in srgb, var(--c2) 60%, #06070b)); }
+.cab-sign span { white-space: nowrap; font-weight: 900; letter-spacing: 0.03em; color: rgba(255, 255, 255, 0.82); text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); }
+.cab.on .cab-sign { background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--neon) 70%, #fff), var(--neon) 55%, color-mix(in srgb, var(--neon) 62%, #000)); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55), inset 0 0 26px rgba(255, 255, 255, 0.35); }
+.cab.on .cab-sign span { color: #fff; text-shadow: 0 0 12px rgba(0, 0, 0, 0.55), 0 2px 3px rgba(0, 0, 0, 0.75); }
+/* Screen */
+.cab-bezel { position: absolute; inset: 0; padding: 5% 6%; background: linear-gradient(180deg, #050609, #16181f); }
+.cab-tube { position: relative; width: 100%; height: 100%; overflow: clip; border-radius: 7% / 6%; background: #06080d; display: grid; place-items: center; box-shadow: 0 0 0 2px #000, 0 0 0 4px rgba(255, 255, 255, 0.09); }
+.cab.on .cab-tube { box-shadow: 0 0 0 2px #000, 0 0 26px color-mix(in srgb, var(--neon) 75%, transparent); animation: tube-on 420ms ease-out both; }
+@keyframes tube-on { 0% { clip-path: inset(49.6% 20%); } 45% { clip-path: inset(49% 0); } 100% { clip-path: inset(-30px); } }
+.cab-tube > * { position: absolute; }
+.cab-blur { inset: 0; background: center / cover no-repeat; opacity: 0.4; }
+.cab-blur::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #06080d, transparent 30% 70%, #06080d); }
+.cab-tube img:not(.tile-emblem) { height: 100%; max-width: 100%; object-fit: contain; animation: tube-pic 420ms ease both; }
+.cab-tube img.fill { width: 100%; object-fit: cover; }
+.cab-tube img.side:not(.tile-emblem) { height: 78%; opacity: 0.5; animation: none; }
+.cab-tube img.side.l { left: -4%; } .cab-tube img.side.r { right: -4%; }
+@keyframes tube-pic { from { opacity: 0; transform: translateX(6%); } }
+.cab-idle { inset: 0; background: center / cover no-repeat; opacity: 0.26; }
+.cab-tube .tile-emblem { position: absolute; top: 50%; width: 42%; filter: none; fill: rgba(255, 255, 255, 0.6); }
+.cab-start { left: 0; right: 0; bottom: 0; padding: 5% 0 4%; text-align: center; font-weight: 900; font-size: calc(var(--ch) * 0.028); color: #fff; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.85) 55%); animation: coin-blink 1.2s steps(1) infinite; }
+@keyframes coin-blink { 60%, 100% { opacity: 0; } }
+.cab-lines { inset: 0; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.26) 0 1px, transparent 1px 4px), linear-gradient(125deg, rgba(255, 255, 255, 0.2), transparent 32%), radial-gradient(ellipse at center, transparent 62%, rgba(0, 0, 0, 0.55)); }
+/* Controls */
+.cab-deck { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 13%; direction: ltr; background: linear-gradient(180deg, #14161d, #2a2e39); }
+.cab-boot { width: 17%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #000 25%, #1c1f27 30% 60%, #07080b 62%); }
+.cab-stick { position: absolute; left: 14%; top: 51%; width: 11%; height: 8.6%; }
+.cab-stick i { position: absolute; left: 41%; width: 18%; top: 30%; bottom: 0; background: linear-gradient(90deg, #555b68, #e6eaf2 40%, #6b7280); border-radius: 2px; }
+.cab-stick b { position: absolute; left: 14%; width: 72%; top: 0; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff, #ff5a5a 22%, #c01626 58%, #5c0710); }
+.cab-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--ch) * 0.01) calc(var(--ch) * 0.016); width: 44%; }
+.cab-buttons i { aspect-ratio: 1.25; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #fff, #ffd23f 35%, #b98500); box-shadow: 0 0 0 2px #07080b; }
+.cab-buttons i:nth-child(3n + 2) { background: radial-gradient(circle at 40% 30%, #fff, #3fc6ff 35%, #0b6ea1); }
+.cab-buttons i:nth-child(3n) { background: radial-gradient(circle at 40% 30%, #fff, #56e08a 35%, #128443); }
+/* Lower body */
+.cab-part.body { background: linear-gradient(180deg, #05060a, color-mix(in srgb, var(--c2) 45%, #090b11) 30%, #07080d); }
+.cab-stripe { position: absolute; inset: 0; background: linear-gradient(155deg, transparent 34%, color-mix(in srgb, var(--neon) 80%, transparent) 34% 46%, transparent 46% 50%, rgba(255, 255, 255, 0.4) 50% 52%, transparent 52%); opacity: 0.55; }
+.cab-badge { position: absolute; left: 0; right: 0; top: 8%; height: 46%; }
+.cab-badge .tile-emblem { top: 50%; width: auto; height: 100%; max-height: 100%; max-width: 60%; filter: none; }
+.cab-coin { position: absolute; left: 33%; right: 33%; bottom: 7%; height: 32%; display: flex; gap: 10%; padding: 3%; border-radius: 4px; background: linear-gradient(180deg, #30343f, #14161c); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 3px 8px rgba(0, 0, 0, 0.7); }
+.cab-coin i { flex: 1; border-radius: 3px; background: linear-gradient(90deg, transparent 44%, #000 44% 56%, transparent 56%), linear-gradient(180deg, #ffb03b, #a24e00); opacity: 0.45; }
+.cab.on .cab-coin i { opacity: 1; box-shadow: 0 0 10px #ff9b2f; }

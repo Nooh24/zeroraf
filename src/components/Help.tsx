@@ -125,14 +125,14 @@ const PAGES: Page[] = [
     title: { ar: "التخصيص والثيمات", en: "Customising and themes" },
     body: {
       ar: [
-        "طريقة عرض الألعاب: زر RB / W في شاشة المنصات، أو من القائمة. تختار الشكل، ثم كل المجلدات أو المجلد الحالي فقط.",
+        "طريقة عرض الألعاب: زر RB / W في شاشة المنصات، أو من القائمة. تختار الشكل، ثم كل المجلدات أو المجلد الحالي فقط. ومن نفس الزر تغيّر شكل المجلدات نفسها (قوس أو صالة أركيد).",
         "اضغط C أو L3 لفتح التخصيص. في شاشة المنصات تخصّص الشاشة والمجلد المختار (الاسم واللون والصورة والخلفية والإخفاء)، وفي رف الألعاب تخصّص الرف.",
         "الثيمات (الإعدادات ← الشكل والصوت): احفظ شكلك الحالي باسم وبدّل بين الثيمات بضغطة، ومعها ثيمات جاهزة.",
         "اللغة والخطوط في الإعدادات ← عام: العربية أو الإنجليزية، وثلاثة خطوط لكل لغة.",
         "للشاشات الكبيرة والتلفزيون: «حجم الواجهة» (تلقائي يكبّرها في شاشات 4K)، و«هامش التلفزيون» إذا كانت الأطراف مقصوصة.",
       ],
       en: [
-        "How games are shown: RB / W on the platform screen, or from the menu. Pick a view, then all folders or only the current one.",
+        "How games are shown: RB / W on the platform screen, or from the menu. Pick a view, then all folders or only the current one. The same button changes how the folders themselves look (arc or arcade hall).",
         "Press C or L3 to customise. On the platform screen you customise that screen and the selected folder (name, colour, picture, background, hiding); on the shelf you customise the shelf.",
         "Themes (Settings → Look & sound): save your current look under a name and switch between themes in one press. Some ready-made themes are included.",
         "Language and fonts are in Settings → General: Arabic or English, three fonts each.",

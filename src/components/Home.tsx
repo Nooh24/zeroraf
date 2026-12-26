@@ -16,6 +16,7 @@ import { ButtonGlyph } from "./ButtonGlyph";
 import { Avatar } from "./Avatar";
 import { PadBatteryIcon } from "./PadBattery";
 import { FolderEmblem } from "./FolderEmblem";
+import { CABINET_RATIO, Cabinet } from "./Cabinet";
 import { LevelPeek, LevelTabs, useLevelLock } from "./Levels";
 import { HomeMore } from "./HomeMore";
 import type { Tab as SettingsTab } from "./AppSettings";
@@ -167,6 +168,8 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
   const vel = useRef(0);
   const target = useRef(idx);
   target.current = idx;
+  const arcade = settings.homeLayout === "arcade";
+  const put = arcade ? placeMachine : place;
   const share = settings.homeSize ?? 0.58;
   const top = settings.homeTop ?? 20;
   const [size, setSize] = useState(() => measure(share, top));
@@ -192,16 +195,28 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       vel.current += (-k * x - c * vel.current) * dt;
       pos.current += vel.current * dt;
       if (Math.abs(x) < 0.0005 && Math.abs(vel.current) < 0.001) { pos.current = target.current; vel.current = 0; settled.current = true; }
-      nodes.current.forEach((el, n) => place(el, n - pos.current, size));
+      nodes.current.forEach((el, n) => put(el, n - pos.current, size));
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [size]);
+  }, [size, put]);
 
   // "Continue playing" stands for the folder its game is in.
   const at = tiles[idx];
   const curFolder = at ? (at.resume ? platformGroup(at.resume) : at.key ?? "all") : null;
-  const open = (t: Tile) => (t.resume ? onLaunch(t.resume) : onEnter(t.key));
+  const enter = (t: Tile) => (t.resume ? onLaunch(t.resume) : onEnter(t.key));
+  // In the arcade you walk up to the machine, into its screen.
+  const stage = useRef<HTMLDivElement>(null);
+  const walking = useRef(false);
+  const open = (t: Tile) => {
+    if (!arcade || t.resume || !stage.current) return enter(t);
+    if (walking.current) return;
+    walking.current = true;
+    play("open");
+    const a = stage.current.animate([{ transform: "none", opacity: 1 }, { transform: "scale(3.4)", opacity: 0 }], { duration: 420, easing: "cubic-bezier(0.6, 0, 0.9, 0.5)", fill: "forwards" });
+    const done = () => { walking.current = false; enter(t); };
+    a.finished.then(done, done);
+  };
 
   useActions((a) => {
     switch (a) {
@@ -273,12 +288,25 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
         </span>
       </div>
       <div className={`level-page top ${level ? "away" : ""}`}>
-      <div className="home-stage" style={{ "--tile-w": `${size.w}px`, "--tile-h": `${size.h}px` } as React.CSSProperties}>
-        {tiles.map((t, n) => (
+      <div className={`home-stage ${arcade ? "arcade" : ""}`} ref={stage} style={{ "--tile-w": `${size.w}px`, "--tile-h": `${size.h}px` } as React.CSSProperties}>
+        {arcade ? tiles.map((t, n) => (
+          <div key={t.key ?? "all"} className="cab-spot"
+            ref={(el) => {
+              if (el) { nodes.current.set(n, el); put(el, n - pos.current, size); } else nodes.current.delete(n);
+            }}
+            onClick={() => (n === idx ? open(t) : go(n))}>
+            {/* Only the machines near the middle can be seen. */}
+            {Math.abs(n - idx) <= 5 && (
+              <Cabinet h={size.h} label={t.resume ? "▶ تابع اللعب" : t.key === null && t.label === "ALL" ? "كل الألعاب" : t.label} colors={t.colors} covers={t.covers} image={t.image}
+                emblem={t.emblem ? <img className="tile-emblem custom" src={t.emblem} alt="" draggable={false} /> : <FolderEmblem platform={t.resume ? platformGroup(t.resume) : t.key} />}
+                on={n === idx} playing={!covered && !level} start={t.resume ? "اضغط للتشغيل" : "اضغط للدخول"} />
+            )}
+          </div>
+        )) : tiles.map((t, n) => (
           <div key={t.key ?? "all"} className={`home-tile ${n === idx ? "focused" : ""} ${t.resume ? "resume" : ""} ${t.key === null ? "all" : ""}`}
             style={{ "--c1": t.colors[0], "--c2": t.colors[1] } as React.CSSProperties}
             ref={(el) => {
-              if (el) { nodes.current.set(n, el); place(el, n - pos.current, size); } else nodes.current.delete(n);
+              if (el) { nodes.current.set(n, el); put(el, n - pos.current, size); } else nodes.current.delete(n);
             }}
             onClick={() => (n === idx ? open(t) : go(n))}>
             <TileFace t={t} />
@@ -371,6 +399,20 @@ function measure(share: number, topVh = 20): Size {
   const room = vh * (1 - topVh / 100 - 0.05) - 175;
   const h = Math.round(Math.max(200, Math.min(vh * share, window.innerWidth * share * 0.85, room)));
   return { w: Math.round(h * 0.66), h };
+}
+
+/** Place a machine in the row: the one in front faces you, the others stand
+ *  further back, turned to it. Each has its own eye, as on the library shelf. */
+function placeMachine(el: HTMLDivElement, d: number, { h }: Size) {
+  const w = h * CABINET_RATIO;
+  const ad = Math.abs(d), s = Math.sign(d), t = Math.min(ad, 1);
+  const x = s * (t * w * 1.42 + Math.max(ad - 1, 0) * w * 1.12);
+  const z = -t * h * 0.42 - Math.max(ad - 1, 0) * h * 0.12;
+  el.style.transform = `translateX(${x.toFixed(1)}px) perspective(${(h * 2.6).toFixed(0)}px) translateZ(${z.toFixed(1)}px) rotateY(${(-s * t * 30).toFixed(2)}deg)`;
+  el.style.zIndex = String(1000 - Math.round(ad * 10));
+  el.style.visibility = Math.abs(x) > window.innerWidth * 0.5 + w ? "hidden" : "visible";
+  // Fading or a filter would flatten the machine.
+  el.style.opacity = ""; el.style.filter = "";
 }
 
 /** Place a cover on the arc at signed distance `d` from the centre. */

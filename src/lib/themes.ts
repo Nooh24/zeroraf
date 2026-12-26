@@ -5,7 +5,7 @@ import type { SavedTheme, Settings } from "../types";
 
 export const LOOK_KEYS = [
   "accentColor", "animationSpeed", "caseStyle", "showBand", "bgStrength", "soundPack", "shelfLayout",
-  "musicStyle", "fontAr", "fontEn", "shelfTop", "shelfSize", "focusStyle", "homeTop", "homeSize",
+  "musicStyle", "fontAr", "fontEn", "shelfTop", "shelfSize", "focusStyle", "homeLayout", "homeTop", "homeSize",
   "homeBg", "homeBgFile", "homeBgX", "homeBgY", "homeBgDim", "homeLogoDim", "folders",
 ] as const satisfies readonly (keyof Settings)[];
 
