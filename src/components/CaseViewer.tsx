@@ -53,8 +53,10 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
   const D = H * (caseStyle === "physical" ? 0.085 : 0.06);
   const disc = isDisc(game);
   const M = mediaSize(game, W, H);
-  const geo = useRef({ W, H, D, t: M.t, disc });
-  geo.current = { W, H, D, t: M.t, disc };
+  // Small cards come closer to the eye.
+  const held = clamp((0.9 * W) / Math.max(M.w, M.h), 1.12, 2);
+  const geo = useRef({ W, H, D, t: M.t, disc, held });
+  geo.current = { W, H, D, t: M.t, disc, held };
 
   const goStep = (n: number) => {
     if (n < 0 || n > 2 || n === stepRef.current) return;
@@ -104,7 +106,7 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChangeBack }:
         const seat = -q.D / 2 + 3 + q.t / 2;
         media.current.classList.toggle("out", p > 0);
         media.current.style.visibility = o > 0.02 ? "visible" : "hidden";
-        media.current.style.transform = `translate3d(${(-p * q.W) / 2}px,0,${seat + (q.W * 0.86 - seat) * p}px) rotateX(${m.x * p}deg) rotateY(${m.y * p}deg) rotateZ(${q.disc ? (p - 1) * 360 : 0}deg) scale(${1 + 0.12 * p})`;
+        media.current.style.transform = `translate3d(${(-p * q.W) / 2}px,0,${seat + (q.W * 0.86 - seat) * p}px) rotateX(${m.x * p}deg) rotateY(${m.y * p}deg) rotateZ(${q.disc ? (p - 1) * 360 : 0}deg) scale(${1 + (q.held - 1) * p})`;
       }
       const a = ((c.y % 360) + 360) % 360;
       setSide(a > 90 && a < 270 ? "back" : "front");
