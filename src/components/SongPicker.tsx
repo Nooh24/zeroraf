@@ -72,7 +72,7 @@ export function SongPicker({ game, onClose, toast }: Props) {
             <button data-nav data-nav-row="n" className="btn" onClick={() => toggle(first, "now")}>{heard === "now" ? "⏹ إيقاف" : "▶ استماع"}</button>
             <div className="song-text" dir="auto" data-no-tr><b>{first.title}</b><span className="muted">{by(first)}</span></div>
           </>
-        ) : <p className="muted">{now.mode === "off" ? "بدون موسيقى لهذه اللعبة." : now.mode === "file" ? "الملف اللي اخترته غير موجود. اختره من جديد." : "ما لقينا لها موسيقى رسمية تلقائياً. اختر من القائمة تحت، أو من ملفاتك."}</p>}
+        ) : <p className="muted">{now.mode === "off" ? "بدون موسيقى لهذه اللعبة." : now.mode === "file" ? "الملف اللي اخترته غير موجود. اختره من جديد." : "ما لقينا لها موسيقى تلقائياً. اختر من القائمة تحت، أو من ملفاتك."}</p>}
       </div>
       <div className="btn-row">
         <button data-nav data-nav-row="c" className={`chip ${now?.mode === "auto" ? "on" : ""}`} onClick={() => pick({})}>✨ اختيار تلقائي</button>

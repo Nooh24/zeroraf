@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.8.1",
+    ar: ["موسيقى لعدد أكبر من الألعاب، وتشتغل أسرع."],
+    en: ["Music for many more games, and it starts sooner."],
+  },
+  {
     version: "1.8.0",
     ar: ["موسيقى اللعبة تشتغل لما توقف عليها في الرف.", "تختار موسيقى أي لعبة بنفسك، أو من ملفاتك."],
     en: ["A game's own music plays while it is selected on the shelf.", "Choose the music of any game yourself, or use a file of yours."],

@@ -571,7 +571,7 @@ const EN: Record<string, string> = {
   "▶ استماع": "▶ Listen",
   "بدون موسيقى لهذه اللعبة.": "No music for this game.",
   "الملف اللي اخترته غير موجود. اختره من جديد.": "The file you chose is gone. Choose it again.",
-  "ما لقينا لها موسيقى رسمية تلقائياً. اختر من القائمة تحت، أو من ملفاتك.": "No official music was found for it. Pick from the list below, or from your files.",
+  "ما لقينا لها موسيقى تلقائياً. اختر من القائمة تحت، أو من ملفاتك.": "No official music was found for it. Pick from the list below, or from your files.",
   "📁 ملف من جهازي": "📁 A file of mine",
   "🔇 بدون موسيقى": "🔇 No music",
   "اختر بنفسك": "Choose it yourself",

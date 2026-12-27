@@ -7,8 +7,8 @@ import type { Game, GameSongs, Song } from "../types";
 import { api, fileUrl } from "../api";
 import { holdMusic } from "./music";
 
-const WAIT = 800; // ms on a game before anything is asked for
-const FADE = 1.4; // seconds
+const WAIT = 450; // ms on a game before anything is asked for
+const FADE = 1; // seconds
 const FRESH = 8 * 60_000; // the addresses work for about 15 minutes
 
 const kept = new Map<number, { at: number; data: GameSongs }>();
@@ -93,7 +93,7 @@ class Player {
       const left = this.a.duration - this.a.currentTime;
       const out = this.stopping || left < FADE;
       this.level = Math.max(0, Math.min(1, this.level + (out ? -1 : 1) * (dt / (this.stopping ? 0.5 : FADE))));
-      this.a.volume = this.level * Math.max(volume * 0.8, this.loud);
+      this.a.volume = this.level * Math.max(volume, this.loud);
       if (this.stopping && this.level === 0) this.end();
     }, 50);
   }

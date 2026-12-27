@@ -1,14 +1,14 @@
 //! A game's own music, played while it is selected on the shelf.
 //!
-//! Found on Deezer's public API: the official soundtrack album of the game, as
-//! 30-second clips. The clips are streamed, never saved (Deezer's terms), and
+//! Found on Deezer's public API, as 30-second clips: the game's own soundtrack,
+//! else what comes closest (HAND, the film it was made from, its series). The clips are streamed, never saved (Deezer's terms), and
 //! their addresses expire within minutes, so only the album or track number is
 //! kept and fresh addresses are asked for each time. The user can choose
 //! another track, a file of their own, or none:
 //!
 //! - `music\<id>.json`  the user's choice (no file = automatic)
 //! - `music\<id>.<ext>` the user's own file
-//! - `cache\songs.json` which album was found for a title (0 = none)
+//! - `cache\songs2.json` which album or track was found for a title (0 = none)
 
 use crate::{art, models::now, paths};
 use serde::{Deserialize, Serialize};
@@ -155,22 +155,25 @@ pub fn search(query: &str) -> Result<Vec<Song>, String> {
     Ok(v["data"].as_array().into_iter().flatten().filter_map(|t| song(t, "")).collect())
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy)]
+/// An album, or a single track; both 0 = nothing found.
+#[derive(Serialize, Deserialize, Clone, Copy, Default, Debug, PartialEq)]
+#[serde(default)]
 struct Found {
     album: u64,
+    track: u64,
     at: i64,
 }
 static CACHE: Mutex<()> = Mutex::new(());
 fn cache_file() -> PathBuf {
-    paths::data_dir().join("cache").join("songs.json")
+    paths::data_dir().join("cache").join("songs2.json")
 }
 fn known() -> HashMap<String, Found> {
     std::fs::read_to_string(cache_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
 }
-fn remember(name: &str, album: u64) {
+fn remember(name: &str, found: Found) {
     let _one = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     let mut all = known();
-    all.insert(name.into(), Found { album, at: now() });
+    all.insert(name.into(), Found { at: now(), ..found });
     let _ = std::fs::create_dir_all(paths::data_dir().join("cache"));
     let _ = std::fs::write(cache_file(), serde_json::to_string(&all).unwrap());
 }
@@ -178,23 +181,48 @@ fn remember(name: &str, album: u64) {
 fn automatic(title: &str, platform: &str) -> Result<Vec<Song>, String> {
     let name = plain(title);
     let key = if is_old(platform) { format!("{name}|old") } else { name.clone() };
-    let was = known().get(&key).copied().filter(|f| f.album != 0 || now() - f.at < AGAIN);
-    let album = match was {
-        Some(f) => f.album,
-        None => {
-            let a = find_album(&name, platform)?.map(|a| a.id).unwrap_or(0);
-            remember(&key, a);
-            a
-        }
-    };
-    if album == 0 {
+    if let Some(f) = known().get(&key).copied().filter(|f| now() - f.at < AGAIN || f.album + f.track != 0) {
+        let songs = songs_of(f, &name)?;
+        if !songs.is_empty() || f.album + f.track == 0 {
+            return Ok(songs);
+        } // taken down: look again
+    }
+    let (found, songs) = look(&name, platform)?;
+    remember(&key, found);
+    Ok(songs)
+}
+
+fn songs_of(f: Found, name: &str) -> Result<Vec<Song>, String> {
+    if f.track != 0 {
+        return Ok(track_of(f.track)?.into_iter().collect());
+    }
+    if f.album == 0 {
         return Ok(vec![]);
     }
-    let Some(v) = ask(&format!("album/{album}"))? else {
-        remember(&key, 0); // taken down
-        return Ok(vec![]);
-    };
-    Ok(clips(&v, &name))
+    Ok(ask(&format!("album/{}", f.album))?.map(|v| clips(&v, name)).unwrap_or_default())
+}
+
+/// The closest music there is, best first: the game's own, chosen by hand,
+/// the film's, the series'.
+fn look(name: &str, platform: &str) -> Result<(Found, Vec<Song>), String> {
+    let album = |a: &Album| Found { album: a.id, ..Default::default() };
+    let work = work_name(name);
+    let all = albums(name)?;
+    let mut ways: Vec<Found> = pick(name, platform, &all).map(album).into_iter().chain(by_hand(name)).collect();
+    if ways.is_empty() {
+        let more = if work.eq_ignore_ascii_case(name) { vec![] } else { albums(&work)? };
+        ways.extend(film(&work, platform, &all).or_else(|| film(&work, platform, &more)).map(album));
+        if let Some(s) = series(name).filter(|_| ways.is_empty()) {
+            ways.extend(of_series(&s, &albums(&s)?).map(album));
+        }
+    }
+    for f in ways {
+        let songs = songs_of(f, name)?;
+        if !songs.is_empty() {
+            return Ok((f, songs));
+        }
+    }
+    Ok((Found::default(), vec![]))
 }
 
 /// The clips of an album to play: its main theme first, then the best known.
@@ -224,15 +252,140 @@ pub struct Album {
     pub tracks: u64,
 }
 
-pub fn find_album(name: &str, platform: &str) -> Result<Option<Album>, String> {
+fn albums(name: &str) -> Result<Vec<Album>, String> {
     let v = ask(&format!("search/album?limit=50&q={}", art::encode(&format!("{name} soundtrack"))))?.unwrap_or_default();
-    let all: Vec<Album> = v["data"]
+    Ok(v["data"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(|a| Some(Album { id: a["id"].as_u64()?, title: text(a, "title"), artist: text(&a["artist"], "name"), tracks: a["nb_tracks"].as_u64().unwrap_or(0) }))
-        .collect();
-    Ok(pick(name, platform, &all).cloned())
+        .collect())
+}
+
+/// Lower-case words, without the studio in front ("Disney-Pixar Cars").
+fn words(name: &str) -> Vec<String> {
+    let low = name.to_lowercase().replace("'s", "").replace("\u{2019}s", "");
+    let mut w: Vec<String> = low.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(String::from).collect();
+    while w.len() > 1 && matches!(w[0].as_str(), "disney" | "pixar" | "dreamworks" | "the") {
+        w.remove(0);
+    }
+    w
+}
+
+/// The film or show a game is named after: no studio, no "The Videogame".
+fn work_name(name: &str) -> String {
+    let mut w = words(name);
+    while w.len() > 1 && matches!(w[w.len() - 1].as_str(), "game" | "videogame" | "video" | "the") {
+        w.pop();
+    }
+    w.join(" ")
+}
+
+enum By {
+    Album(u64),
+    Track(u64),
+}
+use By::{Album as A, Track as T};
+/// Well-known games whose music the search cannot find by name: the original
+/// work's, the series', or a version of the theme. (First words of the title;
+/// the longer names first.)
+const HAND: [(&str, By); 45] = [
+    ("007 quantum of solace", A(7066058)),
+    ("007", T(3200573)), // the James Bond theme
+    ("james bond", T(3200573)),
+    ("batman vengeance", A(90276202)), // the animated series
+    ("batman rise of sin tzu", A(90276202)),
+    ("ben 10 alien force", T(3368334821)),
+    ("ben 10", A(757177211)),
+    ("bolt", A(302668)),
+    ("bee movie", A(1208769)),
+    ("cars", A(13632934)),
+    ("crash of the titans", A(190092182)),
+    ("crash bandicoot", A(190092182)),
+    ("crash nitro kart", A(190092182)),
+    ("crash tag team racing", A(190092182)),
+    ("crash mind over mutant", A(190092182)),
+    ("crash twinsanity", A(739632641)),
+    ("forza horizon 4", A(437086567)),
+    ("forza horizon 5", A(436648487)),
+    ("grand theft auto san andreas", T(90426719)),
+    ("grand theft auto vice city", T(90426729)),
+    ("incredibles", A(2310491)),
+    ("iron man", T(4191978)), // Black Sabbath, as in the film
+    ("kim possible", A(303229)),
+    ("lego batman", A(90119782)),
+    ("matrix", A(189250552)),
+    ("max payne 2", A(6030387)),
+    ("max payne", T(117921482)), // by its composer
+    ("minecraft", A(894481382)),
+    ("mortal kombat", A(216216262)), // the arcade game
+    ("need for speed underground 2", T(1116032962)),
+    ("outlast trials", A(632924001)),
+    ("pirates of the caribbean", A(2313131)),
+    ("prince of persia", A(1317124)), // the trilogy
+    ("ratchet clank", A(712038401)),
+    ("resident evil 4", A(487254415)), // the remake's
+    ("resident evil code veronica", T(3592857542)),
+    ("scarface", A(342918347)),
+    ("secret saturdays", T(80057046)),
+    ("spider man 2", A(75281)),
+    ("spider man", A(1401753)),
+    ("tarzan", A(74437962)),
+    ("taz", T(123836478)),
+    ("teenage mutant ninja turtles", A(323137107)),
+    ("tmnt", A(323137107)),
+    ("wallace gromit", T(3124369381)),
+];
+
+fn by_hand(name: &str) -> Option<Found> {
+    let w = words(name).join(" ");
+    let (_, by) = HAND.iter().find(|(n, _)| w == *n || w.strip_prefix(n).is_some_and(|r| r.starts_with(' ')))?;
+    Some(match by {
+        A(id) => Found { album: *id, ..Default::default() },
+        T(id) => Found { track: *id, ..Default::default() },
+    })
+}
+
+/// The music of the film an old console game was made from. (Newer games often
+/// only share a film's name.)
+fn film<'a>(work: &str, platform: &str, all: &'a [Album]) -> Option<&'a Album> {
+    let of_film = |a: &Album| {
+        let low = a.title.to_lowercase();
+        ["motion picture", "film", "movie", "original score"].iter().any(|w| low.contains(w))
+    };
+    if !is_old(platform) {
+        return None;
+    }
+    let good = |a: &&Album| a.tracks >= 5 && of_film(a) && !changed(a, work) && album_game(&a.title).is_some_and(|n| art::same_game(&n, work) || words(&n) == words(work));
+    all.iter().find(good)
+}
+
+/// "Need for Speed" of "Need for Speed - Carbon", "Tekken" of "Tekken 5".
+fn series(name: &str) -> Option<String> {
+    let number = |w: &str| (w.len() < 3 && w.parse::<u32>().is_ok()) || matches!(w, "II" | "III" | "IV" | "V" | "VI" | "VII" | "VIII" | "IX" | "X");
+    let head = name.split([':', '–']).next()?.split(" - ").next()?.trim();
+    let mut w: Vec<&str> = head.split_whitespace().collect();
+    if w.len() > 1 && number(w[w.len() - 1]) {
+        w.pop();
+    }
+    let s = w.join(" ");
+    (s.len() >= 4 && s != name).then_some(s)
+}
+
+/// Another game of the series: only an album that is certainly a game's.
+fn of_series<'a>(s: &str, all: &'a [Album]) -> Option<&'a Album> {
+    let head = words(s);
+    all.iter().find(|a| {
+        let low = format!("{} {}", a.title, a.artist).to_lowercase();
+        let game = low.split(|c: char| !c.is_alphanumeric()).any(|w| w == "game" || w == "games") || HOUSES.iter().any(|h| a.artist.to_lowercase().contains(h));
+        game && a.tracks >= 5 && !FILM.iter().any(|w| low.contains(w)) && !changed(a, s) && album_game(&a.title).is_some_and(|n| words(&n).starts_with(&head))
+    })
+}
+
+/// Covers, remixes, karaoke… (unless the game's own name has the word).
+fn changed(a: &Album, game: &str) -> bool {
+    let (s, game) = (format!("{} {}", a.title, a.artist).to_lowercase(), game.to_lowercase());
+    OTHER.iter().any(|w| !game.contains(w) && s.contains(w))
 }
 
 /// The title as a soundtrack would carry it: no brackets, disc number, or the
@@ -290,17 +443,18 @@ fn year(w: &str) -> Option<u32> {
     (w.len() == 4).then(|| w.parse().ok()).flatten().filter(|y| (1980..2100).contains(y))
 }
 
+const FILM: [&str; 8] = ["motion picture", "film", "movie", "television", "tv series", "netflix", "stage play", "musical"];
+const OTHER: [&str; 18] = [
+    "karaoke", "tribute", "piano", "cover", "lofi", "lo-fi", "remix", "8-bit", "8 bit", "music box", "inspired", "metal version", "guitar", "relax", "ringtone", "synthwave",
+    "fan made", "unofficial",
+];
+/// Labels that publish their own games' music.
+const HOUSES: [&str; 11] = ["capcom", "konami", "sega", "square enix", "nintendo", "atlus", "bandai", "ea games", "ubisoft", "xbox", "rockstar"];
+
 /// The game's own soundtrack among the results, or nothing: another game of
 /// the series, the film of the same name, a remake's music for the old game
 /// and fan versions are not it.
 pub fn pick<'a>(game: &str, platform: &str, all: &'a [Album]) -> Option<&'a Album> {
-    const FILM: [&str; 8] = ["motion picture", "film", "movie", "television", "tv series", "netflix", "stage play", "musical"];
-    const OTHER: [&str; 18] = [
-        "karaoke", "tribute", "piano", "cover", "lofi", "lo-fi", "remix", "8-bit", "8 bit", "music box", "inspired", "metal version", "guitar", "relax", "ringtone", "synthwave",
-        "fan made", "unofficial",
-    ];
-    /// Labels that publish their own games' music.
-    const HOUSES: [&str; 11] = ["capcom", "konami", "sega", "square enix", "nintendo", "atlus", "bandai", "ea games", "ubisoft", "xbox", "rockstar"];
     let old = is_old(platform);
     let has = |a: &Album, words: &[&str]| {
         let s = format!("{} {}", a.title, a.artist).to_lowercase();
@@ -323,7 +477,7 @@ pub fn pick<'a>(game: &str, platform: &str, all: &'a [Album]) -> Option<&'a Albu
     let mut good: Vec<&Album> = same
         .into_iter()
         // The game's own name may hold such a word ("Piano Tiles").
-        .filter(|a| a.tracks >= 3 && !has(a, &FILM) && !OTHER.iter().any(|w| !game.to_lowercase().contains(w) && has(a, &[w])))
+        .filter(|a| a.tracks >= 3 && !has(a, &FILM) && !changed(a, game))
         .filter(|a| {
             !film
                 || a.title.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| w == "game")
@@ -400,6 +554,30 @@ mod tests {
     }
 
     #[test]
+    fn the_closest_music() {
+        let hand = |t: &str| by_hand(&plain(t)).map(|f| f.album + f.track);
+        assert_eq!(hand("Disney-Pixar Cars - Race-O-Rama"), Some(13632934));
+        assert_eq!(hand("Disney's Kim Possible - What's the Switch"), Some(303229));
+        assert_eq!(hand("007 Quantum of Solace"), Some(7066058));
+        assert_eq!(hand("007 Nightfire"), Some(3200573));
+        assert_eq!(hand("Grand Theft Auto - San AndreasAR"), Some(90426719));
+        assert_eq!(hand("Ben 10 - Protector of Earth"), Some(757177211));
+        assert_eq!(hand("Boltgun"), None);
+        assert_eq!(work_name("DreamWorks Shrek 2 The Videogame"), "shrek 2");
+        let films = [al("Shrek (Original Motion Picture Score)", "HGW", 27), al("Shrek 2 (Original Motion Picture Soundtrack)", "Various Artists", 14)];
+        assert_eq!(film("shrek 2", "ps2", &films).unwrap().tracks, 14);
+        assert!(film("shrek 2", "pc", &films).is_none());
+        let rings = [al("The Lord of the Rings: The Two Towers (Original Motion Picture Soundtrack)", "Howard Shore", 20)];
+        assert!(film(&work_name("The Lord of the Rings The Two Towers"), "ps2", &rings).is_some());
+        assert_eq!(series("Need for Speed - Underground").as_deref(), Some("Need for Speed"));
+        assert_eq!(series("Tekken 5").as_deref(), Some("Tekken"));
+        assert_eq!(series("Bully"), None);
+        let nfs = [al("Need for Speed (Original Motion Picture Soundtrack)", "X", 20), al("Need for Speed: Carbon (Original Soundtrack)", "EA Games Soundtrack", 17)];
+        assert_eq!(of_series("Need for Speed", &nfs).unwrap().tracks, 17);
+        assert!(of_series("Tekken", &nfs).is_none());
+    }
+
+    #[test]
     fn main_theme_first_then_best_known() {
         let v = serde_json::json!({"title": "G OST", "tracks": {"data": [
             {"id": 1, "title": "Boss", "rank": 900, "preview": "https://a", "artist": {"name": "A"}},
@@ -418,9 +596,9 @@ mod tests {
         let list = std::fs::read_to_string(std::env::var("TITLES").unwrap()).unwrap();
         for t in list.lines().filter(|t| !t.is_empty()) {
             let (platform, t) = t.split_once('|').unwrap();
-            match find_album(&plain(t), platform) {
-                Ok(Some(a)) => println!("+ {t} | {} | {} | {}", format!("{} #{}", a.title, a.id), a.artist, a.tracks),
-                Ok(None) => println!("- {t}"),
+            match look(&plain(t), platform) {
+                Ok((f, s)) if !s.is_empty() => println!("+ {t} | {} {} | {} | {} | {}", f.album, f.track, s[0].album, s[0].title, s[0].artist),
+                Ok(_) => println!("- {t}"),
                 Err(e) => println!("! {t} {e}"),
             }
         }
