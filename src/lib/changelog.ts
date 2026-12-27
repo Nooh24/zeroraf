@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.6.1",
+    ar: ["مجلد «إضافة مجلد» في شاشة المنصات، لتسوية مجلداتك بسهولة."],
+    en: ["\"Add a folder\" on the platform screen, to make your own folders easily."],
+  },
+  {
     version: "1.6.0",
     ar: ["مجموعاتي: مجلدات تسويها بنفسك.", "جهازي: لون الجهاز وملصقات عليه.", "أصوات مختلفة لفتح العلب.", "إصلاح تعليق القائمة."],
     en: ["My collections: folders of your own.", "My console: its colour, and stickers on it.", "Boxes sound like what they are made of.", "Fixed the menu getting stuck."],

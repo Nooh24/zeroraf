@@ -12,6 +12,11 @@ let observer: MutationObserver | null = null;
 export const getLang = () => lang;
 
 const EN: Record<string, string> = {
+  // --- 1.6.1 ---
+  "إضافة مجلد": "Add a folder",
+  "إنشاء المجلد": "Create folder",
+  "سمّه واختر ألعابه، ويطلع هنا مع المنصات": "Name it and choose its games; it is shown here with the platforms",
+  "اضغط للإضافة": "Press to add",
   // --- 1.6.0 ---
   "مجموعاتي": "My collections",
   "📚 مجموعاتي": "📚 My collections",

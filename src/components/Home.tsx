@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Game, Profile, Settings } from "../types";
 import { IGNORED, fireAction, useActions } from "../input/input";
 import { groupInfo, platformGroup, sortGroups } from "../lib/platforms";
-import { collectionKeys, inCollection, isMine } from "../lib/collections";
+import { collectionKeys, inCollection, isMine, keyOf } from "../lib/collections";
 import { gamesCount } from "../lib/library";
 import { formatPlaytime } from "../lib/color";
 import { play } from "../lib/sound";
@@ -44,6 +44,8 @@ interface Props {
   onRandom: () => void;
   profile: Profile | null;
   settings: Settings;
+  /** Make a new folder of games (the last tile). */
+  onAddFolder: () => void;
   /** Open the platform-screen customise panel, for the selected folder. */
   onCustomize: (folder: string | null) => void;
   covered: boolean; // a dialog lies over the page
@@ -57,11 +59,15 @@ interface Tile {
   colors: [string, string];
   covers: string[];
   resume?: Game;
+  add?: boolean; // the empty folder that makes a new one
   art?: string; // picture behind the screen while the tile is selected
   image?: string; // folder picture chosen by the user
   emblem?: string; // the user's own logo for the folder
   bgPos?: [number, number];
 }
+
+/** Key of the last tile, the empty folder that makes a new one. */
+const ADD = "__add";
 
 /**
  * The platform folders in the order the user set ("all" = All games), the
@@ -86,7 +92,7 @@ export function moveFolder(keys: string[], key: string, dir: -1 | 1): string[] {
   return out;
 }
 
-export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySettings, onLaunch, onFeedback, onQuit, onNewTheme, onProfiles, onLayout, onStats, onRandom, profile, settings, onCustomize, covered }: Props) {
+export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySettings, onLaunch, onFeedback, onQuit, onNewTheme, onProfiles, onLayout, onStats, onRandom, profile, settings, onAddFolder, onCustomize, covered }: Props) {
   // Lower page: settings, controllers, themes (see HomeMore.tsx).
   const [level, setLevel] = useState(0);
   const lock = useLevelLock();
@@ -144,6 +150,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
         art: fileUrl(last.background, last.updatedAt) ?? undefined, // behind the screen, not on the tile
       });
     }
+    out.push({ key: ADD, label: "إضافة مجلد", name: "إضافة مجلد", count: 0, colors: ["#4a5a78", "#121a2b"], covers: [], add: true });
     return out;
   }, [games, folders, settings.folderOrder, settings.collections]);
 
@@ -156,7 +163,12 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
   };
   // When the folders are reordered the selection follows its folder.
   const selKey = useRef<string | null | undefined>(tiles[idx]?.key);
+  const made = useRef(settings.collections?.length ?? 0);
   useEffect(() => {
+    // A folder just made from the empty one is the one selected.
+    const mine = settings.collections ?? [];
+    if (mine.length > made.current && selKey.current === ADD) selKey.current = keyOf(mine[mine.length - 1]);
+    made.current = mine.length;
     const k = selKey.current;
     if (tiles[idx]?.key === k) return;
     const j = tiles.findIndex((t) => t.key === k);
@@ -206,13 +218,13 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
 
   // "Continue playing" stands for the folder its game is in.
   const at = tiles[idx];
-  const curFolder = at ? (at.resume ? platformGroup(at.resume) : at.key ?? "all") : null;
-  const enter = (t: Tile) => (t.resume ? onLaunch(t.resume) : onEnter(t.key));
+  const curFolder = at ? (at.resume ? platformGroup(at.resume) : at.add ? null : at.key ?? "all") : null;
+  const enter = (t: Tile) => (t.resume ? onLaunch(t.resume) : t.add ? onAddFolder() : onEnter(t.key));
   // In the arcade you walk up to the machine, into its screen.
   const stage = useRef<HTMLDivElement>(null);
   const walking = useRef(false);
   const open = (t: Tile) => {
-    if (!arcade || t.resume || !stage.current) return enter(t);
+    if (!arcade || t.resume || t.add || !stage.current) return enter(t);
     if (walking.current) return;
     walking.current = true;
     play("open");
@@ -235,7 +247,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       case "start": return onMenu();
       case "x": return onSettings();
       case "guide": return fireGuide();
-      case "l3": return onCustomize(tiles[idx] ? (tiles[idx].resume ? null : tiles[idx].key ?? "all") : null);
+      case "l3": return onCustomize(tiles[idx] ? (tiles[idx].resume || tiles[idx].add ? null : tiles[idx].key ?? "all") : null);
       default: return IGNORED;
     }
   }, true, 0);
@@ -299,11 +311,11 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
             {Math.abs(n - idx) <= 5 && (
               <Cabinet h={size.h} label={t.resume ? "▶ تابع اللعب" : t.key === null && t.label === "ALL" ? "كل الألعاب" : t.label} colors={t.colors} covers={t.covers} image={t.image}
                 emblem={t.emblem ? <img className="tile-emblem custom" src={t.emblem} alt="" draggable={false} /> : <FolderEmblem platform={t.resume ? platformGroup(t.resume) : t.key} />}
-                on={n === idx} playing={!covered && !level} start={t.resume ? "اضغط للتشغيل" : "اضغط للدخول"} />
+                on={n === idx} playing={!covered && !level} start={t.resume ? "اضغط للتشغيل" : t.add ? "اضغط للإضافة" : "اضغط للدخول"} />
             )}
           </div>
         )) : simple ? tiles.map((t, n) => (
-          <div key={t.key ?? "all"} className={`icon-tile ${n === idx ? "on" : ""}`} style={{ "--c1": t.colors[0], "--c2": t.colors[1] } as React.CSSProperties}
+          <div key={t.key ?? "all"} className={`icon-tile ${n === idx ? "on" : ""} ${t.add ? "add" : ""}`} style={{ "--c1": t.colors[0], "--c2": t.colors[1] } as React.CSSProperties}
             ref={(el) => {
               if (el) { nodes.current.set(n, el); put(el, n - pos.current, size); } else nodes.current.delete(n);
             }}
@@ -313,7 +325,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
               : t.emblem ? <img className="tile-emblem custom" src={t.emblem} alt="" draggable={false} /> : <FolderEmblem platform={t.key} />}
           </div>
         )) : tiles.map((t, n) => (
-          <div key={t.key ?? "all"} className={`home-tile ${n === idx ? "focused" : ""} ${t.resume ? "resume" : ""} ${t.key === null ? "all" : ""}`}
+          <div key={t.key ?? "all"} className={`home-tile ${n === idx ? "focused" : ""} ${t.resume ? "resume" : ""} ${t.key === null ? "all" : ""} ${t.add ? "add" : ""}`}
             style={{ "--c1": t.colors[0], "--c2": t.colors[1] } as React.CSSProperties}
             ref={(el) => {
               if (el) { nodes.current.set(n, el); put(el, n - pos.current, size); } else nodes.current.delete(n);
@@ -326,7 +338,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       {cur && (
         <div className="home-info" key={cur.key ?? "all"}>
           <h1 dir="auto">{cur.name}</h1>
-          <p>{cur.resume ? `تابع اللعب · ${formatPlaytime(cur.resume.playtime)}` : gamesCount(cur.count)}</p>
+          <p>{cur.resume ? `تابع اللعب · ${formatPlaytime(cur.resume.playtime)}` : cur.add ? "سمّه واختر ألعابه، ويطلع هنا مع المنصات" : gamesCount(cur.count)}</p>
         </div>
       )}
       {simple && cur && !cur.resume && (
@@ -350,7 +362,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
             ["b", "رجوع للأعلى", "b"],
             ["start", "القائمة", "start"],
           ] as const) : ([
-            ["a", cur?.resume ? "تشغيل" : "دخول", "a"],
+            ["a", cur?.resume ? "تشغيل" : cur?.add ? "إضافة" : "دخول", "a"],
             ["dpad", "تصفح", null],
             ["y", "الملف الشخصي", "y"],
             ["select", "إحصائيات", "select"],
@@ -390,7 +402,7 @@ function TileFace({ t }: { t: Tile }) {
   // an emblem of its kind of device (All games: the library), and its name.
   return (
     <div className="tile-face">
-      {t.image ? <div className="tile-art" style={{ backgroundImage: `url("${t.image}")` }} /> : (
+      {t.image ? <div className="tile-art" style={{ backgroundImage: `url("${t.image}")` }} /> : !t.add && (
         <div className="tile-mosaic">
           {Array.from({ length: 9 }, (_, k) => t.covers[k % Math.max(1, t.covers.length)]).map((c, k) =>
             c ? <img key={k} src={c} alt="" draggable={false} /> : <i key={k} />)}

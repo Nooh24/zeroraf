@@ -8,17 +8,22 @@ import { tr } from "../lib/i18n";
 import { gamesCount, normalize, sortTitle } from "../lib/library";
 import { platformInfo } from "../lib/platforms";
 import { STICKERS, StickerArt } from "../lib/stickers";
-import { Dialog, Field } from "./Dialog";
+import { Dialog, Field, SaveButton } from "./Dialog";
 import { Swatches } from "./Swatches";
 
 const IDEAS = ["ألعاب مع الأصحاب", "ألعاب قصيرة", "ألعاب العائلة"];
 const MOST = 150; // rows drawn at once; the search finds the rest
 
+/** `start` for the page of a folder that is only now being made. */
+export const NEW = "new";
+const blank = (n: number): Collection => ({ id: Date.now().toString(36), name: tr(`مجموعة ${n + 1}`), icon: STICKERS[n % STICKERS.length], games: [] });
+
 export function CollectionsPanel({ settings, games, start, onApply, onClose }: {
   settings: Settings; games: Game[]; start: string | null; onApply: (s: Settings) => void; onClose: () => void;
 }) {
-  const [list, setList] = useState<Collection[]>(settings.collections ?? []);
-  const [openId, setOpenId] = useState<string | null>(start);
+  const [fresh] = useState(() => (start === NEW ? blank(settings.collections?.length ?? 0) : null));
+  const [list, setList] = useState<Collection[]>(() => [...(settings.collections ?? []), ...(fresh ? [fresh] : [])]);
+  const [openId, setOpenId] = useState<string | null>(fresh?.id ?? start);
   const [query, setQuery] = useState("");
   const [sure, setSure] = useState(false);
   const cur = list.find((c) => c.id === openId);
@@ -34,7 +39,9 @@ export function CollectionsPanel({ settings, games, start, onApply, onClose }: {
   }, [live, query, first]);
   const count = (c: Collection) => live.filter((g) => c.games.includes(g.id)).length;
 
-  const leave = () => {
+  const leave = (create = false) => {
+    // Left as it was, a new folder is not made.
+    if (fresh && !create && list.includes(fresh)) return onClose();
     if (JSON.stringify(list) !== JSON.stringify(settings.collections ?? [])) {
       // A removed collection takes its folder's look and place with it.
       const gone = (settings.collections ?? []).filter((c) => !list.some((x) => x.id === c.id)).map((c) => `my-${c.id}`);
@@ -47,13 +54,13 @@ export function CollectionsPanel({ settings, games, start, onApply, onClose }: {
   const show = (id: string | null) => { setOpenId(id); setQuery(""); setSure(false); };
   const back = () => (cur && !start ? show(null) : leave());
   const add = (name?: string) => {
-    const id = Date.now().toString(36);
-    setList((l) => [...l, { id, name: name ?? tr(`مجموعة ${l.length + 1}`), icon: STICKERS[l.length % STICKERS.length], games: [] }]);
-    show(id);
+    const c = blank(list.length);
+    setList((l) => [...l, name ? { ...c, name } : c]);
+    show(c.id);
   };
 
   if (!cur) return (
-    <Dialog key="all" title="مجموعاتي" onClose={leave}>
+    <Dialog key="all" title="مجموعاتي" onClose={() => leave()}>
       <p className="muted">مجلدات تسويها بنفسك، وتطلع مع المنصات في الشاشة الرئيسية.</p>
       <div className="menu-list">
         {list.map((c) => (
@@ -70,7 +77,8 @@ export function CollectionsPanel({ settings, games, start, onApply, onClose }: {
     </Dialog>
   );
   return (
-    <Dialog key={cur.id} title="المجموعة" onClose={back}>
+    <Dialog key={cur.id} title={fresh ? "إضافة مجلد" : "المجموعة"} onClose={back}
+      footer={fresh && <SaveButton label="إنشاء المجلد" onClick={() => leave(true)} />}>
       <Field label="الاسم"><input data-nav data-no-tr value={cur.name} maxLength={40} onChange={(e) => patch({ name: e.target.value })} /></Field>
       <Field label="اللون"><Swatches value={cur.color} row="cc" onChange={(color) => patch({ color })} /></Field>
       <Field label="الرمز">
@@ -89,16 +97,16 @@ export function CollectionsPanel({ settings, games, start, onApply, onClose }: {
             <label key={g.id} className="toggle-row">
               {src ? <img src={src} alt="" loading="lazy" draggable={false} /> : <i />}
               <span data-no-tr dir="auto">{g.title}</span><small data-no-tr>{platformInfo(g.platform).label}</small>
-              <input type="checkbox" className="toggle" data-nav data-autofocus={i === 0 ? true : undefined} checked={cur.games.includes(g.id)}
+              <input type="checkbox" className="toggle" data-nav data-autofocus={i === 0 && !fresh ? true : undefined} checked={cur.games.includes(g.id)}
                 onChange={(e) => patch({ games: e.target.checked ? [...cur.games, g.id] : cur.games.filter((x) => x !== g.id) })} />
             </label>
           );
         })}
         {rows.length > MOST && <p className="muted">اكتب اسم اللعبة في البحث لترى الباقي.</p>}
       </div>
-      <button data-nav className="btn danger" onClick={() => { if (!sure) return setSure(true); setList((l) => l.filter((c) => c.id !== cur.id)); show(null); if (start) setSure(false); }}>
+      {!fresh && <button data-nav className="btn danger" onClick={() => { if (!sure) return setSure(true); setList((l) => l.filter((c) => c.id !== cur.id)); show(null); if (start) setSure(false); }}>
         {sure ? "اضغط مرة ثانية للحذف" : "🗑 حذف المجموعة (الألعاب تبقى)"}
-      </button>
+      </button>}
     </Dialog>
   );
 }

@@ -7,7 +7,7 @@ import { StickerArt } from "../lib/stickers";
 
 type Shape =
   | "library" | "pc" | "tower" | "slab" | "boxlid" | "grooved" | "winged"
-  | "handheld" | "hybrid" | "dual" | "slim" | "cube" | "cart" | "pocket" | "disc" | "joystick";
+  | "handheld" | "hybrid" | "dual" | "slim" | "cube" | "cart" | "pocket" | "disc" | "joystick" | "add";
 
 const FAMILY: Record<string, Shape> = {
   pc: "pc", steam: "pc", epic: "pc", gog: "pc", ea: "pc", ubisoft: "pc", battlenet: "pc", amazon: "pc", riot: "pc", itch: "pc",
@@ -19,6 +19,7 @@ const FAMILY: Record<string, Shape> = {
   gb: "pocket", gba: "handheld", nds: "dual", "3ds": "dual",
   saturn: "disc", dreamcast: "disc",
   retro: "joystick",
+  __add: "add",
 };
 
 const CUT = "rgba(8, 12, 20, 0.55)";
@@ -137,6 +138,11 @@ function Drawing({ shape }: { shape: Shape }) {
         <rect x="29.5" y="20" width="5" height="22" rx="2" />
         <circle cx="32" cy="16" r="8" />
         <circle cx="45" cy="47" r="3" fill={CUT} /><circle cx="52" cy="47" r="3" fill={CUT} />
+      </>);
+    case "add": // an empty folder with a plus
+      return (<>
+        <path d="M6 16a4 4 0 0 1 4-4h14l6 7h24a4 4 0 0 1 4 4v27a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" />
+        <path d="M32 27v18M23 36h18" stroke={CUT} strokeWidth="5" strokeLinecap="round" />
       </>);
     default: // the library: three cases on a shelf
       return (<>

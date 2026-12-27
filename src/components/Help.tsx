@@ -132,7 +132,7 @@ const PAGES: Page[] = [
     body: {
       ar: [
         "طريقة عرض الألعاب: RB + LB معاً (W + Q) في شاشة المنصات أو داخل المجلد، أو من القائمة. تختار الشكل، ثم كل المجلدات أو المجلد الحالي فقط. ومن نفس الزر تغيّر شكل المجلدات نفسها (العادي أو صالة أركيد أو بسيط).",
-        "مجموعاتي: من القائمة، تسوي مجلداً باسمك وتختار ألعابه، ويطلع مع المنصات. وتضيف اللعبة لمجموعة من إعداداتها أيضاً.",
+        "مجموعاتي: من «إضافة مجلد» آخر شاشة المنصات أو من القائمة، تسوي مجلداً باسمك وتختار ألعابه، ويطلع مع المنصات. وتضيف اللعبة لمجموعة من إعداداتها أيضاً.",
         "جهازي: من القائمة، تختار لون الجهاز اللي يدخل فيه القرص وتحط عليه ملصقات، لكل الأجهزة أو لجهاز واحد.",
         "اضغط C أو L3 لفتح التخصيص. في شاشة المنصات تخصّص الشاشة والمجلد المختار (الاسم واللون والصورة والخلفية والإخفاء)، وفي رف الألعاب تخصّص الرف.",
         "الثيمات (الإعدادات ← الشكل والصوت): احفظ شكلك الحالي باسم وبدّل بين الثيمات بضغطة، ومعها ثيمات جاهزة.",
@@ -141,7 +141,7 @@ const PAGES: Page[] = [
       ],
       en: [
         "How games are shown: RB + LB together (W + Q) on the platform screen or inside a folder, or from the menu. Pick a view, then all folders or only the current one. The same button changes how the folders themselves look (normal, arcade hall or simple).",
-        "My collections: from the menu, make a folder of your own and choose its games; it is shown with the platforms. A game can also be added to one in its settings.",
+        "My collections: from \"Add a folder\" at the end of the platform screen, or from the menu, make a folder of your own and choose its games; it is shown with the platforms. A game can also be added to one in its settings.",
         "My console: from the menu, choose the colour of the console the disc goes into and put stickers on it, for every console or just one.",
         "Press C or L3 to customise. On the platform screen you customise that screen and the selected folder (name, colour, picture, background, hiding); on the shelf you customise the shelf.",
         "Themes (Settings → Look & sound): save your current look under a name and switch between themes in one press. Some ready-made themes are included.",

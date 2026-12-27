@@ -32,7 +32,7 @@ import { AppIntro, Boot, MediaIntro } from "./components/Boot";
 import { configureSound, insertSound, play, stoppable } from "./lib/sound";
 import { groupInfo } from "./lib/platforms";
 import { syncCollections } from "./lib/collections";
-import { CollectionsPanel } from "./components/CollectionsPanel";
+import { CollectionsPanel, NEW } from "./components/CollectionsPanel";
 import { DevicePanel } from "./components/DevicePanel";
 import { Shelf } from "./components/Shelf";
 import { Grid } from "./components/Grid";
@@ -605,7 +605,7 @@ export default function App() {
           onMenu={() => setOverlay("menu")} onSettings={openSettings} onApplySettings={applySettings} onLaunch={launch}
           onFeedback={() => setOverlay("feedback")} onQuit={() => setOverlay("quit")} onNewTheme={() => setOverlay("theme")}
           onProfiles={() => setOverlay("profiles")} onLayout={(f) => { setLayoutFolder(f); setOverlay("layout"); }} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile}
-          settings={settings} onCustomize={(f) => { setCustomFolder(f); setOverlay("customize"); }}
+          settings={settings} onAddFolder={() => { setCollection(NEW); setOverlay("collections"); }} onCustomize={(f) => { setCustomFolder(f); setOverlay("customize"); }}
           covered={(overlay !== null && overlay !== "customize") || news !== null || runningGame !== undefined} />
       )}
 
