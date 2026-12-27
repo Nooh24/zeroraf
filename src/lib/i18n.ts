@@ -18,6 +18,7 @@ const EN: Record<string, string> = {
   "القرص أو الشريط يدخل الجهاز": "The disc or cartridge goes into the console",
   "العلبة تقترب": "The box comes closer",
   "بدون حركة": "No animation",
+  "تخطي": "Skip",
   // --- 1.5.1 ---
   "تغيير الكتيّب": "Change booklet",
   "📕 تغيير الكتيّب": "📕 Change booklet",
