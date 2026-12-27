@@ -53,8 +53,8 @@ function Get-Plan {
   $f = Invoke-Tool "git" @("fetch", "origin", "main")
   if (-not $f.Ok) { Stop-With "تعذّر الوصول إلى GitHub.`n$($f.Text)" }
   if (-not (Invoke-Tool "git" @("merge-base", "--is-ancestor", "origin/main", "HEAD")).Ok) { Stop-With "في GitHub تعديلات ليست عندك. لا تنشر قبل دمجها." }
-  # Nothing secret may go out with the code.
-  $sent = (Invoke-Tool "git" @("-c", "core.quotepath=off", "diff", "--name-only", "origin/main", "HEAD")).Text
+  # Nothing secret may go out with the code, nor in an earlier commit of it.
+  $sent = (Invoke-Tool "git" @("-c", "core.quotepath=off", "log", "--name-only", "--format=", "origin/main..HEAD")).Text
   if ($sent -match '(?m)(\.key$|\.tauri-keys|(^|/)\.env)') { Stop-With "فيه ملف سري ضمن الملفات اللي بترتفع. لا تنشر:`n$sent" }
 
   $note = Invoke-Tool "node" @("scripts/release-notes.mjs", $ver)
@@ -69,7 +69,7 @@ function Publish-Plan($p, $say) {
     & $say "أرفع الكود…"
     $r = Invoke-Tool "git" @("push", "origin", "next:main")
     if (-not $r.Ok) { Stop-With "ما ارتفع الكود، وما انتشر شي.`n$($r.Text)" }
-    & $say "أرفع المثبّت… (ممكن ياخذ دقايق)"
+    & $say "أرفع المثبّت… (ممكن ياخذ دقايق، والنافذة تبين كأنها معلقة. لا تقفلها)"
     $notes = Join-Path $tmp "notes.md"
     [IO.File]::WriteAllText($notes, $p.Notes, (New-Object Text.UTF8Encoding $false))
     $commit = (Invoke-Tool "git" @("rev-parse", "HEAD")).Text
