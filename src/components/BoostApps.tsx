@@ -9,7 +9,7 @@ export function BoostApps({ value, onChange, toast }: { value: BoostApp[]; onCha
   const list = open?.filter((a) => !value.some((v) => v.path.toLowerCase() === a.path.toLowerCase()));
   return (
     <div className="boost-apps">
-      <p className="muted">البرنامج اللي يسألك عن حفظ شي ما ينقفل، وما تحتاجه اللعبة نفسها (مثل Steam لألعابه) يبقى شغال.</p>
+      <p className="muted">البرنامج اللي يسألك عن حفظ شي ما ينقفل، وما تحتاجه اللعبة نفسها (مثل Steam لألعابه) يبقى شغال. ومن المتصفحات يدعم Chrome فقط.</p>
       {value.map((a) => (
         <div key={a.path} className="toggle-row">
           <span dir="auto" data-no-tr title={a.path}>{a.name}</span>

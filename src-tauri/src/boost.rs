@@ -96,8 +96,12 @@ pub(crate) fn allowed(lower: &str, windows_dir: &str, me: &str) -> bool {
         || lower == me
         || lower.starts_with(&format!("{windows_dir}\\"))
         || ["\\windowsapps\\", "\\common files\\", "\\nvidia corporation\\", "\\program files\\amd\\", "\\realtek\\", "\\program files\\intel\\"].iter().any(|d| lower.contains(d))
-        || lower.ends_with("\\msedgewebview2.exe"))
+        || lower.ends_with("\\msedgewebview2.exe")
+        // Of the browsers only Chrome was seen to come back with its tabs.
+        || OTHER_BROWSERS.iter().any(|b| lower.ends_with(b)))
 }
+
+const OTHER_BROWSERS: [&str; 5] = ["\\msedge.exe", "\\brave.exe", "\\vivaldi.exe", "\\opera.exe", "\\firefox.exe"];
 
 fn processes() -> Vec<Proc> {
     let sys = System::new_with_specifics(RefreshKind::new().with_processes(ProcessRefreshKind::new().with_exe(UpdateKind::Always).with_memory()));
@@ -231,7 +235,7 @@ enum Way {
 fn way(path: &str) -> Way {
     match file_of(path).to_ascii_lowercase().as_str() {
         "steam.exe" => Way::Steam,
-        "chrome.exe" | "msedge.exe" | "brave.exe" | "vivaldi.exe" | "opera.exe" => Way::Session,
+        "chrome.exe" => Way::Session,
         _ => Way::Window,
     }
 }
@@ -457,7 +461,7 @@ fn quiet_args(path: &str) -> &'static str {
         "telegram.exe" => "-startintray",
         "spotify.exe" => "--minimized",
         // Every window and tab as it was.
-        "chrome.exe" | "msedge.exe" | "brave.exe" | "vivaldi.exe" | "opera.exe" => "--restore-last-session",
+        "chrome.exe" => "--restore-last-session",
         _ => "",
     }
 }
@@ -640,7 +644,7 @@ mod tests {
     fn who_may_be_closed() {
         let ok = |p: &str| allowed(&p.to_lowercase(), "c:\\windows", "c:\\app\\zeroraf.exe");
         assert!(ok("C:\\Program Files\\Google\\Chrome\\chrome.exe"));
-        for p in ["", "C:\\Windows\\explorer.exe", "C:\\app\\ZERORAF.exe", "C:\\Program Files\\WindowsApps\\X\\x.exe", "C:\\Program Files\\NVIDIA Corporation\\NvContainer\\nvcontainer.exe", "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\msedgewebview2.exe"] {
+        for p in ["", "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Mozilla Firefox\\firefox.exe", "C:\\Windows\\explorer.exe", "C:\\app\\ZERORAF.exe", "C:\\Program Files\\WindowsApps\\X\\x.exe", "C:\\Program Files\\NVIDIA Corporation\\NvContainer\\nvcontainer.exe", "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\msedgewebview2.exe"] {
             assert!(!ok(p), "{p}");
         }
         // The same program in a newer version's folder, and no other.

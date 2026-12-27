@@ -90,10 +90,10 @@ if ($NoWindow) {
   try { Get-Plan | Format-List | Out-String | Write-Output; exit 0 } catch { Write-Output $_.Exception.Message; exit 1 }
 }
 
-$form = New-Object Windows.Forms.Form -Property @{ Text = "نشر تحديث ARCADE N&H"; ClientSize = "620,470"; StartPosition = "CenterScreen"; FormBorderStyle = "FixedDialog"; MaximizeBox = $false; RightToLeft = "Yes"; RightToLeftLayout = $true; Font = (New-Object Drawing.Font "Segoe UI", 11) }
+$form = New-Object Windows.Forms.Form -Property @{ Text = "نشر تحديث ARCADE N&H"; ClientSize = "620,470"; StartPosition = "CenterScreen"; FormBorderStyle = "FixedDialog"; MaximizeBox = $false; RightToLeft = "Yes"; Font = (New-Object Drawing.Font "Segoe UI", 11) }
 $box = New-Object Windows.Forms.TextBox -Property @{ Multiline = $true; ReadOnly = $true; ScrollBars = "Vertical"; Location = "16,16"; Size = "588,380"; TabStop = $false; BackColor = "White" }
-$go = New-Object Windows.Forms.Button -Property @{ Text = "نشر"; Location = "16,412"; Size = "160,42"; Enabled = $false }
-$close = New-Object Windows.Forms.Button -Property @{ Text = "إغلاق"; Location = "444,412"; Size = "160,42" }
+$go = New-Object Windows.Forms.Button -Property @{ Text = "نشر"; Location = "444,412"; Size = "160,42"; Enabled = $false }
+$close = New-Object Windows.Forms.Button -Property @{ Text = "إغلاق"; Location = "16,412"; Size = "160,42" }
 $form.Controls.AddRange(@($box, $go, $close))
 $say = { param($t) $box.AppendText("$t`r`n"); [Windows.Forms.Application]::DoEvents() }
 $script:plan = $null

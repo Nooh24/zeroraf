@@ -46,7 +46,7 @@ const EN: Record<string, string> = {
   "آخر دخول:": "Last seen:",
   "رمز الربط": "Code to scan",
   "وضع الأداء: يقفل برامج تختارها قبل اللعبة، ويرجّعها بعدها": "Performance mode: close programs you choose before a game, and open them after it",
-  "البرنامج اللي يسألك عن حفظ شي ما ينقفل، وما تحتاجه اللعبة نفسها (مثل Steam لألعابه) يبقى شغال.": "A program that asks you to save something is left open, and what the game itself needs (such as Steam for its games) keeps running.",
+  "البرنامج اللي يسألك عن حفظ شي ما ينقفل، وما تحتاجه اللعبة نفسها (مثل Steam لألعابه) يبقى شغال. ومن المتصفحات يدعم Chrome فقط.": "A program that asks you to save something is left open, and what the game itself needs (such as Steam for its games) keeps running. Of the browsers it supports Chrome only.",
   "＋ اختر من البرامج المفتوحة الآن": "＋ Choose from the programs open now",
   "إخفاء البرامج المفتوحة": "Hide the open programs",
   "افتح البرنامج اللي تبيه أول، ثم ارجع هنا.": "Open the program you want first, then come back here.",
