@@ -1601,3 +1601,11 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 /* The empty folder that makes a new one. */
 .home-tile.add, .icon-tile.add { background: rgba(28, 38, 60, 0.82); outline: 3px dashed rgba(255, 255, 255, 0.45); outline-offset: -10px; }
 .icon-tile.add { outline-width: 2px; outline-offset: -7px; }
+
+/* ---------- 1.7.0: the phone, performance mode ---------- */
+.phone-code { display: flex; gap: 26px; align-items: center; margin: 14px 0; }
+.phone-qr { width: clamp(190px, 32vh, 280px); aspect-ratio: 1; flex: none; border-radius: 14px; }
+.phone-code ol { margin: 8px 0; padding-inline-start: 20px; display: grid; gap: 8px; line-height: 1.6; }
+.phone-ask { margin: 14px 0; padding: 16px 18px; border-radius: 14px; border: 2px solid var(--accent); background: rgba(255, 255, 255, 0.06); font-size: 17px; }
+.phone-ask p { margin: 0 0 12px; }
+.boost-apps { margin: 0 0 12px; padding: 8px 14px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); }

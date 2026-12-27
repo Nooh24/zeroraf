@@ -69,6 +69,8 @@ function makeGame(i: number, title: string, source: string, platform: string, wi
   };
 }
 
+const phone = { on: false, error: "", networks: [{ ip: "192.168.1.20", name: "Wi-Fi" }, { ip: "10.0.0.4", name: "Ethernet" }], ask: null as { id: string; name: string } | null, phones: [] as { id: string; name: string; seen: number }[] };
+if (typeof window !== "undefined") Object.assign(window, { __phone: phone, __emit: emit });
 const many = typeof location !== "undefined" && location.search.includes("many");
 let games: Game[] = TITLES.map(([t, s, p], i) => makeGame(i, t, s, p, i % 4 !== 3));
 if (many) {
@@ -102,7 +104,7 @@ async function loadReal() {
 const made = typeof location !== "undefined" && location.search.includes("made");
 let settings: Settings = {
   scanners: { steam: true, epic: true, gog: true, xbox: true, ea: true, ubisoft: true, battlenet: true, amazon: true, riot: true, itch: true, emulators: true },
-  indieFolders: [], childLock: false, raUser: "", raKey: "", achievementAlerts: true, batteryAlerts: true, emulatorsDir: "", launchStyle: (new URLSearchParams(location.search).get("launch") ?? "disc") as Settings["launchStyle"], deviceLooks: made ? { all: { color: "#e63946", stickers: [{ id: "1", s: "ghost", x: 18, y: 40, r: -10, k: 0.2 }, { id: "2", s: "crown", x: 82, y: 45, r: 10, k: 0.2 }, { id: "3", s: "gg", x: 9, y: 150, r: 0, k: 0.12 }, { id: "4", s: "star", x: 88, y: 140, r: 8, k: 0.12 }] } } : {}, boxSounds: true,
+  indieFolders: [], childLock: false, raUser: "", raKey: "", achievementAlerts: true, batteryAlerts: true, emulatorsDir: "", launchStyle: (new URLSearchParams(location.search).get("launch") ?? "disc") as Settings["launchStyle"], deviceLooks: made ? { all: { color: "#e63946", stickers: [{ id: "1", s: "ghost", x: 18, y: 40, r: -10, k: 0.2 }, { id: "2", s: "crown", x: 82, y: 45, r: 10, k: 0.2 }, { id: "3", s: "gg", x: 9, y: 150, r: 0, k: 0.12 }, { id: "4", s: "star", x: 88, y: 140, r: 8, k: 0.12 }] } } : {}, boxSounds: true, boost: false, boostApps: [],
   collections: made ? [{ id: "a", name: "ألعاب قصيرة", color: "#2a9d8f", icon: "bolt", games: [1, 2, 3, 4, 5, 6] }, { id: "b", name: "ألعاب نلعبها مع الأصحاب كل ليلة خميس", games: [7, 8] }, { id: "c", name: "فاضية", games: [] }] : [], accentColor: "#5ab0ff", animationSpeed: 1, showPerf: true, autostart: false,
   fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
@@ -294,6 +296,12 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
     case "perf_stats": return { cpu: 8 + Math.random() * 20, gpu: 3 + Math.random() * 10, ramUsed: 9.4 * 1024 ** 3, ramTotal: 32 * 1024 ** 3 };
     case "open_data_dir": case "set_fullscreen": case "show_window": case "mute_game": return null;
     case "save_media": return args.path ?? null;
+    case "open_apps": return [{ name: "Google Chrome", path: "C:\\Chrome\\chrome.exe", mb: 1249 }, { name: "Telegram Desktop", path: "C:\\Telegram\\Telegram.exe", mb: 276 }, { name: "Discord", path: "C:\\Discord\\Discord.exe", mb: 410 }];
+    case "phone_state": return { ...phone, qr: phone.on && args.pairing ? { size: 33, bits: Array.from({ length: 33 * 33 }, (_, i) => ((i * 7919) % 5 < 2 ? "1" : "0")).join("") } : null, address: phone.on ? "http://192.168.1.20:8791" : "" };
+    case "phone_set": phone.on = !!args.on; return null;
+    case "phone_answer": if (args.yes && phone.ask) phone.phones.push({ id: phone.ask.id, name: phone.ask.name, seen: Date.now() / 1000 }); phone.ask = null; return null;
+    case "phone_forget": phone.phones = phone.phones.filter((p) => p.id !== args.id); return null;
+    case "phone_typing": (globalThis as { __typing?: unknown }).__typing = args; return null;
     case "hdr_state": return { supported: true, on: !!(globalThis as { __hdr?: boolean }).__hdr };
     case "set_hdr": (globalThis as { __hdr?: boolean }).__hdr = !!args.on; return { supported: true, on: !!args.on };
     case "gamebar_button": return (globalThis as { __gb?: boolean }).__gb ?? true;

@@ -56,6 +56,20 @@ export interface ManualGameInput {
 /** Windows HDR on the connected screens. */
 export interface HdrState { supported: boolean; on: boolean }
 
+/** A program that is open now (boost.rs). */
+export interface OpenApp { name: string; path: string; mb: number }
+
+/** The phone page (phone.rs). */
+export interface PhoneInfo {
+  on: boolean;
+  error: "" | "port" | "network";
+  address: string;
+  networks: { ip: string; name: string }[];
+  qr: { size: number; bits: string } | null; // "1" = dark
+  ask: { id: string; name: string } | null; // a phone waiting to be let in
+  phones: { id: string; name: string; seen: number }[];
+}
+
 export const api = {
   /** Full cover (back | spine | front): from a file, a link or pasted bytes; nothing = remove. */
   setWrap: (id: number, src: { path?: string; url?: string; data?: string }) =>
@@ -71,6 +85,12 @@ export const api = {
   setBooklet: (id: number, pick: string | null) => call<BookletData>("set_booklet", { id, pick }),
   lockKids: (on: boolean, pin?: string) => call<Settings>("lock_kids", { on, pin: pin ?? null }),
   quitApp: () => call<void>("quit_app"),
+  openApps: () => call<OpenApp[]>("open_apps"),
+  phoneState: (pairing: boolean, ip?: string) => call<PhoneInfo>("phone_state", { pairing, ip: ip ?? null }),
+  phoneSet: (on: boolean) => call<void>("phone_set", { on }),
+  phoneAnswer: (id: string, yes: boolean) => call<void>("phone_answer", { id, yes }),
+  phoneForget: (id: string) => call<void>("phone_forget", { id }),
+  phoneTyping: (f: { label: string; value: string } | null) => call<void>("phone_typing", { label: f?.label ?? null, value: f?.value ?? null }),
   raCheck: (user: string, key: string) => call<string>("ra_check", { user, key }),
   listGames: () => call<Game[]>("list_games"),
   updateGame: (game: Game) => call<Game>("update_game", { game }),

@@ -51,6 +51,7 @@ import { AddGame } from "./components/AddGame";
 import { IndieReview } from "./components/IndieReview";
 import { OnScreenKeyboard } from "./components/OnScreenKeyboard";
 import { SelectList } from "./components/SelectList";
+import { startPhone } from "./lib/phone";
 import { glowColor } from "./lib/color";
 import { listenDrop, pickFile } from "./lib/files";
 import { gamesCount, jumpIndex, jumpLabel, visibleGames } from "./lib/library";
@@ -68,7 +69,7 @@ const DEFAULT_SETTINGS: Settings = {
   intro: true, homeScreen: true, updateUrl: "",
   music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc",
   language: "ar", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop",
-  homeLayout: "arc", homeTop: 20, homeSize: 0.58, homeBg: "logo", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, homeLogoDim: 0.35, homeLive: true, hdrGames: false, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [], keyBindings: {},
+  homeLayout: "arc", homeTop: 20, homeSize: 0.58, homeBg: "logo", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, homeLogoDim: 0.35, homeLive: true, hdrGames: false, boost: false, boostApps: [], musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [], keyBindings: {},
 };
 
 // UI state that survives restarts (view choices only; library data lives in SQLite).
@@ -247,6 +248,11 @@ export default function App() {
       onEvent<{ id: number; items: Achievement[] }>("achievement-unlocked", (u) => { forgetExtras(u.id); setUnlocks((q) => [...q, u]); }),
       onEvent<{ id: number; message: string }>("launch-error", ({ message }) => { setRunning(null); setZoom(null); toast(message, true); }),
       onEvent("library-changed", () => reload()),
+      onEvent("boost-closing", () => toast("وضع الأداء: جارٍ قفل البرامج…")),
+      onEvent<{ opened: number; left: string[] }>("boost-back", ({ opened, left }) => {
+        if (opened) toast("وضع الأداء: رجعت البرامج");
+        if (left.length) toast(`ما انقفلت قبل اللعبة: ${left.join("، ")}`, true);
+      }),
       // Guide / Home: the quick menu (back to the game, close it, power).
       onEvent("guide-pressed", () => setOverlay("guide")),
       onEvent<{ id: string; pressed: string[] }>("ps-pad", (p) => setNativePad(p.id, p.pressed)),
@@ -441,6 +447,10 @@ export default function App() {
     } catch (e) { hush(); setZoom(null); play("error"); toast(`تعذّر التشغيل: ${e}`, true); }
     finally { launching.current = false; window.removeEventListener("blur", hush); }
   }, [toast, launchStyle]);
+  // The phone page: its buttons, its typing, and the games it starts.
+  const fromPhone = useRef<(id: number) => void>(() => {});
+  fromPhone.current = (id) => { launch(games.find((g) => g.id === id)); };
+  useEffect(() => startPhone((id) => fromPhone.current(id)), []);
   // Nothing else is pressed meanwhile; B goes straight on to the game.
   useActions((a) => { if (a === "b" && skipLaunch.current) { skipLaunch.current(); setZoom((z) => z && { ...z, style: "off" }); } return IGNORED; }, zoom !== null && !zoom.leaving);
 

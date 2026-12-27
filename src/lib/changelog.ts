@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.7.0",
+    ar: ["التحكم من الجوال.", "وضع الأداء: يقفل برامج تختارها وقت اللعب.", "إصلاحات بسيطة."],
+    en: ["Control from your phone.", "Performance mode: closes the programs you choose while you play.", "Small fixes."],
+  },
+  {
     version: "1.6.1",
     ar: ["مجلد «إضافة مجلد» في شاشة المنصات، لتسوية مجلداتك بسهولة."],
     en: ["\"Add a folder\" on the platform screen, to make your own folders easily."],

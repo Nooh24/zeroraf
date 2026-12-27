@@ -1,12 +1,15 @@
 // On-screen keyboard for controller users. Opened through `editWithKeyboard()`
 // for any text input; it writes back into the input so React state updates.
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { IGNORED, useActions } from "../input/input";
 import { setNativeValue } from "../input/focusNav";
 import { ButtonGlyph } from "./ButtonGlyph";
 
 interface OskRequest {
+  id: number;
+  /** A password: never shown to the phone. */
+  secret: boolean;
   value: string;
   label: string;
   onChange: (v: string) => void;
@@ -15,11 +18,28 @@ interface OskRequest {
 
 let current: OskRequest | null = null;
 const subs = new Set<() => void>();
+let nextId = 1;
 function set(r: OskRequest | null) { current = r; subs.forEach((s) => s()); }
+
+/** The open keyboard, for typing from the phone. */
+export const openField = () => current;
+export function onKeyboard(l: () => void): () => void { subs.add(l); return () => { subs.delete(l); }; }
+export function writeKeyboard(value: string) {
+  if (!current) return;
+  set({ ...current, value });
+  current.onChange(value);
+}
+export function closeKeyboard() {
+  const c = current;
+  set(null);
+  c?.onClose();
+}
 
 /** Open the keyboard for an existing <input>/<textarea>. */
 export function editWithKeyboard(el: HTMLInputElement | HTMLTextAreaElement) {
   set({
+    id: nextId++,
+    secret: el instanceof HTMLInputElement && el.type === "password",
     value: el.value,
     label: el.getAttribute("aria-label") ?? el.placeholder ?? "",
     onChange: (v) => setNativeValue(el, v),
@@ -28,7 +48,7 @@ export function editWithKeyboard(el: HTMLInputElement | HTMLTextAreaElement) {
 }
 /** Open the keyboard with a callback (used by the search screen). */
 export function openKeyboard(value: string, label: string, onChange: (v: string) => void, onClose: () => void = () => {}) {
-  set({ value, label, onChange, onClose });
+  set({ id: nextId++, secret: false, value, label, onChange, onClose });
 }
 
 const LAYOUTS: Record<"en" | "ar", string[][]> = {
@@ -50,26 +70,27 @@ const SPECIAL = ["⇧", "space", "⌫", "lang", "done"] as const;
 export function OnScreenKeyboard() {
   const req = useSyncExternalStore((l) => { subs.add(l); return () => subs.delete(l); }, () => current);
   if (!req) return null;
-  return <Keyboard key={req.label + req.value.length} req={req} />;
+  return <Keyboard key={req.id} req={req} />;
 }
 
 function Keyboard({ req }: { req: OskRequest }) {
-  const [value, setValue] = useState(req.value);
+  const value = req.value;
   const [lang, setLang] = useState<"en" | "ar">(/[\u0600-\u06FF]/.test(req.value) ? "ar" : "en");
   const [shift, setShift] = useState(false);
   const [pos, setPos] = useState<[number, number]>([1, 0]);
-  const valueRef = useRef(value);
   const rows = [...LAYOUTS[lang], [...SPECIAL]];
 
-  const update = (v: string) => { valueRef.current = v; setValue(v); req.onChange(v); };
-  const close = () => { set(null); req.onClose(); };
+  // Always the newest text, also when two keys come before the next drawing.
+  const text = () => current?.value ?? value;
+  const update = writeKeyboard;
+  const close = closeKeyboard;
   const press = (k: string) => {
-    if (k === "⌫") return update(valueRef.current.slice(0, -1));
-    if (k === "space") return update(valueRef.current + " ");
+    if (k === "⌫") return update(text().slice(0, -1));
+    if (k === "space") return update(text() + " ");
     if (k === "⇧") return setShift((s) => !s);
     if (k === "lang") return setLang((l) => (l === "en" ? "ar" : "en"));
     if (k === "done") return close();
-    update(valueRef.current + (shift ? k.toUpperCase() : k));
+    update(text() + (shift ? k.toUpperCase() : k));
     if (shift) setShift(false);
   };
 

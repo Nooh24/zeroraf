@@ -93,6 +93,8 @@ export function useActions(handler: Handler, active = true, layer = 1) {
 
 /** Fire an action programmatically (e.g. from mouse clicks on hint buttons). */
 export function fireAction(a: Action) { dispatch(a); }
+/** A button pressed on the phone page: like a controller's. */
+export function pressAction(a: Action) { enterPadMode(); dispatch(a); }
 
 // ---------------------------------------------------------------------------
 // Controller style (drives which glyphs the hint bar shows)

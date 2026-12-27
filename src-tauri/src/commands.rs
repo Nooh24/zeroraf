@@ -910,6 +910,44 @@ pub fn power(action: String) -> R<()> {
     }
 }
 
+/// Programs open now, for the performance mode's list.
+#[tauri::command]
+pub async fn open_apps(app: AppHandle) -> R<Vec<crate::boost::OpenApp>> {
+    blocking(&app, |_| Ok(crate::boost::open_apps())).await
+}
+
+// ---------------------------------------------------------------------------
+// The phone (see phone.rs)
+
+/// `pairing`: the page with the code to scan is open. `ip`: the address to
+/// put in it when the PC has more than one.
+#[tauri::command]
+pub async fn phone_state(app: AppHandle, pairing: bool, ip: Option<String>) -> R<crate::phone::Info> {
+    blocking(&app, move |app| Ok(crate::phone::info(app, pairing, ip))).await
+}
+
+#[tauri::command]
+pub async fn phone_set(app: AppHandle, on: bool) -> R<()> {
+    blocking(&app, move |app| crate::phone::set(app, on)).await
+}
+
+/// Let the phone that asked in, or not.
+#[tauri::command]
+pub fn phone_answer(id: String, yes: bool) {
+    crate::phone::answer(&id, yes);
+}
+
+#[tauri::command]
+pub fn phone_forget(app: AppHandle, id: String) -> R<()> {
+    crate::phone::forget(&app, &id)
+}
+
+/// The text field being filled on the screen, for typing from the phone.
+#[tauri::command]
+pub fn phone_typing(label: Option<String>, value: Option<String>) {
+    crate::phone::typing(label, value);
+}
+
 #[tauri::command]
 pub fn show_window(app: AppHandle) -> R<()> {
     crate::show_main_window(&app);

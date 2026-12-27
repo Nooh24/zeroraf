@@ -149,7 +149,10 @@ export interface Settings {
   homeLogoDim: number; // the same for the logo picture
   homeLive: boolean; // the logo picture moves
   hdrGames: boolean; // Windows HDR on while a game runs
+  boost: boolean; // performance mode: close these programs while a game runs
+  boostApps: BoostApp[];
 }
+export interface BoostApp { name: string; path: string }
 
 export type SoundPack = "classic" | "soft" | "retro" | "crystal" | "wood" | "space";
 /** The platform folders: covers on an arc, or arcade machines. */

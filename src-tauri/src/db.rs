@@ -635,6 +635,21 @@ pub fn logo_background(conn: &Connection) {
     let _ = conn.execute("INSERT INTO settings (key, value) VALUES ('home_rev', '1')", []);
 }
 
+/// A small value kept beside the settings (what the settings page must not
+/// write back from an old copy).
+pub fn get_value(conn: &Connection, key: &str) -> Option<String> {
+    conn.query_row("SELECT value FROM settings WHERE key=?1", [key], |r| r.get(0)).ok()
+}
+
+pub fn set_value(conn: &Connection, key: &str, value: &str) -> DbResult<()> {
+    conn.execute(
+        "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        [key, value],
+    )
+    .map_err(e)?;
+    Ok(())
+}
+
 pub fn get_settings(conn: &Connection) -> Settings {
     conn.query_row("SELECT value FROM settings WHERE key='app'", [], |r| r.get::<_, String>(0))
         .ok()

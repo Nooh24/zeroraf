@@ -173,6 +173,8 @@ const PAGES: Page[] = [
     title: { ar: "أثناء اللعب", en: "While playing" },
     body: {
       ar: [
+        "وضع الأداء (الإعدادات ← عام): يقفل برامج تختارها أنت قبل اللعبة، ويرجّعها بعدها.",
+        "التحكم من الجوال (الإعدادات ← الجوال): صوّر الرمز ووافق على الجوال، وبعدها تشغّل الألعاب وتتنقل وتكتب منه.",
         "Select + Start معاً (أو H في الكيبورد) يفتح القائمة السريعة، حتى وأنت داخل اللعبة. تقدر تخليها بزر Xbox / PS من الإعدادات ← الشكل والصوت. القائمة فيها: الرجوع للعبة، أو إغلاقها، أو تصفح ARCADE N&H وهي شغالة، أو سكون الجهاز أو إعادة تشغيله أو إطفاؤه.",
         "تذكير الراحة (الإعدادات ← عام): إشعار بعد مدة لعب تختارها. إذا كان «عدم الإزعاج» يعمل تلقائياً أثناء الألعاب في Windows، تجد الإشعار في مركز الإشعارات؛ أوقفه من إعدادات Windows ← النظام ← الإشعارات ليظهر فوق اللعبة.",
         "بطارية كل يد تحكم متصلة تظهر أعلى الشاشة بجانب الساعة، ويجيك إشعار في زاوية الشاشة عند 20% وعند اكتمال الشحن (الإعدادات ← الشكل والصوت).",
@@ -180,6 +182,8 @@ const PAGES: Page[] = [
         "Discord: فعّل «يلعب الآن» وأضف Application ID ليرى أصحابك ما تلعبه.",
       ],
       en: [
+        "Performance mode (Settings → General): closes the programs you choose before a game, and opens them after it.",
+        "Control from your phone (Settings → Phone): scan the code and allow the phone, then start games, move around and type from it.",
         "Select + Start together (or H on the keyboard) opens the quick menu, even from inside a game; Settings can switch it to the Xbox / PS button. It offers: back to the game, close it, browse ARCADE N&H while it runs, or sleep, restart or shut down the PC.",
         "Break reminder (Settings → General): a notification after a play time you choose. If Windows turns on Do Not Disturb during games, the reminder goes to the notification centre; turn that off in Windows Settings → System → Notifications to see it over the game.",
         "Every connected controller's battery shows at the top, next to the clock. A notice appears in the corner of the screen at 20% and when fully charged (Settings → Look & sound).",

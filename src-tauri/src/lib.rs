@@ -19,12 +19,14 @@ mod emudl;
 mod guide;
 mod hdr;
 mod backup;
+mod boost;
 mod icons;
 mod launcher;
 mod models;
 mod notice;
 mod paths;
 mod perf;
+mod phone;
 mod scanners;
 mod sgdb;
 #[cfg(test)]
@@ -139,6 +141,10 @@ pub fn run() {
             guide::spawn(app.handle().clone());
             dualsense::spawn(app.handle().clone());
             battery::spawn(app.handle().clone());
+            // Programs closed for a game that was cut off (the PC or the app stopped).
+            let handle = app.handle().clone();
+            std::thread::spawn(move || boost::after_game(&handle));
+            phone::resume(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -224,10 +230,16 @@ pub fn run() {
             commands::booklet_options,
             commands::set_booklet,
             commands::ra_check,
+            commands::open_apps,
+            commands::phone_state,
+            commands::phone_set,
+            commands::phone_answer,
+            commands::phone_forget,
+            commands::phone_typing,
         ])
         .build(tauri::generate_context!())
         .expect("error while running ZERORAF")
-        .run(|_, event| {
+        .run(|app, event| {
             // Kids lock: the window stays open (Alt+F4, the close button).
             if let tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::CloseRequested { api, .. }, .. } = &event {
                 if label == "main" && commands::CHILD_LOCK.load(std::sync::atomic::Ordering::Relaxed) {
@@ -238,6 +250,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 audio::restore();
                 hdr::restore();
+                boost::after_game(app);
                 std::thread::sleep(std::time::Duration::from_millis(300));
             }
         });

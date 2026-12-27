@@ -211,6 +211,8 @@ pub struct Settings {
     pub home_bg_dim: f64,
     /// The same for the logo picture ("logo"), which has its own amount.
     pub home_logo_dim: f64,
+    /// The logo picture on the platform screen moves.
+    pub home_live: bool,
     /// Turn Windows HDR on while any game runs (a game can choose otherwise).
     pub hdr_games: bool,
     /// Background music: "platform" (a tune per platform) or one style everywhere.
@@ -254,6 +256,9 @@ pub struct Settings {
     pub box_sounds: bool,
     /// The user's own folders of games: { id, name, color, games }.
     pub collections: Vec<serde_json::Value>,
+    /// Performance mode: close these programs before a game, open them after it.
+    pub boost: bool,
+    pub boost_apps: Vec<crate::boost::BoostApp>,
 }
 
 /// One platform folder's look on the platform screen. Empty = default.
@@ -324,6 +329,7 @@ impl Default for Settings {
             home_bg_y: 40.0,
             home_bg_dim: 0.55,
             home_logo_dim: 0.35,
+            home_live: true,
             hdr_games: false,
             music_style: "platform".into(),
             folders: HashMap::new(),
@@ -345,6 +351,8 @@ impl Default for Settings {
             device_looks: HashMap::new(),
             box_sounds: true,
             collections: vec![],
+            boost: false,
+            boost_apps: vec![],
             scanners: HashMap::new(),
             indie_folders: vec![],
             accent_color: "#5ab0ff".into(),

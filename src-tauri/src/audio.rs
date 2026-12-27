@@ -54,6 +54,52 @@ pub fn restore() {
     set_muted(HashSet::new(), false);
 }
 
+/// The PC's own volume (0..1) and whether it is muted.
+#[cfg(windows)]
+pub fn master() -> Option<(f32, bool)> {
+    with_master(|v| unsafe { Ok((v.GetMasterVolumeLevelScalar()?, v.GetMute()?.as_bool())) }).ok()
+}
+
+/// Change the PC's volume and / or mute it.
+#[cfg(windows)]
+pub fn set_master(level: Option<f32>, mute: Option<bool>) {
+    let r = with_master(|v| unsafe {
+        if let Some(l) = level {
+            v.SetMasterVolumeLevelScalar(l.clamp(0.0, 1.0), std::ptr::null())?;
+        }
+        if let Some(m) = mute {
+            v.SetMute(m, std::ptr::null())?;
+        }
+        Ok(())
+    });
+    if let Err(e) = r {
+        log::warn!("volume: {e}");
+    }
+}
+
+#[cfg(windows)]
+fn with_master<T>(f: impl FnOnce(&windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume) -> windows::core::Result<T>) -> windows::core::Result<T> {
+    use windows::Win32::Media::Audio::*;
+    use windows::Win32::System::Com::*;
+    unsafe {
+        let ours = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
+        let out = (|| {
+            let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+            let v = en.GetDefaultAudioEndpoint(eRender, eMultimedia)?.Activate::<Endpoints::IAudioEndpointVolume>(CLSCTX_ALL, None)?;
+            f(&v)
+        })();
+        if ours {
+            CoUninitialize();
+        }
+        out
+    }
+}
+
+#[cfg(not(windows))]
+pub fn master() -> Option<(f32, bool)> { None }
+#[cfg(not(windows))]
+pub fn set_master(_: Option<f32>, _: Option<bool>) {}
+
 #[cfg(windows)]
 fn apply(pids: &HashSet<u32>, mute: bool) -> windows::core::Result<()> {
     use windows::core::Interface;

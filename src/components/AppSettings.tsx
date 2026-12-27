@@ -17,12 +17,14 @@ import type { ShelfLayout, SoundPack } from "../types";
 import { FONTS_AR, FONTS_EN } from "../lib/fonts";
 import { MUSIC_STYLES, configureMusic, playMusic } from "../lib/music";
 import { EmulatorsPage } from "./Emulators";
+import { PhonePage } from "./PhonePage";
+import { BoostApps } from "./BoostApps";
 import { HelpPages } from "./Help";
 import { WhatsNew } from "./WhatsNew";
 import { APP_VERSION, CHANGELOG } from "../lib/changelog";
 import { BUILT_IN, applyLook, isActive, lookOf } from "../lib/themes";
 
-export const TABS = ["عام", "الشكل والصوت", "المنصات", "المجلدات", "المحاكيات", "الأغلفة", "البيانات", "التحديثات", "التعليمات"] as const;
+export const TABS = ["عام", "الشكل والصوت", "المنصات", "المجلدات", "المحاكيات", "الأغلفة", "الجوال", "البيانات", "التحديثات", "التعليمات"] as const;
 export type Tab = (typeof TABS)[number];
 
 const SCANNERS: [string, string][] = [
@@ -137,6 +139,8 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
           <Toggle label="شاشة المنصات عند التشغيل (PC، Xbox، PS1…PS5…)" checked={s.homeScreen} onChange={(v) => set("homeScreen", v)} />
           <Toggle label="انترو التشغيل (صورة وصوت)" checked={s.intro} onChange={(v) => set("intro", v)} />
           <Toggle label="تصغير ARCADE N&H أثناء اللعب" checked={s.minimizeOnLaunch} onChange={(v) => set("minimizeOnLaunch", v)} />
+          <Toggle label="وضع الأداء: يقفل برامج تختارها قبل اللعبة، ويرجّعها بعدها" checked={!!s.boost} onChange={(v) => set("boost", v)} />
+          {s.boost && <BoostApps value={s.boostApps ?? []} onChange={(v) => set("boostApps", v)} toast={toast} />}
           <Toggle label="اسأل «من يلعب؟» عند التشغيل (إذا كان هناك أكثر من ملف شخصي)" checked={s.askProfile} onChange={(v) => set("askProfile", v)} />
           <Toggle label="إظهار «يلعب الآن» في Discord" checked={s.discord} onChange={(v) => set("discord", v)} />
           {s.discord && (
@@ -225,6 +229,7 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
         </section>
       )}
 
+      {tab === "الجوال" && <PhonePage toast={toast} />}
       {tab === "البيانات" && <DataTab toast={toast} />}
       {tab === "التعليمات" && <HelpPages />}
       {tab === "التحديثات" && <UpdateTab url={s.updateUrl} onUrl={(v) => set("updateUrl", v)} toast={toast} />}

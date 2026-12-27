@@ -1,6 +1,6 @@
 [package]
 name = "zeroraf"
-version = "1.6.1"
+version = "1.7.0"
 description = "ZERORAF - a controller-first game launcher for Windows"
 edition = "2021"
 authors = ["Nooh24", "KIRA"]
@@ -39,10 +39,14 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 # Emulator downloads: .7z archives and their checksums.
 sevenz-rust2 = { version = "0.30", default-features = false }
 sha2 = "0.11"
+# The phone page: reading requests, random keys and the code to scan.
+httparse = "1"
+getrandom = "0.3"
+qrcode = { version = "0.14", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"
-windows = { version = "0.62", features = ["Win32_Media_Audio", "Win32_System_Com", "Win32_Foundation", "Gaming_Input", "Devices_Power", "System_Power", "Foundation_Collections"] }
+windows = { version = "0.62", features = ["Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_Foundation", "Gaming_Input", "Devices_Power", "System_Power", "Foundation_Collections"] }
 windows-sys = { version = "0.59", features = [
   "Win32_Foundation",
   "Win32_Devices_Display",
@@ -57,6 +61,9 @@ windows-sys = { version = "0.59", features = [
   "Win32_System_Power",
   "Win32_Security",
   "Win32_Storage_FileSystem",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_Ndis",
+  "Win32_Networking_WinSock",
 ] }
 
 [profile.release]

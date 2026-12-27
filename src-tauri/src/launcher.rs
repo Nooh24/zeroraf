@@ -67,6 +67,9 @@ pub fn launch(app: &AppHandle, id: i64) -> Result<(), String> {
             if !game.pre_script.trim().is_empty() {
                 run_script(&game.pre_script, &game.work_dir)?;
             }
+            if settings.boost {
+                crate::boost::before_game(&app2, &settings.boost_apps, &game, emu.as_ref());
+            }
             if let Some(on) = crate::hdr::wanted(&game.hdr, settings.hdr_games) {
                 if crate::hdr::for_game(on) {
                     // The screen blinks while it switches; games look for HDR when they start.
@@ -107,6 +110,7 @@ pub fn launch(app: &AppHandle, id: i64) -> Result<(), String> {
         };
         if last {
             crate::hdr::restore();
+            crate::boost::after_game(&app2);
         }
     });
     Ok(())
