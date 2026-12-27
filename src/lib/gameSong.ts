@@ -21,6 +21,30 @@ async function songsOf(id: number): Promise<GameSongs> {
 }
 export const forgetSongs = (id: number) => { kept.delete(id); };
 
+// The first clips of the games next to the selected one, loaded ahead.
+const ready = new Map<string, HTMLAudioElement>();
+const READY = 4;
+function prepare(url: string) {
+  const src = fileUrl(url);
+  if (!src || ready.has(src)) return;
+  const a = new Audio();
+  a.preload = "auto";
+  a.src = src;
+  ready.set(src, a);
+  for (const [k, old] of ready) {
+    if (ready.size <= READY) break;
+    ready.delete(k);
+    old.removeAttribute("src");
+    old.load(); // stops its download
+  }
+}
+function take(url: string): HTMLAudioElement {
+  const src = fileUrl(url) ?? "";
+  const a = ready.get(src);
+  ready.delete(src);
+  return a && !a.error ? a : new Audio();
+}
+
 let volume = 0.35;
 let playing: Player | null = null;
 /** Follows the music volume in the settings; 0 = music is off. */
@@ -28,7 +52,7 @@ export function setClipVolume(v: number) { volume = Math.max(0, Math.min(1, v));
 
 /** One list of clips, each fading into the next, until stopped. */
 class Player {
-  private a = new Audio();
+  private a: HTMLAudioElement;
   private i = 0;
   private level = 0;
   private timer = 0;
@@ -38,6 +62,7 @@ class Player {
   private heard = false;
 
   constructor(private songs: Song[], private onSong: (s: Song | null) => void, private loop = true, private loud = 0) {
+    this.a = take(songs[0].url);
     this.a.preload = "auto";
     this.a.addEventListener("playing", () => {
       if (this.gone || this.stopping) return;
@@ -64,7 +89,9 @@ class Player {
   private load() {
     this.level = 0;
     this.a.volume = 0;
-    this.a.src = fileUrl(this.songs[this.i].url) ?? "";
+    const src = fileUrl(this.songs[this.i].url) ?? "";
+    if (this.a.src !== src) this.a.src = src;
+    else if (this.a.ended) this.a.currentTime = 0;
     if (this.front()) this.play();
   }
   private play() {
@@ -127,14 +154,27 @@ function start(songs: Song[], onSong: (s: Song | null) => void, loop = true, lou
   return (playing = new Player([...songs], onSong, loop, loud));
 }
 
-/** Play a game's music after a short wait. Returns what stops it. */
-export function playGameSong(game: Game, onSong: (s: Song | null) => void): () => void {
+/** Look up the neighbours one by one; the first two also get their clip loaded. */
+async function getReady(near: Game[], off: () => boolean) {
+  for (const [n, g] of near.entries()) {
+    if (off()) return;
+    try {
+      const d = await songsOf(g.id);
+      if (!off() && n < 2 && d.songs.length) prepare(d.songs[0].url);
+    } catch { return; } // offline
+  }
+}
+
+/** Play a game's music after a short wait, then get its neighbours' ready.
+ *  Returns what stops it. */
+export function playGameSong(game: Game, onSong: (s: Song | null) => void, near: Game[] = []): () => void {
   let off = false;
   let player: Player | null = null;
   const t = window.setTimeout(async () => {
     try {
       const d = await songsOf(game.id);
       if (!off && d.songs.length) player = start(d.songs, onSong);
+      await getReady(near, () => off || document.hidden);
     } catch { /* offline: the usual music goes on */ }
   }, WAIT);
   return () => { off = true; clearTimeout(t); player?.stop(); };

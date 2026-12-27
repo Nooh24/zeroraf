@@ -3,6 +3,7 @@
 import type { Game, SortMode } from "../types";
 import type { FilterKind } from "../components/MainMenu";
 import { platformGroup } from "./platforms";
+import { isArabic } from "./tidy";
 import { inCollection, isMine } from "./collections";
 
 const collator = new Intl.Collator(["en", "ar"], { sensitivity: "base", numeric: true });
@@ -20,6 +21,7 @@ export function visibleGames(all: Game[], filter: FilterKind, sort: SortMode, sh
   const q = normalize(query);
   let list = all.filter((g) => g.mergedInto === null && g.installed && (showHidden || !g.hidden));
   if (filter === "favorites") list = list.filter((g) => g.favorite);
+  else if (filter === "arabic") list = list.filter(isArabic);
   else if (filter === "recent") list = list.filter((g) => g.lastPlayed > 0);
   else if (filter.startsWith("platform:")) {
     const p = filter.slice(9);

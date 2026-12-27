@@ -7,6 +7,8 @@ import { StatsScreen } from "./components/StatsScreen";
 import { ProfilePicker } from "./components/ProfilePicker";
 import { configureMusic, playMusic, stopMusic } from "./lib/music";
 import { playGameSong } from "./lib/gameSong";
+import { ArabicPanel, ProgramsPanel } from "./components/Tidy";
+import { askLater, programs } from "./lib/tidy";
 import { SongPicker } from "./components/SongPicker";
 import { configureRumble, rumble } from "./lib/rumble";
 import { setLanguage } from "./lib/i18n";
@@ -58,10 +60,10 @@ import { glowColor } from "./lib/color";
 import { listenDrop, pickFile } from "./lib/files";
 import { gamesCount, jumpIndex, jumpLabel, visibleGames } from "./lib/library";
 
-const LOCKED_OVERLAYS = new Set<string>(["game", "cover", "app", "add", "indie", "customize", "layout", "theme", "collections", "device", "song"]);
+const LOCKED_OVERLAYS = new Set<string>(["game", "cover", "app", "add", "indie", "customize", "layout", "theme", "collections", "device", "song", "programs", "arabic"]);
 // The game's music stops for these: they play sounds or tunes of their own.
 const QUIET_OVERLAYS = new Set<string>(["app", "theme", "song", "game", "cover"]);
-type Overlay = null | "feedback" | "quit" | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "layout" | "theme" | "guide" | "collections" | "device" | "song";
+type Overlay = null | "feedback" | "quit" | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "layout" | "theme" | "guide" | "collections" | "device" | "song" | "programs" | "arabic";
 type View = "loading" | "intro" | "home" | "boot" | "shelf";
 interface Toast { id: number; msg: string; error?: boolean }
 
@@ -394,6 +396,10 @@ export default function App() {
   syncCollections(settings.collections, games);
   // Kids profile: games marked "adults only" are left out everywhere.
   const shown = useMemo(() => (kidsMode ? games.filter((g) => !g.adult) : games), [games, kidsMode]);
+  // Programs among the games: asked about once, then only from the menu.
+  const [askedPrograms, setAskedPrograms] = useState(0);
+  const newPrograms = useMemo(() => (loaded && !kidsMode && !settings.childLock ? programs(games, true) : []), [loaded, kidsMode, settings.childLock, games, askedPrograms]);
+  const laterPrograms = () => { askLater(newPrograms.map((g) => g.id)); setAskedPrograms((n) => n + 1); };
   const list = useMemo(() => visibleGames(shown, filter, sort, showHidden && !kidsMode, query), [shown, filter, sort, showHidden, kidsMode, query, settings.collections]);
   // A collection that is gone (or came with older settings) leaves no empty shelf behind.
   useEffect(() => {
@@ -416,7 +422,8 @@ export default function App() {
   const songOn = settings.music && settings.gameMusic !== false && loaded && view === "shelf" && (running === null || browsing) && !(overlay && QUIET_OVERLAYS.has(overlay));
   useEffect(() => {
     if (!songOn || !game) return;
-    return playGameSong(game, setSong);
+    const near = [list[index + 1], list[index - 1], list[index + 2], list[index - 2]].filter(Boolean) as Game[];
+    return playGameSong(game, setSong, near);
   }, [songOn, game?.id, game?.title]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const select = useCallback((i: number) => {
@@ -645,6 +652,13 @@ export default function App() {
           )}
         </div>
       )}
+      {!update && newPrograms.length > 0 && !overlay && !news && !runningGame && (view === "home" || view === "shelf") && (
+        <div className="update-banner">
+          <span>{newPrograms.length === 1 ? "لقينا برنامج بين ألعابك" : "لقينا برامج بين ألعابك"}</span>
+          <button onClick={() => { laterPrograms(); setOverlay("programs"); }}>راجعها</button>
+          <button className="ghost" onClick={laterPrograms}>لاحقاً</button>
+        </div>
+      )}
 
       {view === "shelf" && <>
       {/* Default backdrop: slow-moving light in the focused game's colours.
@@ -696,7 +710,7 @@ export default function App() {
       </>}
 
       {overlay === "menu" && (
-        <MainMenu filter={filter} sort={sort} showHidden={showHidden} platforms={platforms} collections={settings.collections ?? []} onCollections={() => { setCollection(null); setOverlay("collections"); }} onDevice={() => setOverlay("device")} scanning={scanning}
+        <MainMenu filter={filter} sort={sort} showHidden={showHidden} platforms={platforms} collections={settings.collections ?? []} onCollections={() => { setCollection(null); setOverlay("collections"); }} onDevice={() => setOverlay("device")} onArabic={() => setOverlay("arabic")} onPrograms={() => setOverlay("programs")} scanning={scanning}
           onFilter={(f) => { setFilter(f); if (view === "home") setView("shelf"); }} onSort={setSort}
           onHome={goHome} onShowHidden={setShowHidden} onClose={() => setOverlay(null)}
           onRandom={randomPick} onStats={() => setOverlay("stats")} onProfiles={() => setOverlay("profiles")}
@@ -734,6 +748,8 @@ export default function App() {
           art={(() => { const g = [...games].filter((x) => x.background).sort((a, b) => b.lastPlayed - a.lastPlayed)[0]; return g ? fileUrl(g.background, g.updatedAt) : null; })()} />
       )}
       {overlay === "collections" && <CollectionsPanel settings={settings} games={shown} start={collection} onApply={applySettings} onClose={() => setOverlay(null)} />}
+      {overlay === "programs" && <ProgramsPanel games={shown} onSaved={patchGame} onClose={() => setOverlay(null)} toast={toast} />}
+      {overlay === "arabic" && <ArabicPanel games={shown} onSaved={patchGame} onClose={() => setOverlay(null)} toast={toast} />}
       {overlay === "device" && <DevicePanel settings={settings} games={shown} onApply={applySettings} onClose={() => setOverlay(null)} toast={toast} />}
       {overlay === "layout" && <LayoutPicker settings={settings} folder={layoutFolder} home={view === "home"} onApply={applySettings} onClose={() => setOverlay(null)} />}
       {overlay === "theme" && (

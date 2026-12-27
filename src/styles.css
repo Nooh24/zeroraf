@@ -218,6 +218,11 @@ img { -webkit-user-drag: none; }
 .case.no-band { padding-top: 5px; }
 .case-cover { position: relative; flex: 1; border-radius: 3px; overflow: hidden; background: #111; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); transform: translateZ(0.5px); }
 .case-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* "Arabic": a small tab on the cover of a translated game. */
+.case-ar {
+  position: absolute; bottom: 17%; inset-inline-start: 0; padding: 0.25em 0.7em 0.3em; border-radius: 0.5em 0 0 0.5em;
+  background: #0f8a5f; color: #fff; font-size: calc(var(--case-h, 300px) * 0.036); font-weight: 800; line-height: 1.2; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
 .case-sheen {
   position: absolute; inset: 0; pointer-events: none;
   /* Clear plastic sleeve over the printed cover. */

@@ -80,6 +80,9 @@ pub struct Game {
     /// Windows HDR while this game runs: "" = as in the settings, "on", "off".
     #[serde(default)]
     pub hdr: String,
+    /// Translated to Arabic: "" = as its name says, "on", "off".
+    #[serde(default)]
+    pub arabic: String,
 }
 
 fn half() -> f64 {

@@ -11,6 +11,7 @@ import { fileUrl } from "../api";
 import { caseBand } from "../lib/platforms";
 import { useBoxRatio } from "../lib/boxShape";
 import { fallbackColors } from "../lib/color";
+import { isArabic } from "../lib/tidy";
 import { BoxSides } from "./BoxSides";
 import { boxClass, boxOf, boxVars } from "../lib/boxes";
 
@@ -45,6 +46,7 @@ export const GameCase = memo(function GameCase({ game, hi, caseStyle, showBand: 
         ) : (
           <GeneratedCover game={game} />
         )}
+        {isArabic(game) && <span className="case-ar">معرّبة</span>}
         <div className="case-sheen" />
       </div>
       <BoxSides game={game} showBand={band} />

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { ArtKind, Collection, EmulatorProfile, Game, PlayStatus } from "../types";
 import { BOX_CHOICES } from "../lib/boxes";
 import { isDisc } from "./CaseMedia";
+import { arabicChoice, isArabic } from "../lib/tidy";
 import { STATUSES } from "../lib/status";
 import { api } from "../api";
 import { Dialog, Field, Toggle, SaveButton } from "./Dialog";
@@ -135,6 +136,7 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
               </div>
             </Field>
             <Toggle label="في المفضلة" checked={g.favorite} onChange={(v) => set("favorite", v)} />
+            <Toggle label="معرّبة" checked={isArabic(g)} onChange={(v) => set("arabic", arabicChoice(g, v))} />
             <Toggle label="إخفاء من الرف" checked={g.hidden} onChange={(v) => set("hidden", v)} />
             <Toggle label="للكبار فقط (لا تظهر في ملفات الأطفال)" checked={!!g.adult} onChange={(v) => set("adult", v)} />
           </section>

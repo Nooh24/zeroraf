@@ -50,6 +50,7 @@ export interface Game {
   bgX?: number; // background focus point, %
   bgY?: number;
   adult?: boolean; // hidden from kids profiles
+  arabic?: "" | "on" | "off"; // translated to Arabic; "" = as its name says (lib/tidy.ts)
   hdr?: "" | "on" | "off"; // Windows HDR while it runs; "" = as in the settings
 }
 

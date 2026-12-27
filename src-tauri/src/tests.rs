@@ -409,6 +409,9 @@ fn profile_pin_and_kids() {
     // So does the game's HDR choice, which wins over the general setting.
     assert_eq!(g.hdr, "");
     g.hdr = "off".into();
+    assert_eq!(g.arabic, "");
+    g.arabic = "on".into();
+    assert_eq!(crate::db::update_game_user(&conn, &g).unwrap().arabic, "on");
     assert_eq!(crate::db::update_game_user(&conn, &g).unwrap().hdr, "off");
     assert_eq!(crate::hdr::wanted("off", true), Some(false));
     assert_eq!(crate::hdr::wanted("on", false), Some(true));

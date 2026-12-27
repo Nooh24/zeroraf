@@ -8,6 +8,7 @@ import type { Action, Game, PerfStats } from "../types";
 import { api } from "../api";
 import { platformInfo, sourceLabel } from "../lib/platforms";
 import { formatBytes } from "../lib/color";
+import { isArabic } from "../lib/tidy";
 import { stars, statusInfo } from "../lib/status";
 import { ButtonGlyph } from "./ButtonGlyph";
 import { LevelTabs } from "./Levels";
@@ -79,6 +80,7 @@ export function gameBadges(g: Game): string[] {
     const T = t.trim();
     if (/^(4k|hdr|vr|mods?|مودات|60fps|120fps|ray ?tracing)$/i.test(T)) out.push(/^mods?$/i.test(T) ? "مودات" : T.toUpperCase());
   }
+  if (isArabic(g)) out.push("معرّبة");
   if (g.favorite) out.push("★ مفضلة");
   const st = statusInfo(g.status);
   if (st) out.push(`${st.icon} ${st.label}`);
