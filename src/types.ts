@@ -203,6 +203,8 @@ export interface EmulatorCard {
   managed: boolean;
   version: string;
   downloading: boolean;
+  /** The program chosen for it is another emulator (its name). */
+  wrong: string;
 }
 export interface EmulatorsPageInfo { cards: EmulatorCard[]; dir: string; noRuntime: boolean }
 

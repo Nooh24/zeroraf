@@ -509,6 +509,17 @@ pub fn set_art_tried(conn: &Connection, id: i64) -> DbResult<()> {
     Ok(())
 }
 
+/// Console and serial of a scanned game already in the library.
+pub fn disc_state(conn: &Connection, source: &str, source_id: &str) -> Option<(String, String)> {
+    conn.query_row("SELECT platform, serial FROM games WHERE source=?1 AND source_id=?2", params![source, source_id], |r| Ok((r.get(0)?, r.get(1)?))).ok()
+}
+
+/// Look online again for one game.
+pub fn look_again(conn: &Connection, id: i64) -> DbResult<()> {
+    conn.execute("UPDATE games SET art_tried=0 WHERE id=?1", [id]).map_err(e)?;
+    Ok(())
+}
+
 /// Look online again for every game (e.g. after the user turned auto art on).
 pub fn reset_art_tried(conn: &Connection) -> DbResult<()> {
     conn.execute("UPDATE games SET art_tried=0", []).map_err(e)?;

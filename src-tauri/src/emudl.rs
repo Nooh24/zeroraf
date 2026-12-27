@@ -67,6 +67,12 @@ fn catalog() -> Vec<Entry> {
     ]
 }
 
+/// Which known emulator a program is, by its file name: (preset, name).
+pub fn known_exe(exe: &str) -> Option<(&'static str, &'static str)> {
+    let file = Path::new(exe).file_name()?.to_string_lossy().to_ascii_lowercase();
+    catalog().into_iter().find(|e| file.starts_with(e.preset)).map(|e| (e.preset, e.name))
+}
+
 fn entry(preset: &str) -> R<Entry> {
     catalog().into_iter().find(|e| e.preset == preset).ok_or_else(|| "محاكي غير معروف".into())
 }
@@ -88,6 +94,8 @@ pub struct Card {
     managed: bool,
     version: String,
     downloading: bool,
+    /// The program chosen for it is another emulator ("RPCS3").
+    wrong: &'static str,
 }
 
 #[derive(serde::Serialize)]
@@ -475,6 +483,7 @@ pub fn page(app: &AppHandle) -> R<Page> {
                 managed: dir.is_some(),
                 version: dir.and_then(|d| fs::read_to_string(d.join(MARK)).ok()).unwrap_or_default(),
                 downloading: busy.as_deref() == Some(e.preset),
+                wrong: profile.as_ref().filter(|_| ready).and_then(|p| known_exe(&p.exe_path)).filter(|(p, _)| *p != e.preset).map_or("", |(_, n)| n),
                 profile,
             }
         })

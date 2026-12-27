@@ -420,7 +420,8 @@ fn profile_pin_and_kids() {
 
 #[test]
 fn ps2_serial_from_system_cnf() {
-    use crate::scanners::emulators::serial_from_cnf;
+    let serial_from_cnf = |s: &str| crate::scanners::disc::from_cnf(s).map(|d| d.serial);
+    assert_eq!(crate::scanners::disc::from_cnf("BOOT = cdrom:\\SCES_123.45;1").unwrap().platform, "ps1");
     assert_eq!(serial_from_cnf("BOOT2 = cdrom0:\\SLUS_219.38;1\r\nVER = 1.00\r\n").as_deref(), Some("SLUS-21938"));
     assert_eq!(serial_from_cnf("BOOT = cdrom:\\SCES_123.45;1").as_deref(), Some("SCES-12345"));
     assert_eq!(serial_from_cnf("nothing"), None);
@@ -449,9 +450,43 @@ fn ps2_serial_from_iso_image() {
     img[19 * 2048..19 * 2048 + cnf.len()].copy_from_slice(cnf);
     let p = std::env::temp_dir().join("arcade-serial-test.iso");
     std::fs::write(&p, &img).unwrap();
-    let got = crate::scanners::emulators::read_disc_serial(&p);
+    let got = crate::scanners::disc::read(&p);
+    // A PS2 folder under a profile marked PS3 (as with RPCS3 put in PCSX2's place).
+    let dir = std::env::temp_dir().join("arcade-ps2-folder");
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::copy(&p, dir.join("Some Game (USA).iso"));
+    let mut emu = crate::scanners::emulators::presets().remove(0);
+    emu.platform = "ps3".into();
+    emu.rom_dirs = vec![dir.to_string_lossy().into_owned()];
+    let games = crate::scanners::emulators::scan_profile(&emu);
+    // The wrong emulator is refused by name, the right one is not.
+    let try_exe = |exe: &str| {
+        let at = std::env::temp_dir().join(exe);
+        std::fs::write(&at, "").unwrap();
+        let game = crate::models::Game { rom_path: games[0].rom_path.clone(), platform: games[0].platform.clone(), ..Default::default() };
+        let r = crate::scanners::emulators::build_command(&crate::models::EmulatorProfile { exe_path: at.to_string_lossy().into_owned(), ..emu.clone() }, &game);
+        let _ = std::fs::remove_file(&at);
+        r
+    };
+    assert!(try_exe("rpcs3.exe").unwrap_err().contains("RPCS3"));
+    assert!(try_exe("pcsx2-qtx64-avx2.exe").is_ok());
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((games[0].platform.as_str(), games[0].serial.as_str()), ("ps2", "SLUS-21938"));
     let _ = std::fs::remove_file(&p);
-    assert_eq!(got.as_deref(), Some("SLUS-21938"));
+    assert_eq!(got.unwrap().serial, "SLUS-21938");
+}
+
+/// Reads every image in ARCADE_DISCS (nothing is written).
+#[test]
+#[ignore]
+fn list_real_discs() {
+    let dir = std::env::var("ARCADE_DISCS").unwrap();
+    let start = std::time::Instant::now();
+    for f in std::fs::read_dir(dir).unwrap().flatten().map(|f| f.path()).filter(|p| p.is_file()) {
+        let t = std::time::Instant::now();
+        println!("disc {:?} {} ms {}", crate::scanners::disc::read(&f).map(|d| d.platform + " " + &d.serial), t.elapsed().as_millis(), f.file_name().unwrap().to_string_lossy());
+    }
+    println!("all {} ms", start.elapsed().as_millis());
 }
 
 #[test]

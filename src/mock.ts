@@ -268,7 +268,7 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
         dir: "C:\\Users\\Player\\AppData\\Local\\GameShelf\\Emulators", noRuntime: location.search.includes("nocpp"),
         cards: list.map(([preset, name, console, needs]) => {
           const profile = emulators.find((e) => e.preset === preset) ?? null;
-          return { preset, name, console, needs, site: "", profile, ready: !!profile, managed: !!profile, version: profile ? "v1.0" : "", downloading: false };
+          return { preset, name, console, needs, site: "", profile, ready: !!profile, managed: !!profile, version: profile ? "v1.0" : "", downloading: false, wrong: preset === "pcsx2" && location.search.includes("wrongemu") ? "RPCS3" : "" };
         }),
       };
     }

@@ -101,20 +101,29 @@ pub async fn scan_all(app: AppHandle) -> R<ScanReport> {
 /// After the library changed: fetch missing art, then fill install sizes.
 /// The UI is told to reload as covers arrive.
 fn spawn_followups(app: &AppHandle) {
+    // Asked for while a run is going (games added meanwhile): one more run
+    // follows it, or the new games would wait for the next start.
+    static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let order = std::sync::atomic::Ordering::SeqCst;
+    ASKED.store(true, order);
     let app2 = app.clone();
     std::thread::spawn(move || {
         let state = app2.state::<AppState>();
         // One art run at a time (scans and folder adds can overlap).
-        let Ok(_g) = state.art_lock.try_lock() else { return };
-        let notify = || {
-            let _ = app2.emit("library-changed", ());
-        };
-        // Boxes first: a PC game gets its PlayStation / Xbox box, not the
-        // store picture and then the box.
-        crate::wraps::auto_fill(&state.db, &notify);
-        crate::art::auto_fill(&state.db, &notify);
-        scanners::fill_sizes(&state.db);
-        notify();
+        while ASKED.load(order) {
+            let Ok(_g) = state.art_lock.try_lock() else { return };
+            ASKED.store(false, order);
+            let notify = || {
+                let _ = app2.emit("library-changed", ());
+            };
+            // Boxes first: a PC game gets its PlayStation / Xbox box, not the
+            // store picture and then the box.
+            crate::art::quick_fronts(&state.db, &notify);
+            crate::wraps::auto_fill(&state.db, &notify);
+            crate::art::auto_fill(&state.db, &notify);
+            scanners::fill_sizes(&state.db);
+            notify();
+        }
     });
 }
 

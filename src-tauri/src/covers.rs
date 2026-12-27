@@ -189,6 +189,24 @@ pub fn clear(conn: &Connection, id: i64) -> Result<(), String> {
     db::set_cover(conn, id, None, None, "user", "cleared", &[])
 }
 
+/// Drop a cover and box sides that were found automatically, so better ones
+/// can be looked for.
+pub fn forget(conn: &Connection, id: i64) -> Result<(), String> {
+    for p in [
+        paths::thumbs_dir().join(format!("{id}_{THUMB_LARGE}.jpg")),
+        paths::thumbs_dir().join(format!("{id}_{THUMB_SMALL}.jpg")),
+        paths::store_dir().join(format!("{id}.img")),
+        paths::back_dir().join(format!("{id}.jpg")),
+        paths::back_dir().join(format!("{id}_spine.jpg")),
+    ] {
+        let _ = std::fs::remove_file(p);
+    }
+    if !paths::is_own_disc(id) {
+        crate::art::clear_disc(id);
+    }
+    db::set_cover(conn, id, None, None, "none", "", &[])
+}
+
 /// How the app names itself to the picture sites.
 pub const USER_AGENT: &str = concat!("ARCADE-NH/", env!("CARGO_PKG_VERSION"), " (game launcher)");
 

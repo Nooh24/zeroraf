@@ -400,7 +400,8 @@ pub fn auto_fill(db_m: &Mutex<Connection>, on_progress: &dyn Fn()) {
         }
         // A PC-only game that has its scans: look for a console box weekly.
         let wait = if pc && game.cover_spine.is_some() { 7 * 86400 } else { 86400 };
-        let key = game.id.to_string();
+        // A disc that turned out to be another one is looked up again.
+        let key = if matches!(game.platform.as_str(), "ps1" | "ps2") { format!("{}:{}:{}", game.id, game.platform, game.serial) } else { game.id.to_string() };
         if tried.get(&key).is_some_and(|t| now.saturating_sub(*t) < wait) {
             continue;
         }

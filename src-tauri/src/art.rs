@@ -689,6 +689,39 @@ pub fn apply_background(conn: &Connection, id: i64, bytes: &[u8], source: &str) 
     db::set_background(conn, id, Some(&dest.to_string_lossy()), source)
 }
 
+/// First of all the fronts whose exact address is known (PS1 / PS2 / PS3 by
+/// serial), a few at a time: a big folder has its covers within a minute,
+/// and the slower lookups follow.
+pub fn quick_fronts(db_m: &Mutex<Connection>, on_progress: &(dyn Fn() + Sync)) {
+    let queue: Vec<(i64, String)> = {
+        let conn = db_m.lock().unwrap();
+        if !db::get_settings(&conn).auto_art {
+            return;
+        }
+        let due = db::art_queue(&conn, now() - 86400).unwrap_or_default();
+        due.into_iter().filter(|(_, cover, _)| *cover).filter_map(|(g, ..)| Some((g.id, serial_cover(&g).into_iter().next()?.url))).collect()
+    };
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let done = std::sync::atomic::AtomicUsize::new(0);
+    let order = std::sync::atomic::Ordering::Relaxed;
+    std::thread::scope(|s| {
+        for _ in 0..4.min(queue.len()) {
+            s.spawn(|| {
+                while let Some((id, url)) = queue.get(next.fetch_add(1, order)) {
+                    let Ok(bytes) = covers::download(url) else { continue };
+                    let stored = covers::apply(&db_m.lock().unwrap(), *id, &bytes, "online", url, false).unwrap_or(false);
+                    if stored && done.fetch_add(1, order) % 8 == 7 {
+                        on_progress();
+                    }
+                }
+            });
+        }
+    });
+    if done.load(order) > 0 {
+        on_progress();
+    }
+}
+
 /// Fill missing covers / backgrounds from the online sources. Each game is
 /// tried again the next day when something is missing; user choices are never replaced.
 pub fn auto_fill(db_m: &Mutex<Connection>, on_progress: &dyn Fn()) {

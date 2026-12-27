@@ -93,70 +93,6 @@ pub fn retroarch_cores(emu: &EmulatorProfile) -> Vec<String> {
     v
 }
 
-/// Serial of a PlayStation 1 / 2 disc image, read from SYSTEM.CNF on the
-/// disc ("BOOT2 = cdrom0:\\SLUS_219.38;1" -> "SLUS-21938"). Works on plain
-/// .iso images (2048-byte sectors) and raw .bin / .img images (2352-byte
-/// sectors); compressed images (.chd, .cso) are skipped.
-pub fn read_disc_serial(path: &Path) -> Option<String> {
-    use std::io::{Read, Seek, SeekFrom};
-    let mut f = std::fs::File::open(path).ok()?;
-    // (sector size, offset of the user data inside a sector)
-    let layouts = [(2048u64, 0u64), (2352, 24), (2352, 16)];
-    let read = |f: &mut std::fs::File, sec: u64, size: u64, off: u64, len: usize| -> Option<Vec<u8>> {
-        let mut out = Vec::with_capacity(len);
-        let mut s = sec;
-        while out.len() < len {
-            f.seek(SeekFrom::Start(s * size + off)).ok()?;
-            let mut buf = vec![0u8; 2048];
-            f.read_exact(&mut buf).ok()?;
-            out.extend_from_slice(&buf);
-            s += 1;
-        }
-        out.truncate(len);
-        Some(out)
-    };
-    for (size, off) in layouts {
-        let Some(pvd) = read(&mut f, 16, size, off, 2048) else { continue };
-        if &pvd[1..6] != b"CD001" {
-            continue;
-        }
-        let root = &pvd[156..190];
-        let lba = u32::from_le_bytes(root[2..6].try_into().ok()?) as u64;
-        let len = (u32::from_le_bytes(root[10..14].try_into().ok()?) as usize).min(64 * 2048);
-        let dir = read(&mut f, lba, size, off, len)?;
-        let mut i = 0;
-        while i < dir.len() {
-            let rec = dir[i] as usize;
-            if rec == 0 {
-                // Records never cross a sector: skip to the next one.
-                i = (i / 2048 + 1) * 2048;
-                continue;
-            }
-            if i + 33 > dir.len() || i + rec > dir.len() {
-                break;
-            }
-            let nlen = dir[i + 32] as usize;
-            let name = String::from_utf8_lossy(&dir[i + 33..(i + 33 + nlen).min(dir.len())]).to_ascii_uppercase();
-            if name.starts_with("SYSTEM.CNF") {
-                let flba = u32::from_le_bytes(dir[i + 2..i + 6].try_into().ok()?) as u64;
-                let flen = (u32::from_le_bytes(dir[i + 10..i + 14].try_into().ok()?) as usize).min(4096);
-                let cnf = read(&mut f, flba, size, off, flen)?;
-                return serial_from_cnf(&String::from_utf8_lossy(&cnf));
-            }
-            i += rec;
-        }
-        return None;
-    }
-    None
-}
-
-/// "BOOT2 = cdrom0:\SLUS_219.38;1" (or BOOT for PS1) -> "SLUS-21938".
-pub fn serial_from_cnf(cnf: &str) -> Option<String> {
-    let re = regex::Regex::new(r"(?i)BOOT2?\s*=\s*cdrom0?:\\?([A-Z]{4})[_-](\d{3})\.?(\d{2})").ok()?;
-    let c = re.captures(cnf)?;
-    Some(format!("{}-{}{}", c[1].to_ascii_uppercase(), &c[2], &c[3]))
-}
-
 /// Extract region / serial from No-Intro / Redump style names:
 /// "Game Name (USA) [SLUS-20312]" -> ("USA", "SLUS-20312")
 fn region_serial(name: &str) -> (String, String) {
@@ -302,9 +238,12 @@ pub fn scan_profile(emu: &EmulatorProfile) -> Vec<ScannedGame> {
                 continue;
             }
             g.platform = if emu.preset == "retroarch" { retro_platform(&ext).to_string() } else { emu.platform.clone() };
-            if g.serial.is_empty() && matches!(g.platform.as_str(), "ps1" | "ps2") {
-                if let Some(s) = read_disc_serial(&f) {
-                    g.serial = s;
+            // The disc knows its console better than the emulator's settings: a
+            // PS2 folder under a profile marked PS3 is still PS2 games.
+            if matches!(ext.as_str(), "iso" | "chd" | "bin" | "img") && !file_name.eq_ignore_ascii_case("EBOOT.BIN") {
+                if let Some(d) = super::disc::read_kept(&f) {
+                    g.platform = d.platform;
+                    g.serial = d.serial;
                 }
             }
             if g.serial.is_empty() {
@@ -321,10 +260,25 @@ pub fn scan_profile(emu: &EmulatorProfile) -> Vec<ScannedGame> {
     out
 }
 
+/// The emulator an exe is, when it is a known one that can't play this
+/// PlayStation 1 / 2 disc.
+fn cannot_play(exe: &str, platform: &str) -> Option<&'static str> {
+    if !matches!(platform, "ps1" | "ps2") {
+        return None;
+    }
+    let (preset, name) = crate::emudl::known_exe(exe)?;
+    let plays = matches!((preset, platform), ("pcsx2" | "retroarch", _) | ("duckstation", "ps1"));
+    (!plays).then_some(name)
+}
+
 /// Build the command line for an emulated game from its profile's template.
 pub fn build_command(emu: &EmulatorProfile, game: &Game) -> Result<String, String> {
     if emu.exe_path.is_empty() || !Path::new(&emu.exe_path).is_file() {
         return Err(format!("ملف المحاكي غير موجود: {}", emu.exe_path));
+    }
+    if let Some(wrong) = cannot_play(&emu.exe_path, &game.platform) {
+        let right = if game.platform == "ps1" { "DuckStation" } else { "PCSX2" };
+        return Err(format!("هذي لعبة {}، والمحاكي المختار لها {wrong} وما يشغلها. اختر {right} من الإعدادات ← المحاكيات", game.platform.to_uppercase()));
     }
     let rom = Path::new(&game.rom_path);
     let ext = rom.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();

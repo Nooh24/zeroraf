@@ -2,6 +2,7 @@
 //! `ScannedGame`s; this module runs the enabled scanners in parallel, writes
 //! results to the DB, fetches local art / icon colours and removes duplicates.
 
+pub mod disc;
 pub mod emulators;
 pub mod epic;
 pub mod gog;
@@ -78,8 +79,8 @@ pub fn scan_all(db: &Mutex<Connection>, settings: &Settings, emus: &[EmulatorPro
                 Ok(games) => {
                     let mut seen = HashSet::new();
                     for g in &games {
-                        match db::upsert_scanned(&conn, g) {
-                            Ok((id, _)) => {
+                        match store_emulated(&conn, g) {
+                            Ok(id) => {
                                 seen.insert(g.source_id.clone());
                                 to_art.push((id, g.clone()));
                             }
@@ -143,6 +144,23 @@ pub fn scan_all(db: &Mutex<Connection>, settings: &Settings, emus: &[EmulatorPro
         report.total = db::list_games(&conn).map(|g| g.iter().filter(|g| g.installed && g.merged_into.is_none()).count()).unwrap_or(0);
     }
     report
+}
+
+/// Store a scanned game. When it turns out to be another console's (or its
+/// disc could be read now), its art is looked for again, and art found for
+/// the wrong console goes. What the user chose stays.
+fn store_emulated(conn: &Connection, g: &ScannedGame) -> Result<i64, String> {
+    let before = db::disc_state(conn, &g.source, &g.source_id);
+    let (id, _) = db::upsert_scanned(conn, g)?;
+    let (Some(old), Some(new)) = (before, db::disc_state(conn, &g.source, &g.source_id)) else { return Ok(id) };
+    let moved = old.0 != new.0;
+    if moved || (old.1.is_empty() && !new.1.is_empty()) {
+        if moved && !crate::wraps::users_box(conn, id) {
+            covers::forget(conn, id)?;
+        }
+        db::look_again(conn, id)?;
+    }
+    Ok(id)
 }
 
 /// Find every game under `folders` and add the ones not in the library yet,
