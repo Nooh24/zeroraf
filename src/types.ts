@@ -112,6 +112,7 @@ export interface Settings {
   updateUrl: string; // latest.json address for in-app updates ("" = built-in)
   music: boolean; // generated music on shelves and the platform screen
   musicVolume: number;
+  gameMusic: boolean; // the selected game's own music, when it is found
   rumble: boolean; // controller vibration
   discord: boolean; // "Playing" status on Discord
   discordAppId: string;
@@ -157,6 +158,10 @@ export interface BoostApp { name: string; path: string }
 export type SoundPack = "classic" | "soft" | "retro" | "crystal" | "wood" | "space";
 /** The platform folders: covers on an arc, or arcade machines. */
 export type HomeLayout = "arc" | "arcade" | "simple";
+
+/** A game's own music (songs.rs): clips on Deezer, or the user's file. */
+export interface Song { id: number; title: string; artist: string; album: string; url: string }
+export interface GameSongs { mode: "auto" | "off" | "song" | "file"; songs: Song[] }
 
 /** What is in a game's box besides the disc (contents.rs). */
 export interface Manual { id: string; title: string; pages: number; base: string; cover: string | null; coverSpread: boolean; spreads: boolean; shape: number; coverShape: number }

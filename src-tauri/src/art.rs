@@ -170,7 +170,7 @@ fn client() -> Result<reqwest::blocking::Client, String> {
         .map_err(|e| e.to_string())
 }
 
-fn get_json(url: &str) -> Result<Value, String> {
+pub fn get_json(url: &str) -> Result<Value, String> {
     let resp = client()?.get(url).send().map_err(|e| e.to_string())?;
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status()));
@@ -178,7 +178,7 @@ fn get_json(url: &str) -> Result<Value, String> {
     resp.json().map_err(|e| e.to_string())
 }
 
-fn encode(s: &str) -> String {
+pub fn encode(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => (b as char).to_string(),

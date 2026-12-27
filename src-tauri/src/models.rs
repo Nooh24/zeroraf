@@ -176,6 +176,8 @@ pub struct Settings {
     /// Soft generated music on the shelves and the platform screen.
     pub music: bool,
     pub music_volume: f64,
+    /// The selected game's own music instead, when it is found (songs.rs).
+    pub game_music: bool,
     /// Controller vibration on navigation and launch.
     pub rumble: bool,
     /// Show "Playing <game>" on Discord; needs the Application ID of a Discord app.
@@ -308,6 +310,7 @@ impl Default for Settings {
             update_url: String::new(),
             music: true,
             music_volume: 0.35,
+            game_music: true,
             rumble: true,
             discord: true,
             discord_app_id: String::new(),

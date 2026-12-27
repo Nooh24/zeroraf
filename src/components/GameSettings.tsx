@@ -22,6 +22,7 @@ interface Props {
   onSaved: (g: Game) => void;
   onDeleted: (id: number) => void;
   onChangeArt: (kind: ArtKind) => void;
+  onMusic: () => void;
   onLibraryChanged: () => void;
   toast: (msg: string, error?: boolean) => void;
   caseStyle: "physical" | "digital";
@@ -30,7 +31,7 @@ interface Props {
   onCollections: (c: Collection[]) => void;
 }
 
-export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDeleted, onChangeArt, onLibraryChanged, toast, caseStyle, showBand, collections, onCollections }: Props) {
+export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDeleted, onChangeArt, onMusic, onLibraryChanged, toast, caseStyle, showBand, collections, onCollections }: Props) {
   const [g, setG] = useState<Game>(game);
   const [tags, setTags] = useState(game.tags.join(", "));
   const [colls, setColls] = useState(() => collections.filter((c) => c.games.includes(game.id)).map((c) => c.id));
@@ -100,6 +101,7 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
           <button data-nav className="btn block" onClick={() => onChangeArt("booklet")}>📕 تغيير الكتيّب</button>
           <button data-nav className="btn block" onClick={() => onChangeArt("wrap")}>📖 غلاف كامل (خلف + جنب + أمام)</button>
           <button data-nav className="btn block" onClick={() => onChangeArt("background")}>🌄 تغيير الخلفية</button>
+          <button data-nav className="btn block" onClick={onMusic}>🎵 موسيقى اللعبة</button>
         </div>
         <div className="settings-main">
           <section>

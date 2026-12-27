@@ -29,6 +29,7 @@ mod perf;
 mod phone;
 mod scanners;
 mod sgdb;
+mod songs;
 #[cfg(test)]
 mod tests;
 
@@ -229,6 +230,9 @@ pub fn run() {
             commands::box_booklet,
             commands::booklet_options,
             commands::set_booklet,
+            commands::game_songs,
+            commands::song_options,
+            commands::set_game_song,
             commands::ra_check,
             commands::open_apps,
             commands::phone_state,

@@ -2,7 +2,7 @@
 // Gives stage-1 demo data and lets every screen be exercised without Rust.
 // Add ?many=1 to the URL to generate 1500 games for performance testing.
 
-import type { BookletData, EmulatorProfile, Game, Profile, Settings } from "./types";
+import type { GameSongs, BookletData, EmulatorProfile, Game, Profile, Settings } from "./types";
 
 const listeners = new Map<string, Set<(p: unknown) => void>>();
 export function mockListen(name: string, cb: (p: unknown) => void): () => void {
@@ -109,7 +109,7 @@ let settings: Settings = {
   fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
   intro: true, homeScreen: true, updateUrl: "",
-  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: (new URLSearchParams(location.search).get("layout") ?? "arc") as Settings["shelfLayout"], language: (location.search.includes("lang=en") ? "en" : "ar") as "ar" | "en", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", homeLayout: (new URLSearchParams(location.search).get("home") ?? "arc") as Settings["homeLayout"], homeTop: 20, homeSize: 0.58, homeBg: "logo", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, homeLogoDim: 0.35, homeLive: true, hdrGames: false, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [], keyBindings: {},
+  music: true, musicVolume: 0.35, gameMusic: true, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: (new URLSearchParams(location.search).get("layout") ?? "arc") as Settings["shelfLayout"], language: (location.search.includes("lang=en") ? "en" : "ar") as "ar" | "en", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", homeLayout: (new URLSearchParams(location.search).get("home") ?? "arc") as Settings["homeLayout"], homeTop: 20, homeSize: 0.58, homeBg: "logo", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, homeLogoDim: 0.35, homeLive: true, hdrGames: false, musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [], keyBindings: {},
 };
 let emulators: EmulatorProfile[] = [];
 let profiles: Profile[] = [{ id: 1, name: "اللاعب 1", color: "#5ab0ff" }];
@@ -324,6 +324,25 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
     g.updatedAt++;
     return { ...g };
   }
+  // Game music: a short tone; every third game has none.
+  if (cmd === "game_songs") {
+    const id = args.id as number;
+    ((globalThis as { __songs?: number[] }).__songs ??= []).push(id);
+    await sleep(300);
+    return songs.get(id) ?? { mode: "auto", songs: id % 3 === 0 ? [] : [0, 1].map((n) => ({ id: id * 10 + n, title: `Main Theme ${n + 1}`, artist: "Artist", album: "Original Soundtrack", url: tone(220 + id * 20 + n * 110) })) };
+  }
+  if (cmd === "song_options") {
+    await sleep(300);
+    return Array.from({ length: 12 }, (_, n) => ({ id: 900 + n, title: `${args.query} – Track ${n + 1}`, artist: "Artist", album: "Original Soundtrack", url: tone(200 + n * 40) }));
+  }
+  if (cmd === "set_game_song") {
+    const id = args.id as number;
+    if (args.track) songs.set(id, { mode: "song", songs: [{ id: args.track as number, title: "Chosen Track", artist: "Artist", album: "Original Soundtrack", url: tone(660) }] });
+    else if (args.off) songs.set(id, { mode: "off", songs: [] });
+    else if (args.path) songs.set(id, { mode: "file", songs: [{ id: 0, title: "my song", artist: "", album: "", url: tone(880) }] });
+    else songs.delete(id);
+    return null;
+  }
   if (cmd === "box_disc") return null;
   if (cmd === "box_booklet") return booklets.get(args.id as number) ?? { manual: null, about: null, shots: [] };
   if (cmd === "booklet_options") {
@@ -343,4 +362,15 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
   if (cmd === "quit_app") { console.log("[mock] quit"); return null; }
   if (cmd === "ra_check") { if (!(args.key as string)) throw "اسم المستخدم أو مفتاح RetroAchievements غير صحيح"; return args.user; }
   throw new Error(`mock: unknown command ${cmd}`);
+}
+
+const songs = new Map<number, GameSongs>();
+/** Four seconds of a quiet tone as a WAV file. */
+function tone(hz: number): string {
+  const rate = 8000, n = rate * 4, b = new DataView(new ArrayBuffer(44 + n));
+  const str = (at: number, t: string) => [...t].forEach((c, i) => b.setUint8(at + i, c.charCodeAt(0)));
+  str(0, "RIFF"); b.setUint32(4, 36 + n, true); str(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+  b.setUint32(24, rate, true); b.setUint32(28, rate, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); str(36, "data"); b.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) b.setUint8(44 + i, 128 + Math.round(20 * Math.sin((i / rate) * hz * Math.PI * 2)));
+  return URL.createObjectURL(new Blob([b.buffer], { type: "audio/wav" }));
 }

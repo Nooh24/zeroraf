@@ -58,7 +58,9 @@ pub async fn add_manual_game(app: AppHandle, input: ManualGameInput) -> R<Game> 
 
 #[tauri::command]
 pub fn delete_game(state: State<'_, AppState>, id: i64) -> R<()> {
-    db::delete_game(&state.db.lock().unwrap(), id)
+    db::delete_game(&state.db.lock().unwrap(), id)?;
+    crate::songs::forget(id);
+    Ok(())
 }
 
 #[tauri::command]
@@ -436,6 +438,37 @@ pub async fn booklet_options(app: AppHandle, id: i64, query: Option<String>) -> 
     blocking(&app, move |app| {
         let game = db::get_game(&app.state::<AppState>().db.lock().unwrap(), id)?;
         crate::contents::choices(&game, query.as_deref())
+    })
+    .await
+}
+
+/// The game's own music, to play now (see songs.rs).
+#[tauri::command]
+pub async fn game_songs(app: AppHandle, id: i64) -> R<crate::songs::GameSongs> {
+    blocking(&app, move |app| {
+        let game = db::get_game(&app.state::<AppState>().db.lock().unwrap(), id)?;
+        crate::songs::for_game(id, &game.title)
+    })
+    .await
+}
+
+/// Tracks to choose from by name.
+#[tauri::command]
+pub async fn song_options(app: AppHandle, query: String) -> R<Vec<crate::songs::Song>> {
+    blocking(&app, move |_| crate::songs::search(query.trim())).await
+}
+
+/// The user's choice: a track, a file, "off", or nothing = automatic again.
+#[tauri::command]
+pub async fn set_game_song(app: AppHandle, id: i64, track: Option<u64>, path: Option<String>, off: bool) -> R<()> {
+    blocking(&app, move |_| match (track, path) {
+        (Some(t), _) => crate::songs::set_song(id, t),
+        (_, Some(p)) => crate::songs::set_file(id, std::path::Path::new(&p)),
+        _ if off => crate::songs::set_off(id),
+        _ => {
+            crate::songs::forget(id);
+            Ok(())
+        }
     })
     .await
 }

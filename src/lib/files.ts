@@ -8,6 +8,7 @@ export interface PickFilter { name: string; extensions: string[] }
 export const IMAGE_FILTER: PickFilter = { name: "صور", extensions: ["png", "jpg", "jpeg", "webp", "bmp", "gif"] };
 export const LOGO_FILTER: PickFilter = { name: "شعار", extensions: ["png", "webp", "svg", "gif", "jpg", "jpeg"] };
 export const INTRO_FILTER: PickFilter = { name: "صورة أو فيديو", extensions: ["gif", "webp", "png", "jpg", "jpeg", "mp4", "webm"] };
+export const AUDIO_FILTER: PickFilter = { name: "صوت", extensions: ["mp3", "m4a", "aac", "ogg", "opus", "flac", "wav", "webm"] };
 
 /** Pick a file; returns an absolute path (Tauri) or a File (browser). */
 export async function pickFile(filters: PickFilter[], directory = false): Promise<string | File | null> {

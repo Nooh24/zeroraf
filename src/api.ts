@@ -4,7 +4,7 @@
 // tested without the Rust side.
 
 import type {
-  ArtKind, ArtOption, BookletData, EmulatorProfile, EmulatorsPageInfo, Game, IndieCandidate, PerfStats, Profile, Profiles, ScanReport, Settings, Stats, GameExtras } from "./types";
+  ArtKind, ArtOption, BookletData, EmulatorProfile, EmulatorsPageInfo, Game, IndieCandidate, PerfStats, Profile, Profiles, ScanReport, Settings, Song, GameSongs, Stats, GameExtras } from "./types";
 import type { Battery } from "./components/PadBattery";
 import { mockInvoke, mockListen } from "./mock";
 
@@ -83,6 +83,12 @@ export const api = {
   bookletOptions: (id: number, query?: string) => call<ArtOption[]>("booklet_options", { id, query: query ?? null }),
   /** A scan's id, "made" = the app's own booklet, null = automatic again. */
   setBooklet: (id: number, pick: string | null) => call<BookletData>("set_booklet", { id, pick }),
+  /** The game's own music, with addresses that work for some minutes. */
+  gameSongs: (id: number) => call<GameSongs>("game_songs", { id }),
+  songOptions: (query: string) => call<Song[]>("song_options", { query }),
+  /** A track, a file, off; nothing = automatic again. */
+  setGameSong: (id: number, pick: { track?: number; path?: string; off?: boolean }) =>
+    call<void>("set_game_song", { id, track: pick.track ?? null, path: pick.path ?? null, off: !!pick.off }),
   lockKids: (on: boolean, pin?: string) => call<Settings>("lock_kids", { on, pin: pin ?? null }),
   quitApp: () => call<void>("quit_app"),
   openApps: () => call<OpenApp[]>("open_apps"),

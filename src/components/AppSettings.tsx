@@ -200,6 +200,8 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
 
           <Toggle label="أصوات العلب (بلاستيك، كرتون، شريط)" checked={s.boxSounds !== false} onChange={(v) => set("boxSounds", v)} />
           <Toggle label="🎵 تشغيل الموسيقى" checked={s.music} onChange={(v) => { set("music", v); configureMusic(v, s.musicVolume, s.musicStyle ?? "platform"); }} />
+          <Toggle label="موسيقى اللعبة عند الوقوف عليها" checked={s.gameMusic !== false} onChange={(v) => set("gameMusic", v)} />
+          <p className="muted">مقاطع من الموسيقى الرسمية للعبة، تجي من Deezer بالإنترنت (يُرسل له اسم اللعبة فقط). تغيّرها لأي لعبة من إعدادات اللعبة ← «موسيقى اللعبة».</p>
           <Field label="نوع الموسيقى" hint="اختر نوعاً وستسمعه مباشرة.">
             <div className="chip-row">
               {MUSIC_STYLES.map((m) => (

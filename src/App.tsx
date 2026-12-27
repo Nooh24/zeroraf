@@ -2,10 +2,12 @@
 // or to whichever overlay is open, and reacts to backend events.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Achievement, ArtKind, EmulatorProfile, Game, Profile, Profiles, Settings, SortMode } from "./types";
+import type { Song, Achievement, ArtKind, EmulatorProfile, Game, Profile, Profiles, Settings, SortMode } from "./types";
 import { StatsScreen } from "./components/StatsScreen";
 import { ProfilePicker } from "./components/ProfilePicker";
 import { configureMusic, playMusic, stopMusic } from "./lib/music";
+import { playGameSong } from "./lib/gameSong";
+import { SongPicker } from "./components/SongPicker";
 import { configureRumble, rumble } from "./lib/rumble";
 import { setLanguage } from "./lib/i18n";
 import { applyFont } from "./lib/fonts";
@@ -56,8 +58,10 @@ import { glowColor } from "./lib/color";
 import { listenDrop, pickFile } from "./lib/files";
 import { gamesCount, jumpIndex, jumpLabel, visibleGames } from "./lib/library";
 
-const LOCKED_OVERLAYS = new Set<string>(["game", "cover", "app", "add", "indie", "customize", "layout", "theme", "collections", "device"]);
-type Overlay = null | "feedback" | "quit" | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "layout" | "theme" | "guide" | "collections" | "device";
+const LOCKED_OVERLAYS = new Set<string>(["game", "cover", "app", "add", "indie", "customize", "layout", "theme", "collections", "device", "song"]);
+// The game's music stops for these: they play sounds or tunes of their own.
+const QUIET_OVERLAYS = new Set<string>(["app", "theme", "song", "game", "cover"]);
+type Overlay = null | "feedback" | "quit" | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "layout" | "theme" | "guide" | "collections" | "device" | "song";
 type View = "loading" | "intro" | "home" | "boot" | "shelf";
 interface Toast { id: number; msg: string; error?: boolean }
 
@@ -67,7 +71,7 @@ const DEFAULT_SETTINGS: Settings = {
   autostart: false, fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
   intro: true, homeScreen: true, updateUrl: "",
-  music: true, musicVolume: 0.35, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc",
+  music: true, musicVolume: 0.35, gameMusic: true, rumble: true, discord: true, discordAppId: "", askProfile: true, soundPack: "classic", shelfLayout: "arc",
   language: "ar", fontAr: "system", fontEn: "system", shelfTop: 24, shelfSize: 0.48, focusStyle: "pop",
   homeLayout: "arc", homeTop: 20, homeSize: 0.58, homeBg: "logo", homeBgFile: "", homeBgX: 50, homeBgY: 40, homeBgDim: 0.55, homeLogoDim: 0.35, homeLive: true, hdrGames: false, boost: false, boostApps: [], musicStyle: "platform", folders: {}, uiScale: 0, tvMargin: 0, themes: [], breakMinutes: 0, seenVersion: "", guideMode: "combo", folderOrder: [], keyBindings: {},
 };
@@ -360,6 +364,7 @@ export default function App() {
     playMusic(filter.startsWith("group:") && !filter.startsWith("group:my-") ? groupInfo(filter.slice(6)).family : "home");
   }, [view, running, browsing, filter, settings.music]);
 
+
   const onProfileSwitched = useCallback(async (p: Profile) => {
     setProfile(p);
     unlockedUntil.current = 0;
@@ -405,6 +410,14 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(VIEW_KEY, JSON.stringify({ filter, sort, selected: game?.id ?? null }));
   }, [filter, sort, game?.id]);
+
+  // The selected game's own music, a moment after the shelf stops on it.
+  const [song, setSong] = useState<Song | null>(null);
+  const songOn = settings.music && settings.gameMusic !== false && loaded && view === "shelf" && (running === null || browsing) && !(overlay && QUIET_OVERLAYS.has(overlay));
+  useEffect(() => {
+    if (!songOn || !game) return;
+    return playGameSong(game, setSong);
+  }, [songOn, game?.id, game?.title]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const select = useCallback((i: number) => {
     const g = list[Math.max(0, Math.min(list.length - 1, i))];
@@ -663,6 +676,7 @@ export default function App() {
               spinActive={!overlay && !searchOpen && !spinning && shelfLevel === 0}
               onSelect={select} onLaunch={(i) => launch(list[i])} />}
             <GameInfo game={game} />
+            {song && <div className="now-song" dir="ltr" data-no-tr><i aria-hidden>♪</i><span>{song.title}{song.artist && ` – ${song.artist}`}</span>{song.id > 0 && <small>Deezer</small>}</div>}
             {game && <LevelPeek label="الساعات والإنجازات" onClick={() => goShelfLevel(1)} />}
           </div>
           <div className={`level-page lower ${shelfLevel ? "here" : ""}`} aria-hidden={!shelfLevel}>
@@ -706,8 +720,10 @@ export default function App() {
           collections={settings.collections ?? []} onCollections={(collections) => applySettings({ ...settings, collections })}
           onSaved={patchGame} onDeleted={(id) => setGames((all) => all.filter((g) => g.id !== id))}
           caseStyle={settings.caseStyle} showBand={settings.showBand}
+          onMusic={() => setOverlay("song")}
           onChangeArt={(k) => { setArtKind(k); setPickerReturn("game"); setOverlay("cover"); }} onLibraryChanged={reload} toast={toast} />
       )}
+      {overlay === "song" && game && <SongPicker game={game} onClose={() => setOverlay("game")} toast={toast} />}
       {overlay === "cover" && game && artKind === "booklet" && <BookletPicker game={game} onClose={() => setOverlay(pickerReturn)} toast={toast} />}
       {overlay === "cover" && game && artKind !== "booklet" && (
         <CoverPicker game={game} kind={artKind} caseStyle={settings.caseStyle} showBand={settings.showBand} onClose={() => setOverlay(pickerReturn)} onChanged={patchGame} toast={toast} />

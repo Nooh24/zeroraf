@@ -4,6 +4,7 @@
 // rhythm; the platform screen has a calm theme of its own.
 
 import type { Family } from "./platforms";
+import { setClipVolume } from "./gameSong";
 
 export type MusicTheme = Family | "home";
 
@@ -105,12 +106,24 @@ export function configureMusic(on: boolean, vol: number, st: MusicStyle = "platf
   if (st !== style) {
     style = st;
     const was = lastTheme;
-    stopMusic();
-    if (on && was) playMusic(was);
+    const go = wanted ?? was;
+    silence();
+    if (on && go) playMusic(go);
   }
   volume = Math.max(0, Math.min(1, vol));
   if (master && ctx) master.gain.setTargetAtTime(volume * 0.5, ctx.currentTime, 0.3);
+  setClipVolume(on ? volume : 0);
   if (!on) stopMusic();
+}
+
+/** A game's own music is playing: the generated tune waits, and comes back after it. */
+let held = false;
+let wanted: MusicTheme | null = null;
+export function holdMusic(on: boolean) {
+  if (held === on) return;
+  held = on;
+  if (on) silence();
+  else if (wanted) playMusic(wanted);
 }
 
 /** Play a theme (no-op if it's already playing). */
@@ -118,11 +131,12 @@ let lastTheme: MusicTheme | null = null;
 
 export function playMusic(theme: MusicTheme) {
   lastTheme = theme;
-  if (!enabled) return;
+  wanted = theme;
+  if (!enabled || held) return;
   // In a single style the tune carries on from one screen to the next.
   const key = style === "platform" ? `p:${theme}` : style;
   if (current === key) return;
-  stopMusic();
+  silence();
   const c = audio();
   if (!c || !master) return;
   current = key;
@@ -150,6 +164,11 @@ export function playMusic(theme: MusicTheme) {
 }
 
 export function stopMusic() {
+  wanted = null;
+  silence();
+}
+
+function silence() {
   clearTimeout(timer);
   if (rainSrc) { const r = rainSrc; rainSrc = null; setTimeout(() => { try { r.stop(); } catch { /* already stopped */ } }, 4000); }
   current = null;

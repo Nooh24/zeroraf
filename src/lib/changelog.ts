@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.8.0",
+    ar: ["موسيقى اللعبة تشتغل لما توقف عليها في الرف.", "تختار موسيقى أي لعبة بنفسك، أو من ملفاتك."],
+    en: ["A game's own music plays while it is selected on the shelf.", "Choose the music of any game yourself, or use a file of yours."],
+  },
+  {
     version: "1.7.0",
     ar: ["التحكم من الجوال.", "وضع الأداء: يقفل برامج تختارها وقت اللعب.", "أغلفة PS1 وPS2 تجي أسرع وأدق، وتدعم CHD.", "إصلاحات بسيطة."],
     en: ["Control from your phone.", "Performance mode: closes the programs you choose while you play.", "PS1 and PS2 covers arrive faster and more exactly, CHD included.", "Small fixes."],
