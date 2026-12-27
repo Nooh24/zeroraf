@@ -2,11 +2,12 @@
 //
 // Every element with a `data-nav` attribute inside the container becomes a
 // focus stop. Up/Down walk the stops in DOM order, Left/Right adjust ranges and
-// selects (or move between stops that share a `data-nav-row`), A activates,
-// B calls onBack. Text fields open the on-screen keyboard when a gamepad is used.
+// selects (or move between stops that share a `data-nav-row`), A activates
+// (and opens the list of a select), B calls onBack. Text fields open the on-screen keyboard when a gamepad is used.
 
 import { RefObject, useCallback, useEffect, useRef } from "react";
 import type { Action } from "../types";
+import { openSelect } from "../components/SelectList";
 import { IGNORED, useActions } from "./input";
 
 export interface FocusNavOptions {
@@ -117,8 +118,7 @@ export function useFocusNav(ref: RefObject<HTMLElement>, active: boolean, opts: 
           return;
         }
         if (cur instanceof HTMLSelectElement) {
-          const n = cur.options.length;
-          if (n) { cur.selectedIndex = (cur.selectedIndex + 1) % n; cur.dispatchEvent(new Event("change", { bubbles: true })); }
+          openSelect(cur);
           return;
         }
         cur.click();

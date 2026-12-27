@@ -47,6 +47,7 @@ import { AppSettings } from "./components/AppSettings";
 import { AddGame } from "./components/AddGame";
 import { IndieReview } from "./components/IndieReview";
 import { OnScreenKeyboard } from "./components/OnScreenKeyboard";
+import { SelectList } from "./components/SelectList";
 import { glowColor } from "./lib/color";
 import { listenDrop, pickFile } from "./lib/files";
 import { gamesCount, jumpIndex, jumpLabel, visibleGames } from "./lib/library";
@@ -780,6 +781,7 @@ export default function App() {
       )}
 
       <OnScreenKeyboard />
+      <SelectList />
 
       <div className="toasts">
         {toasts.map((t) => <div key={t.id} className={`toast ${t.error ? "error" : ""}`}>{t.msg}</div>)}

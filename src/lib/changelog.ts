@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.5.3",
+    ar: ["قوائم الخيارات في الإعدادات تنفتح باليد وتختار منها مباشرة."],
+    en: ["Option lists in the settings now open with the controller."],
+  },
+  {
     version: "1.5.2",
     ar: ["حركة جديدة عند تشغيل اللعبة: القرص أو الشريط يدخل الجهاز."],
     en: ["A new animation when a game starts: its disc or cartridge goes into the console."],
