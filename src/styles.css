@@ -1515,3 +1515,45 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .picker-book-name { text-align: center; font-size: 13px; }
 .art-grid.booklet .art-item { aspect-ratio: 3 / 4; } .art-grid.booklet .art-item img { object-fit: contain; }
 .art-item.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+/* ---------- 1.5.2: the disc goes into the machine ---------- */
+.ld-off, .ld-black { background: #000; }
+.launch-disc > *, .ld-black { position: absolute; }
+.ld-dark { inset: 0; background: radial-gradient(ellipse 75% 60% at 50% 62%, color-mix(in srgb, var(--ca) 26%, #0b0e16), #05070c 88%); }
+.ld-black { inset: 0; opacity: 0; }
+.ld-scene { inset: 0; perspective: 1700px; perspective-origin: 50% 50%; transform-origin: 50% 64%; }
+.ld-world, .ld-3d { position: absolute; transform-style: preserve-3d; }
+.ld-3d { left: 0; top: 0; }
+.ld-media { position: absolute; transform-style: preserve-3d; }
+.ld-box { will-change: transform, opacity; }
+.ld-box .case { animation: none; } .ld-box .case-depth { display: none; }
+.ld-glow { position: absolute; translate: 0 0; opacity: 0; background: radial-gradient(closest-side, color-mix(in srgb, var(--light) 42%, transparent), transparent); }
+.ld-skip { bottom: 26px; left: 34px; display: flex; gap: 8px; align-items: center; color: rgba(255, 255, 255, 0.6); font-size: 15px; }
+.ld-face { position: absolute; box-sizing: border-box; backface-visibility: hidden; background: var(--body); }
+.ld-face i { position: absolute; display: block; }
+.ld-face.floor { background: radial-gradient(closest-side, rgba(0, 0, 0, 0.75), transparent); }
+.ld-face.front { background: linear-gradient(180deg, color-mix(in srgb, var(--body) 84%, #fff), var(--body) 10% 70%, color-mix(in srgb, var(--body) 72%, #000)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+.ld-face.side { background: color-mix(in srgb, var(--body) 72%, #000); }
+.ld-face.top { background: radial-gradient(ellipse 70% 60% at 30% 25%, rgba(255, 255, 255, 0.16), transparent), linear-gradient(0deg, color-mix(in srgb, var(--body) 88%, #fff), color-mix(in srgb, var(--body) 74%, #000)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+.ld-slot { left: 50%; height: max(5px, calc(var(--u) * 0.045)); translate: -50% -50%; border-radius: 9px; background: #020203; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 1px 3px #000; }
+.ld-door { left: 50%; translate: -50% -50%; background: #020203; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1); }
+.ld-face.tray { background: linear-gradient(0deg, #2a2d33, #16181c); border-radius: 4px; backface-visibility: visible; }
+.ld-face.tray i { inset: 4%; border-radius: 50%; background: #0c0d10; box-shadow: inset 0 3px 10px #000, 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.ld-face.lip { background: linear-gradient(180deg, color-mix(in srgb, var(--trim) 80%, #fff), var(--trim) 20%, color-mix(in srgb, var(--trim) 75%, #000)); border-radius: 2px; }
+.ld-well { left: 50%; top: 50%; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, #35383e 0 6%, #0b0c0e 7% 88%, #1c1e22 92%); }
+.ld-face.lid { border-radius: 50%; backface-visibility: visible; background: radial-gradient(circle, color-mix(in srgb, var(--body) 92%, #fff) 0 62%, var(--trim) 64% 67%, color-mix(in srgb, var(--body) 94%, #fff) 69%); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--trim) 80%, #000); }
+.ld-mouth { left: 50%; translate: -50% -50%; border-radius: 4px; background: #030304; box-shadow: 0 0 0 3px var(--trim); }
+.ld-light { right: 5%; bottom: 16%; width: calc(var(--u) * 0.16); height: max(3px, calc(var(--u) * 0.045)); border-radius: 9px; background: var(--light); box-shadow: 0 0 12px var(--light), 0 0 34px var(--light); opacity: 0.12; }
+.ld-light.ring { width: calc(var(--u) * 0.34); height: calc(var(--u) * 0.34); bottom: auto; top: 50%; translate: 0 -50%; border-radius: 50%; background: radial-gradient(circle, var(--trim) 0 42%, var(--light) 48% 70%, transparent 72%); }
+.ld-ribs { left: 0; right: 0; bottom: 8%; height: 34%; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.6) 0 2px, transparent 2px 7px); }
+.ld-split { left: 0; right: 0; top: 34%; height: 2px; background: #000; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.15); }
+.ld-plate { left: 0; right: 0; height: 26%; background: linear-gradient(180deg, #fff, var(--trim) 40%, #c9cdd4); } .ld-plate.up { top: 0; border-radius: 0 0 40% 40% / 0 0 30% 30%; } .ld-plate.down { bottom: 0; border-radius: 40% 40% 0 0 / 30% 30% 0 0; }
+.look-plates .ld-face.top { background: linear-gradient(0deg, #fff, #d4d8df); }
+.ld-buttons { left: 8%; top: 38%; width: 26%; height: 26%; background: radial-gradient(closest-side, var(--trim) 80%, transparent 84%) 0 50% / 33% 100% repeat-x; }
+.look-tower .ld-face.front::after { content: ""; position: absolute; left: 12%; right: 12%; top: 48%; bottom: 10%; background: radial-gradient(circle, rgba(255, 255, 255, 0.13) 32%, transparent 36%) 0 0 / 9px 9px; border-radius: 6px; }
+.look-tower .ld-light { bottom: auto; top: 38%; }
+.ld-screen { left: 21%; right: 21%; top: 13%; bottom: 13%; border-radius: 4px; background: #050608; overflow: clip; box-shadow: 0 0 0 4px var(--trim); }
+.ld-art { inset: 0; background: center / cover no-repeat var(--light); opacity: 0; }
+.ld-pad { left: 7%; top: 38%; width: calc(var(--u) * 0.19); height: calc(var(--u) * 0.19); background: linear-gradient(var(--trim) 0 0) 50% / 34% 100% no-repeat, linear-gradient(var(--trim) 0 0) 50% / 100% 34% no-repeat; }
+.ld-keys { right: 6%; top: 38%; width: calc(var(--u) * 0.2); height: calc(var(--u) * 0.2); background: radial-gradient(closest-side, var(--trim) 88%, transparent) 0 100% / 50% 50% no-repeat, radial-gradient(closest-side, var(--trim) 88%, transparent) 100% 0 / 50% 50% no-repeat; }
+.tall .ld-screen { left: 12%; right: 12%; top: 8%; bottom: 48%; }
+.tall .ld-pad { left: 12%; top: 64%; width: 28%; height: 18%; } .tall .ld-keys { right: 10%; top: 64%; width: 32%; height: 18%; }

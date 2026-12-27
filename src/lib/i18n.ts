@@ -12,6 +12,12 @@ let observer: MutationObserver | null = null;
 export const getLang = () => lang;
 
 const EN: Record<string, string> = {
+  // --- 1.5.2 ---
+  "حركة تشغيل اللعبة": "Starting a game",
+  "حركة القرص مع العلب المجسّمة. زر B يتخطّاها.": "The disc needs the 3D boxes. B skips it.",
+  "القرص أو الشريط يدخل الجهاز": "The disc or cartridge goes into the console",
+  "العلبة تقترب": "The box comes closer",
+  "بدون حركة": "No animation",
   // --- 1.5.1 ---
   "تغيير الكتيّب": "Change booklet",
   "📕 تغيير الكتيّب": "📕 Change booklet",

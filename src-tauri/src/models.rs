@@ -244,6 +244,9 @@ pub struct Settings {
     pub battery_alerts: bool,
     /// Where downloaded emulators go (empty = the usual place).
     pub emulators_dir: String,
+    /// Starting a game: "disc" (goes into the machine), "zoom" (the box comes
+    /// closer) or "off".
+    pub launch_style: String,
 }
 
 /// One platform folder's look on the platform screen. Empty = default.
@@ -331,6 +334,7 @@ impl Default for Settings {
             achievement_alerts: true,
             battery_alerts: true,
             emulators_dir: String::new(),
+            launch_style: "disc".into(),
             scanners: HashMap::new(),
             indie_folders: vec![],
             accent_color: "#5ab0ff".into(),

@@ -199,6 +199,21 @@ export function previewPack(p: SoundPack) {
 }
 
 /**
+ * A disc drawn into the machine (or a cartridge pushed in): a short whirr and
+ * a clunk, `at` seconds from now, then a disc spins up.
+ */
+export function insertSound(disc: boolean, at: number) {
+  noise(0.25, 0.3, 900, 2600, 0.035); // out of the box
+  if (disc) {
+    noise(at - 0.42, 0.42, 380, 900, 0.05);
+    tone(92, at - 0.42, 0.42, { gain: 0.035, type: "sawtooth", to: 128, attack: 0.05 });
+  } else noise(at - 0.2, 0.18, 700, 1500, 0.05);
+  tone(150, at - 0.03, 0.09, { gain: 0.2, to: 60 });
+  noise(at - 0.03, 0.05, 2400, 900, 0.12);
+  if (disc) noise(at + 0.1, 0.9, 260, 3200, 0.03);
+}
+
+/**
  * A slow ambient chord with a shimmer on top: used by the intro (root C) and
  * the platform boot screens (a different root per platform family).
  */

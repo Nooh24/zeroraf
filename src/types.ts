@@ -74,6 +74,8 @@ export interface Settings {
   batteryAlerts: boolean;
   /** Where downloaded emulators go (empty = the usual place). */
   emulatorsDir: string;
+  /** Starting a game: the disc goes into the machine, the box comes closer, or nothing. */
+  launchStyle: "disc" | "zoom" | "off";
   achievementAlerts: boolean; // Windows notification while playing
   scanners: Record<string, boolean>;
   indieFolders: string[];

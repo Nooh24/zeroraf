@@ -113,6 +113,13 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
           <Field label="لون الواجهة">
             <input data-nav type="color" value={s.accentColor} onChange={(e) => set("accentColor", e.target.value)} />
           </Field>
+          <Field label="حركة تشغيل اللعبة" hint="حركة القرص مع العلب المجسّمة. زر B يتخطّاها.">
+            <select data-nav value={s.launchStyle ?? "disc"} onChange={(e) => set("launchStyle", e.target.value as Settings["launchStyle"])}>
+              <option value="disc">القرص أو الشريط يدخل الجهاز</option>
+              <option value="zoom">العلبة تقترب</option>
+              <option value="off">بدون حركة</option>
+            </select>
+          </Field>
           <Field label={`سرعة الحركة (${s.animationSpeed.toFixed(1)}×)`}>
             <input data-nav type="range" min={0.5} max={2} step={0.1} value={s.animationSpeed} onChange={(e) => set("animationSpeed", Number(e.target.value))} />
           </Field>

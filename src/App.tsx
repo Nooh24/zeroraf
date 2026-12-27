@@ -20,6 +20,7 @@ import { ButtonGlyph } from "./components/ButtonGlyph";
 import { Feedback } from "./components/Feedback";
 import { AchievementToast } from "./components/AchievementToast";
 import { LaunchZoom, ZOOM_MS, zoomFrom, type ZoomFrom } from "./components/LaunchZoom";
+import { LaunchDisc, readyDisc, DISC_IN_MS, DISC_MS } from "./components/LaunchDisc";
 import { GameExtrasPage, forgetExtras } from "./components/GameExtras";
 import type { Tab as SettingsTab } from "./components/AppSettings";
 import { LevelPeek, useLevelLock } from "./components/Levels";
@@ -28,7 +29,7 @@ import { IGNORED, LOCK_EVENT, setGuideMode, setKeyBindings, setNativePad, setNat
 import { Home, folderKeys } from "./components/Home";
 import { ThemeEditor } from "./components/ThemeEditor";
 import { AppIntro, Boot, MediaIntro } from "./components/Boot";
-import { configureSound, play } from "./lib/sound";
+import { configureSound, insertSound, play } from "./lib/sound";
 import { groupInfo } from "./lib/platforms";
 import { Shelf } from "./components/Shelf";
 import { Grid } from "./components/Grid";
@@ -39,6 +40,7 @@ import { Details } from "./components/Details";
 import { CaseViewer } from "./components/CaseViewer";
 import { GameSettings } from "./components/GameSettings";
 import { CoverPicker } from "./components/CoverPicker";
+import { isDisc } from "./components/CaseMedia";
 import { BookletPicker } from "./components/BookletPicker";
 import { LayoutButton } from "./components/LayoutButton";
 import { AppSettings } from "./components/AppSettings";
@@ -55,7 +57,7 @@ type View = "loading" | "intro" | "home" | "boot" | "shelf";
 interface Toast { id: number; msg: string; error?: boolean }
 
 const DEFAULT_SETTINGS: Settings = {
-  childLock: false, raUser: "", raKey: "", achievementAlerts: true, batteryAlerts: true, emulatorsDir: "",
+  childLock: false, raUser: "", raKey: "", achievementAlerts: true, batteryAlerts: true, emulatorsDir: "", launchStyle: "disc",
   scanners: {}, indieFolders: [], accentColor: "#5ab0ff", animationSpeed: 1, showPerf: false,
   autostart: false, fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
@@ -394,26 +396,37 @@ export default function App() {
     if (g) setSelectedId(g.id);
   }, [list]);
 
-  // Starting a game: its box flies at the screen (LaunchZoom), then it opens.
-  const [zoom, setZoom] = useState<(ZoomFrom & { leaving?: boolean }) | null>(null);
+  // Starting a game: its disc goes into the machine (LaunchDisc) or its box
+  // flies at the screen (LaunchZoom), then it opens.
+  const [zoom, setZoom] = useState<(ZoomFrom & { style: Settings["launchStyle"]; leaving?: boolean }) | null>(null);
+  const skipLaunch = useRef<(() => void) | null>(null);
+  const launchStyle = settings.launchStyle === "disc" && settings.caseStyle !== "physical" ? "zoom" : settings.launchStyle;
   const launching = useRef(false);
   const launch = useCallback(async (g: Game | undefined) => {
     if (!g || launching.current) return;
     launching.current = true;
-    play("launch");
-    rumble("launch");
-    setZoom(zoomFrom(g));
-    await new Promise((r) => setTimeout(r, ZOOM_MS));
+    const pause = (ms: number) => new Promise<void>((r) => { const t = setTimeout(r, ms); skipLaunch.current = () => { clearTimeout(t); r(); }; });
+    const disc = launchStyle === "disc";
+    if (disc) await readyDisc(g);
+    if (disc) insertSound(isDisc(g), DISC_IN_MS / 1000);
+    else { play("launch"); rumble("launch"); }
+    if (launchStyle !== "off") {
+      setZoom({ ...zoomFrom(g), style: launchStyle });
+      await pause(disc ? DISC_IN_MS : ZOOM_MS);
+    }
+    skipLaunch.current = null;
+    if (disc) { play("launch"); rumble("launch"); }
     try {
       await api.launchGame(g.id);
       // Black for a moment, so the game opens from the dark.
-      await new Promise((r) => setTimeout(r, 900));
+      if (launchStyle !== "off") await new Promise((r) => setTimeout(r, disc ? DISC_MS - DISC_IN_MS + 500 : 900));
       setZoom((z) => z && { ...z, leaving: true });
       setTimeout(() => setZoom(null), 420);
     } catch (e) { setZoom(null); play("error"); toast(`تعذّر التشغيل: ${e}`, true); }
     finally { launching.current = false; }
-  }, [toast]);
-  useActions(() => undefined, zoom !== null && !zoom.leaving);
+  }, [toast, launchStyle]);
+  // Nothing else is pressed meanwhile; B goes straight on to the game.
+  useActions((a) => { if (a === "b" && skipLaunch.current) { skipLaunch.current(); setZoom((z) => z && { ...z, style: "off" }); } return IGNORED; }, zoom !== null && !zoom.leaving);
 
   const patchGame = useCallback((g: Game) => setGames((all) => all.map((x) => (x.id === g.id ? g : x))), []);
 
@@ -751,7 +764,9 @@ export default function App() {
           onOpenZeroraf={() => { setOverlay(null); setBrowsing(true); }} />
       )}
 
-      {zoom && <LaunchZoom from={zoom} leaving={!!zoom.leaving} caseStyle={settings.caseStyle} showBand={settings.showBand} />}
+      {zoom?.style === "zoom" && <LaunchZoom from={zoom} leaving={!!zoom.leaving} caseStyle={settings.caseStyle} showBand={settings.showBand} />}
+      {zoom?.style === "disc" && <LaunchDisc from={zoom} leaving={!!zoom.leaving} caseStyle={settings.caseStyle} showBand={settings.showBand} />}
+      {zoom?.style === "off" && <div className={`launch-zoom ld-off ${zoom.leaving ? "leaving" : ""}`} />}
       {unlocks.length > 0 && running === null && !zoom && (
         <AchievementToast key={unlocks[0].id + unlocks[0].items[0].id} game={games.find((g) => g.id === unlocks[0].id)?.title ?? ""} items={unlocks[0].items}
           onDone={() => setUnlocks((q) => q.slice(1))} />

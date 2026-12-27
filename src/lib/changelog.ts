@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.5.2",
+    ar: ["حركة جديدة عند تشغيل اللعبة: القرص أو الشريط يدخل الجهاز."],
+    en: ["A new animation when a game starts: its disc or cartridge goes into the console."],
+  },
+  {
     version: "1.5.1",
     ar: ["اختيار كتيّب اللعبة من الموجود.", "زر طريقة العرض داخل المجلدات أيضاً: RB + LB معاً."],
     en: ["Choose the game's booklet from those found.", "The view button is inside folders too: RB + LB together."],

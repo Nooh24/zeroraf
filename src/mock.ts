@@ -100,7 +100,7 @@ async function loadReal() {
 
 let settings: Settings = {
   scanners: { steam: true, epic: true, gog: true, xbox: true, ea: true, ubisoft: true, battlenet: true, amazon: true, riot: true, itch: true, emulators: true },
-  indieFolders: [], childLock: false, raUser: "", raKey: "", achievementAlerts: true, batteryAlerts: true, emulatorsDir: "", accentColor: "#5ab0ff", animationSpeed: 1, showPerf: true, autostart: false,
+  indieFolders: [], childLock: false, raUser: "", raKey: "", achievementAlerts: true, batteryAlerts: true, emulatorsDir: "", launchStyle: (new URLSearchParams(location.search).get("launch") ?? "disc") as Settings["launchStyle"], accentColor: "#5ab0ff", animationSpeed: 1, showPerf: true, autostart: false,
   fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
   intro: true, homeScreen: true, updateUrl: "",
