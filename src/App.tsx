@@ -29,7 +29,7 @@ import { IGNORED, LOCK_EVENT, setGuideMode, setKeyBindings, setNativePad, setNat
 import { Home, folderKeys } from "./components/Home";
 import { ThemeEditor } from "./components/ThemeEditor";
 import { AppIntro, Boot, MediaIntro } from "./components/Boot";
-import { configureSound, insertSound, play } from "./lib/sound";
+import { configureSound, insertSound, play, stoppable } from "./lib/sound";
 import { groupInfo } from "./lib/platforms";
 import { Shelf } from "./components/Shelf";
 import { Grid } from "./components/Grid";
@@ -405,25 +405,32 @@ export default function App() {
   const launch = useCallback(async (g: Game | undefined) => {
     if (!g || launching.current) return;
     launching.current = true;
-    const pause = (ms: number) => new Promise<void>((r) => { const t = setTimeout(r, ms); skipLaunch.current = () => { clearTimeout(t); r(); }; });
+    const pause = (ms: number) => new Promise<boolean>((r) => { const t = setTimeout(() => r(false), ms); skipLaunch.current = () => { clearTimeout(t); r(true); }; });
     const disc = launchStyle === "disc";
+    let skipped = false;
+    const from = zoomFrom(g);
+    // The sounds end with the animation: on B, or once the game is in front.
+    const sounds: (() => void)[] = [];
+    const hush = () => sounds.splice(0).forEach((stop) => stop());
+    window.addEventListener("blur", hush);
     if (disc) await readyDisc(g);
-    if (disc) insertSound(isDisc(g), DISC_IN_MS / 1000);
+    if (disc) sounds.push(insertSound(isDisc(g), DISC_IN_MS / 1000));
     else { play("launch"); rumble("launch"); }
     if (launchStyle !== "off") {
-      setZoom({ ...zoomFrom(g), style: launchStyle });
-      await pause(disc ? DISC_IN_MS : ZOOM_MS);
+      setZoom({ ...from, style: launchStyle });
+      skipped = await pause(disc ? DISC_IN_MS : ZOOM_MS);
     }
     skipLaunch.current = null;
-    if (disc) { play("launch"); rumble("launch"); }
+    if (skipped) hush();
+    else if (disc) { sounds.push(stoppable(() => play("launch"))); rumble("launch"); }
     try {
       await api.launchGame(g.id);
       // Black for a moment, so the game opens from the dark.
       if (launchStyle !== "off") await new Promise((r) => setTimeout(r, disc ? DISC_MS - DISC_IN_MS + 500 : 900));
       setZoom((z) => z && { ...z, leaving: true });
       setTimeout(() => setZoom(null), 420);
-    } catch (e) { setZoom(null); play("error"); toast(`تعذّر التشغيل: ${e}`, true); }
-    finally { launching.current = false; }
+    } catch (e) { hush(); setZoom(null); play("error"); toast(`تعذّر التشغيل: ${e}`, true); }
+    finally { launching.current = false; window.removeEventListener("blur", hush); }
   }, [toast, launchStyle]);
   // Nothing else is pressed meanwhile; B goes straight on to the game.
   useActions((a) => { if (a === "b" && skipLaunch.current) { skipLaunch.current(); setZoom((z) => z && { ...z, style: "off" }); } return IGNORED; }, zoom !== null && !zoom.leaving);

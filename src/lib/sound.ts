@@ -21,6 +21,8 @@ let master: GainNode | null = null;
 let enabled = true;
 let volume = 0.6;
 let pack: SoundPack = "classic";
+/** Where sounds go while one that can be cut short is being made. */
+let bus: GainNode | null = null;
 function audio(): { ctx: AudioContext; out: GainNode } | null {
   if (!enabled) return null;
   if (!ctx) {
@@ -44,7 +46,7 @@ function audio(): { ctx: AudioContext; out: GainNode } | null {
     }
   }
   if (ctx.state === "suspended" && document.hasFocus()) ctx.resume().catch(() => {});
-  return { ctx, out: master! };
+  return { ctx, out: bus ?? master! };
 }
 
 export function configureSound(on: boolean, vol: number, p?: SoundPack) {
@@ -202,7 +204,7 @@ export function previewPack(p: SoundPack) {
  * A disc drawn into the machine (or a cartridge pushed in): a short whirr and
  * a clunk, `at` seconds from now, then a disc spins up.
  */
-export function insertSound(disc: boolean, at: number) {
+export const insertSound = (disc: boolean, at: number) => stoppable(() => {
   noise(0.25, 0.3, 900, 2600, 0.035); // out of the box
   if (disc) {
     noise(at - 0.42, 0.42, 380, 900, 0.05);
@@ -211,6 +213,17 @@ export function insertSound(disc: boolean, at: number) {
   tone(150, at - 0.03, 0.09, { gain: 0.2, to: 60 });
   noise(at - 0.03, 0.05, 2400, 900, 0.12);
   if (disc) noise(at + 0.1, 0.9, 260, 3200, 0.03);
+});
+
+/** Make sounds that can be cut short: returns what silences them. */
+export function stoppable(make: () => void): () => void {
+  const a = audio();
+  if (!a) return () => {};
+  const own = a.ctx.createGain();
+  own.connect(a.out);
+  bus = own;
+  try { make(); } finally { bus = null; }
+  return () => own.disconnect();
 }
 
 /**
