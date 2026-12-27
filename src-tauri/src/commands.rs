@@ -447,7 +447,7 @@ pub async fn booklet_options(app: AppHandle, id: i64, query: Option<String>) -> 
 pub async fn game_songs(app: AppHandle, id: i64) -> R<crate::songs::GameSongs> {
     blocking(&app, move |app| {
         let game = db::get_game(&app.state::<AppState>().db.lock().unwrap(), id)?;
-        crate::songs::for_game(id, &game.title)
+        crate::songs::for_game(id, &game.title, &game.platform)
     })
     .await
 }

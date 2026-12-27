@@ -99,7 +99,7 @@ pub fn set_file(id: i64, from: &Path) -> Result<(), String> {
 }
 
 /// What to play for a game, with addresses that work now.
-pub fn for_game(id: i64, title: &str) -> Result<GameSongs, String> {
+pub fn for_game(id: i64, title: &str, platform: &str) -> Result<GameSongs, String> {
     match choice(id) {
         Some(c) if c.mode == "off" => Ok(c),
         Some(mut c) if c.mode == "file" => {
@@ -115,7 +115,7 @@ pub fn for_game(id: i64, title: &str) -> Result<GameSongs, String> {
             c.songs = track_of(track)?.into_iter().collect();
             Ok(c)
         }
-        _ => Ok(GameSongs { mode: "auto".into(), songs: automatic(title)? }),
+        _ => Ok(GameSongs { mode: "auto".into(), songs: automatic(title, platform)? }),
     }
 }
 
@@ -175,14 +175,15 @@ fn remember(name: &str, album: u64) {
     let _ = std::fs::write(cache_file(), serde_json::to_string(&all).unwrap());
 }
 
-fn automatic(title: &str) -> Result<Vec<Song>, String> {
+fn automatic(title: &str, platform: &str) -> Result<Vec<Song>, String> {
     let name = plain(title);
-    let was = known().get(&name).copied().filter(|f| f.album != 0 || now() - f.at < AGAIN);
+    let key = if is_old(platform) { format!("{name}|old") } else { name.clone() };
+    let was = known().get(&key).copied().filter(|f| f.album != 0 || now() - f.at < AGAIN);
     let album = match was {
         Some(f) => f.album,
         None => {
-            let a = find_album(&name)?.map(|a| a.id).unwrap_or(0);
-            remember(&name, a);
+            let a = find_album(&name, platform)?.map(|a| a.id).unwrap_or(0);
+            remember(&key, a);
             a
         }
     };
@@ -190,7 +191,7 @@ fn automatic(title: &str) -> Result<Vec<Song>, String> {
         return Ok(vec![]);
     }
     let Some(v) = ask(&format!("album/{album}"))? else {
-        remember(&name, 0); // taken down
+        remember(&key, 0); // taken down
         return Ok(vec![]);
     };
     Ok(clips(&v, &name))
@@ -223,7 +224,7 @@ pub struct Album {
     pub tracks: u64,
 }
 
-pub fn find_album(name: &str) -> Result<Option<Album>, String> {
+pub fn find_album(name: &str, platform: &str) -> Result<Option<Album>, String> {
     let v = ask(&format!("search/album?limit=50&q={}", art::encode(&format!("{name} soundtrack"))))?.unwrap_or_default();
     let all: Vec<Album> = v["data"]
         .as_array()
@@ -231,7 +232,7 @@ pub fn find_album(name: &str) -> Result<Option<Album>, String> {
         .flatten()
         .filter_map(|a| Some(Album { id: a["id"].as_u64()?, title: text(a, "title"), artist: text(&a["artist"], "name"), tracks: a["nb_tracks"].as_u64().unwrap_or(0) }))
         .collect();
-    Ok(pick(name, &all).cloned())
+    Ok(pick(name, platform, &all).cloned())
 }
 
 /// The title as a soundtrack would carry it: no brackets, disc number, or the
@@ -270,29 +271,73 @@ fn album_game(title: &str) -> Option<String> {
     (end > start).then(|| words[start..end].join(" "))
 }
 
+/// Consoles from before the remakes and reboots that share a game's name.
+fn is_old(platform: &str) -> bool {
+    !matches!(platform, "" | "pc" | "steam" | "ps4" | "ps5" | "xone" | "xseries" | "xbox" | "switch" | "switch2" | "epic" | "gog" | "ea" | "ubisoft" | "battlenet" | "amazon" | "riot" | "itch" | "indie")
+}
+
+/// Same name, another work: (game, artist, only wrong for the old console game).
+const WRONG: [(&str, &str, bool); 4] = [
+    ("God of War", "bear mccreary", true),          // the 2018 game
+    ("Resident Evil 4", "capcom", true),            // the 2023 remake
+    ("Devil May Cry", "noisia", false),             // DmC (2013)
+    ("Ratchet & Clank", "evan wise", false),        // the film
+];
+/// The game's, though a film of the same name exists.
+const RIGHT: [(&str, &str); 1] = [("Bully", "shawn lee")];
+
+fn year(w: &str) -> Option<u32> {
+    (w.len() == 4).then(|| w.parse().ok()).flatten().filter(|y| (1980..2100).contains(y))
+}
+
 /// The game's own soundtrack among the results, or nothing: another game of
-/// the series, the film of the same name and fan versions are not it.
-pub fn pick<'a>(game: &str, all: &'a [Album]) -> Option<&'a Album> {
-    const FILM: [&str; 6] = ["motion picture", "film", "movie", "television", "tv series", "musical"];
+/// the series, the film of the same name, a remake's music for the old game
+/// and fan versions are not it.
+pub fn pick<'a>(game: &str, platform: &str, all: &'a [Album]) -> Option<&'a Album> {
+    const FILM: [&str; 8] = ["motion picture", "film", "movie", "television", "tv series", "netflix", "stage play", "musical"];
     const OTHER: [&str; 18] = [
         "karaoke", "tribute", "piano", "cover", "lofi", "lo-fi", "remix", "8-bit", "8 bit", "music box", "inspired", "metal version", "guitar", "relax", "ringtone", "synthwave",
         "fan made", "unofficial",
     ];
     /// Labels that publish their own games' music.
-    const HOUSES: [&str; 12] = ["capcom", "konami", "sega", "square enix", "nintendo", "atlus", "bandai", "ea games", "ubisoft", "playstation", "xbox", "rockstar"];
+    const HOUSES: [&str; 11] = ["capcom", "konami", "sega", "square enix", "nintendo", "atlus", "bandai", "ea games", "ubisoft", "xbox", "rockstar"];
+    let old = is_old(platform);
     let has = |a: &Album, words: &[&str]| {
         let s = format!("{} {}", a.title, a.artist).to_lowercase();
         words.iter().any(|w| s.contains(w))
     };
-    let same: Vec<&Album> = all.iter().filter(|a| album_game(&a.title).is_some_and(|n| art::same_game(&n, game))).collect();
+    let artist = |a: &Album, w: &str| a.artist.to_lowercase().contains(w);
+    let same: Vec<&Album> = all
+        .iter()
+        .filter(|a| {
+            album_game(&a.title).is_some_and(|n| {
+                // "God of War (2005)"; "Cyberpunk 2077" keeps its number.
+                let bare = n.rsplit_once(' ').filter(|(_, y)| year(y).is_some()).map(|(b, _)| b.to_string());
+                art::same_game(&n, game) || bare.is_some_and(|b| art::same_game(&b, game))
+            })
+        })
+        .collect();
+    // A year in the album's name that is not in the game's: which version it is.
+    let version = |a: &Album| a.title.split(|c: char| !c.is_alphanumeric()).filter_map(year).find(|y| !game.contains(&y.to_string()));
     let film = same.iter().any(|a| has(a, &FILM));
     let mut good: Vec<&Album> = same
         .into_iter()
         // The game's own name may hold such a word ("Piano Tiles").
         .filter(|a| a.tracks >= 3 && !has(a, &FILM) && !OTHER.iter().any(|w| !game.to_lowercase().contains(w) && has(a, &[w])))
-        .filter(|a| !film || a.title.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| w == "game"))
+        .filter(|a| {
+            !film
+                || a.title.to_lowercase().split(|c: char| !c.is_alphanumeric()).any(|w| w == "game")
+                || HOUSES.iter().any(|w| artist(a, w))
+                || RIGHT.iter().any(|(g, w)| art::same_game(g, game) && artist(a, w))
+        })
+        .filter(|a| !WRONG.iter().any(|(g, w, only_old)| (old || !only_old) && art::same_game(g, game) && artist(a, w)))
+        .filter(|a| !old || version(a).is_none_or(|y| y < 2014))
         .collect();
-    good.sort_by_key(|a| !has(a, &HOUSES)); // stable: Deezer's order otherwise
+    // Stable: Deezer's order otherwise.
+    good.sort_by_key(|a| {
+        let older = version(a).is_some_and(|y| y < 2014);
+        (if old { !older } else { older }, !HOUSES.iter().any(|w| artist(a, w)))
+    });
     good.first().copied()
 }
 
@@ -304,15 +349,18 @@ mod tests {
         Album { id: 1, title: title.into(), artist: artist.into(), tracks }
     }
     fn hit(game: &str, all: &[Album]) -> Option<String> {
-        pick(&plain(game), all).map(|a| a.artist.clone())
+        hit_on(game, "ps2", all)
+    }
+    fn hit_on(game: &str, platform: &str, all: &[Album]) -> Option<String> {
+        pick(&plain(game), platform, all).map(|a| a.artist.clone())
     }
 
     #[test]
     fn soundtrack_of_the_very_game() {
         assert!(hit("God of War II", &[al("God of War II (Original Video Game Soundtrack)", "Various Artists", 27)]).is_some());
-        assert!(hit("Resident Evil 4AR", &[al("RESIDENT EVIL 4 Original Sound Track", "Capcom Sound Team", 80)]).is_some());
+        assert!(hit_on("Resident Evil 4AR", "pc", &[al("RESIDENT EVIL 4 Original Sound Track", "Capcom Sound Team", 80)]).is_some());
         assert!(hit("Silent Hill 3", &[al("SILENT HILL3 （Original Soundtrack）", "Akira Yamaoka", 26)]).is_some());
-        assert!(hit("Silent Hill 2", &[al("SILENT HILL 2 ORIGINAL SOUNDTRACK -2024-", "Akira Yamaoka", 93)]).is_some());
+        assert!(hit_on("Silent Hill 2", "pc", &[al("SILENT HILL 2 ORIGINAL SOUNDTRACK -2024-", "Akira Yamaoka", 93)]).is_some());
         assert!(hit("Red Dead Redemption 2", &[al("The Music of Red Dead Redemption 2 (Original Score)", "Various Artists", 20)]).is_some());
         assert!(hit("Sonic Unleashed", &[al("SONIC UNLEASHED ORIGINAL SOUNDTRACK PLANETARY PIECES Vol. 1", "SEGA", 31)]).is_some());
         assert!(hit("Medal of Honor - Rising Sun (USA)", &[al("Medal of Honor: Rising Sun (Original Soundtrack)", "Christopher Lennertz", 31)]).is_some());
@@ -335,6 +383,23 @@ mod tests {
     }
 
     #[test]
+    fn the_version_of_the_console() {
+        let id = |t: &str, a: &str, n| Album { id: n, ..al(t, a, 20) };
+        let pick = |g: &str, p: &str, l: &[Album]| pick(g, p, l).map(|a| a.id);
+        let gow = [id("God of War (PlayStation Soundtrack)", "Bear McCreary", 1), id("God of War (2005) (Original Soundtrack from the Video Game)", "Various Artists", 2)];
+        assert_eq!((pick("God of War", "ps2", &gow), pick("God of War", "ps3", &gow), pick("God of War", "pc", &gow), pick("God of War", "ps4", &gow)), (Some(2), Some(2), Some(1), Some(1)));
+        assert_eq!(pick("God of War", "ps2", &gow[..1]), None);
+        let sh = [id("SILENT HILL 2 ORIGINAL SOUNDTRACK -2024-", "Akira Yamaoka", 1), id("SILENT HILL2 （Original Soundtrack）", "Akira Yamaoka", 2)];
+        assert_eq!(pick("Silent Hill 2", "ps2", &sh), Some(2));
+        assert_eq!(pick("Resident Evil 4", "ps2", &[id("RESIDENT EVIL 4 Original Sound Track", "Capcom Sound Team", 1)]), None);
+        assert_eq!(pick("Ratchet & Clank", "ps2", &[id("Ratchet & Clank (Original Soundtrack Album)", "Evan Wise & Jingle Punks", 1)]), None);
+        assert_eq!(pick("Bully", "ps2", &[id("Bully (Original Movie Soundtrack)", "Various Artists", 1), id("Bully (Original Soundtrack)", "Shawn Lee", 2)]), Some(2));
+        let dmc = [id("Devil May Cry (Soundtrack from the Netflix Series)", "Power Glove", 1), id("Devil May Cry (Original Game Soundtrack)", "Noisia", 2), id("Devil May Cry Original Soundtrack", "Capcom Sound Team", 3)];
+        assert_eq!(pick("Devil May Cry", "ps2", &dmc), Some(3));
+        assert_eq!(pick("Cyberpunk 2077", "pc", &[id("Cyberpunk 2077 - Original Score EP", "Marcin Przybyłowicz", 1)]), Some(1));
+    }
+
+    #[test]
     fn main_theme_first_then_best_known() {
         let v = serde_json::json!({"title": "G OST", "tracks": {"data": [
             {"id": 1, "title": "Boss", "rank": 900, "preview": "https://a", "artist": {"name": "A"}},
@@ -346,14 +411,15 @@ mod tests {
         assert_eq!(s[0].album, "G OST");
     }
 
-    /// TITLES=file with a title per line: what is found on Deezer.
+    /// TITLES=file with "platform|title" lines: what is found on Deezer.
     #[test]
     #[ignore]
     fn live_titles() {
         let list = std::fs::read_to_string(std::env::var("TITLES").unwrap()).unwrap();
         for t in list.lines().filter(|t| !t.is_empty()) {
-            match find_album(&plain(t)) {
-                Ok(Some(a)) => println!("+ {t} | {} | {} | {}", a.title, a.artist, a.tracks),
+            let (platform, t) = t.split_once('|').unwrap();
+            match find_album(&plain(t), platform) {
+                Ok(Some(a)) => println!("+ {t} | {} | {} | {}", format!("{} #{}", a.title, a.id), a.artist, a.tracks),
                 Ok(None) => println!("- {t}"),
                 Err(e) => println!("! {t} {e}"),
             }

@@ -37,7 +37,7 @@ class Player {
   private stopping = false;
   private heard = false;
 
-  constructor(private songs: Song[], private onSong: (s: Song | null) => void, private loop = true) {
+  constructor(private songs: Song[], private onSong: (s: Song | null) => void, private loop = true, private loud = 0) {
     this.a.preload = "auto";
     this.a.addEventListener("playing", () => {
       if (this.gone || this.stopping) return;
@@ -93,7 +93,7 @@ class Player {
       const left = this.a.duration - this.a.currentTime;
       const out = this.stopping || left < FADE;
       this.level = Math.max(0, Math.min(1, this.level + (out ? -1 : 1) * (dt / (this.stopping ? 0.5 : FADE))));
-      this.a.volume = this.level * volume * 0.8;
+      this.a.volume = this.level * Math.max(volume * 0.8, this.loud);
       if (this.stopping && this.level === 0) this.end();
     }, 50);
   }
@@ -119,12 +119,12 @@ class Player {
   }
 }
 
-function start(songs: Song[], onSong: (s: Song | null) => void, loop = true): Player | null {
+function start(songs: Song[], onSong: (s: Song | null) => void, loop = true, loud = 0): Player | null {
   const before = playing;
   playing = null; // the one before fades out without waking the tune
   before?.stop();
   if (!songs.length) { holdMusic(false); return null; }
-  return (playing = new Player([...songs], onSong, loop));
+  return (playing = new Player([...songs], onSong, loop, loud));
 }
 
 /** Play a game's music after a short wait. Returns what stops it. */
@@ -142,6 +142,6 @@ export function playGameSong(game: Game, onSong: (s: Song | null) => void): () =
 
 /** Listen to one track in the picker. Returns what stops it. */
 export function listen(s: Song, onEnd: () => void): () => void {
-  const p = start([s], (now) => { if (!now) onEnd(); }, false);
+  const p = start([s], (now) => { if (!now) onEnd(); }, false, 0.25); // heard even with the music off
   return () => p?.stop();
 }
