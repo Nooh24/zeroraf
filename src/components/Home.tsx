@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Game, Profile, Settings } from "../types";
 import { IGNORED, fireAction, useActions } from "../input/input";
 import { groupInfo, platformGroup, sortGroups } from "../lib/platforms";
+import { collectionKeys, inCollection, isMine } from "../lib/collections";
 import { gamesCount } from "../lib/library";
 import { formatPlaytime } from "../lib/color";
 import { play } from "../lib/sound";
@@ -69,7 +70,7 @@ interface Tile {
 export function folderKeys(games: Game[], settings: Settings): string[] {
   const folders = settings.folders ?? {};
   const live = games.filter((g) => g.mergedInto === null && g.installed && !g.hidden);
-  const keys = sortGroups([...new Set(live.map(platformGroup))]).filter((k) => !folders[k]?.hidden);
+  const keys = [...sortGroups([...new Set(live.map(platformGroup))]), ...collectionKeys(live)].filter((k) => !folders[k]?.hidden);
   if (!folders.all?.hidden) keys.push("all");
   const order = settings.folderOrder ?? [];
   const rank = (k: string) => { const r = order.indexOf(k); return r < 0 ? order.length + keys.indexOf(k) : r; };
@@ -130,7 +131,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
     const out: Tile[] = folderKeys(games, settings).map((k) => {
       if (k === "all") return styled({ key: null, label: "ALL", name: "كل الألعاب", count: live.length, colors: ["#5ab0ff", "#0b1a2e"], covers: coversOf(live, 9), art: artOf(live) });
       const info = groupInfo(k);
-      const list = by.get(k)!;
+      const list = isMine(k) ? live.filter((g) => inCollection(k, g)) : by.get(k)!;
       return styled({ key: k, label: info.label, name: info.name, count: list.length, colors: info.colors, covers: coversOf(list, 9), art: artOf(list) });
     });
     // "Continue playing": the last game played, first in the row.
@@ -144,7 +145,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       });
     }
     return out;
-  }, [games, folders, settings.folderOrder]);
+  }, [games, folders, settings.folderOrder, settings.collections]);
 
   const [i, setI] = useState(() => (tiles[0]?.resume ? 0 : Math.max(0, tiles.findIndex((t) => t.key === lastGroup))));
   const idx = Math.min(i, tiles.length - 1);
@@ -237,7 +238,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       case "l3": return onCustomize(tiles[idx] ? (tiles[idx].resume ? null : tiles[idx].key ?? "all") : null);
       default: return IGNORED;
     }
-  });
+  }, true, 0);
 
   const wheelLock = useRef(0);
   const onWheel = (e: React.WheelEvent) => {

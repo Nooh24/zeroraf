@@ -69,7 +69,7 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
       case "guide": case "start": return false;
       default: return IGNORED;
     }
-  }, active);
+  }, active, 0);
 
   // Keep the focused line in view (long lists on short screens).
   useEffect(() => {

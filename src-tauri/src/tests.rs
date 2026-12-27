@@ -288,6 +288,20 @@ fn folder_styles_in_settings() {
 }
 
 #[test]
+fn collections_and_machine_looks_are_kept() {
+    let json = r##"{"collections":[{"id":"a1","name":"قصيرة","icon":"star","games":[3,9]}],"boxSounds":false,
+        "deviceLooks":{"all":{"color":"#e63946","stickers":[{"id":"s","s":"gg","x":10,"y":150,"r":-10,"k":0.13}]},"ps2":{"color":""}}}"##;
+    let s: crate::models::Settings = serde_json::from_str(json).unwrap();
+    let back: serde_json::Value = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+    let sent: serde_json::Value = serde_json::from_str(json).unwrap();
+    for k in ["collections", "boxSounds", "deviceLooks"] {
+        assert_eq!(back[k], sent[k], "{k}");
+    }
+    let old: crate::models::Settings = serde_json::from_str("{}").unwrap();
+    assert!(old.box_sounds && old.collections.is_empty() && old.device_looks.is_empty());
+}
+
+#[test]
 fn big_screen_zoom() {
     use crate::commands::auto_zoom;
     assert_eq!(auto_zoom(1920.0, 1080.0), 1.0);

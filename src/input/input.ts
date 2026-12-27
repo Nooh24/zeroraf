@@ -22,7 +22,7 @@ export const IGNORED = Symbol("ignored");
 // ---------------------------------------------------------------------------
 // Handler stack
 
-interface Entry { id: number; handler: { current: Handler } }
+interface Entry { id: number; layer: number; handler: { current: Handler } }
 const stack: Entry[] = [];
 let nextId = 1;
 
@@ -71,20 +71,24 @@ function dispatch(action: Action, fromPad = false) {
 
 /**
  * Receive actions while `active` is true. The most recently activated
- * handler wins, which matches how overlays open on top of each other.
+ * handler wins, which matches how overlays open on top of each other. Whole
+ * screens use layer 0: one that opens under a dialog (picking a folder in the
+ * menu does that) never takes the buttons away from the dialog.
  */
-export function useActions(handler: Handler, active = true) {
+export function useActions(handler: Handler, active = true, layer = 1) {
   const ref = useRef(handler);
   ref.current = handler;
   useEffect(() => {
     if (!active) return;
-    const entry: Entry = { id: nextId++, handler: ref };
-    stack.push(entry);
+    const entry: Entry = { id: nextId++, layer, handler: ref };
+    let at = stack.length;
+    while (at > 0 && stack[at - 1].layer > layer) at--;
+    stack.splice(at, 0, entry);
     return () => {
       const i = stack.indexOf(entry);
       if (i >= 0) stack.splice(i, 1);
     };
-  }, [active]);
+  }, [active, layer]);
 }
 
 /** Fire an action programmatically (e.g. from mouse clicks on hint buttons). */

@@ -12,7 +12,7 @@ import { EdgeFace, SpineFace } from "./BoxSides";
 import { CaseMedia, Tray, isDisc, mediaSeat, mediaSize } from "./CaseMedia";
 import { BookletFront, BookletInLid, BookletReader, bookletSize, useBooklet } from "./Booklet";
 import { boxClass, boxOf, boxVars } from "../lib/boxes";
-import { play } from "../lib/sound";
+import { boxSound, play } from "../lib/sound";
 import { ButtonGlyph } from "./ButtonGlyph";
 import { IGNORED, fireAction, getRightStick, useActions } from "../input/input";
 import { useBoxRatio } from "../lib/boxShape";
@@ -21,6 +21,8 @@ import { api, fileUrl } from "../api";
 
 interface Props {
   game: Game;
+  /** Boxes sound like what they are made of. */
+  sounds: boolean;
   caseStyle: "physical" | "digital";
   showBand: boolean;
   onClose: () => void;
@@ -28,7 +30,7 @@ interface Props {
   onChangeArt: (kind: ArtKind) => void;
 }
 
-export function CaseViewer({ game, caseStyle, showBand, onClose, onChanged, onChangeArt }: Props) {
+export function CaseViewer({ sounds, game, caseStyle, showBand, onClose, onChanged, onChangeArt }: Props) {
   // Its own disc and booklet are looked up the first time the box is shown.
   useEffect(() => {
     let alive = true;
@@ -83,7 +85,9 @@ export function CaseViewer({ game, caseStyle, showBand, onClose, onChanged, onCh
 
   const goStep = (n: number) => {
     if (n < 0 || n > 2 || n === stepRef.current) return;
-    play(n > stepRef.current ? "open" : "back");
+    const was = stepRef.current;
+    if (sounds) boxSound(geo.current.type, geo.current.disc, n === 2 ? "take" : was === 2 ? "put" : n ? "open" : "close");
+    else play(n > was ? "open" : "back");
     stepRef.current = n;
     setStep(n);
     // Faces you while open; turning belongs to the disc once it is out.

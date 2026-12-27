@@ -247,6 +247,13 @@ pub struct Settings {
     /// Starting a game: "disc" (goes into the machine), "zoom" (the box comes
     /// closer) or "off".
     pub launch_style: String,
+    /// Colour and stickers of the machine a game goes into, by console, kept
+    /// as the UI wrote them.
+    pub device_looks: HashMap<String, serde_json::Value>,
+    /// Boxes sound like what they are made of when opened.
+    pub box_sounds: bool,
+    /// The user's own folders of games: { id, name, color, games }.
+    pub collections: Vec<serde_json::Value>,
 }
 
 /// One platform folder's look on the platform screen. Empty = default.
@@ -335,6 +342,9 @@ impl Default for Settings {
             battery_alerts: true,
             emulators_dir: String::new(),
             launch_style: "disc".into(),
+            device_looks: HashMap::new(),
+            box_sounds: true,
+            collections: vec![],
             scanners: HashMap::new(),
             indie_folders: vec![],
             accent_color: "#5ab0ff".into(),

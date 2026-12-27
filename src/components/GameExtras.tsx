@@ -61,7 +61,7 @@ export function GameExtrasPage({ game, active, onUp }: Props) {
       case "guide": case "start": return false; // the menus still open
       default: return IGNORED;
     }
-  }, active);
+  }, active, 0);
 
   useEffect(() => { if (!active) scroller.current?.scrollTo({ top: 0 }); }, [active]);
 

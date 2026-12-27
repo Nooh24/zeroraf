@@ -11,6 +11,7 @@ import { IMAGE_FILTER, INTRO_FILTER, LOGO_FILTER, pickFile } from "../lib/files"
 import { BgPosition } from "./BgPosition";
 import { moveFolder } from "./Home";
 import { groupInfo } from "../lib/platforms";
+import { isMine, keyOf } from "../lib/collections";
 
 interface Props {
   settings: Settings;
@@ -25,6 +26,8 @@ interface Props {
   art: string | null;
   /** The platform folders in their current order (to move the selected one). */
   folderOrder?: string[];
+  /** Choose the games of a folder the user made. */
+  onCollection?: (id: string) => void;
 }
 
 const SHELF_DEFAULTS: Partial<Settings> = { shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", shelfLayout: "arc" };
@@ -33,7 +36,7 @@ const HOME_DEFAULTS: Partial<Settings> = { homeLayout: "arc", homeTop: 20, homeS
 const folderName = (k: string) => (k === "all" ? "كل الألعاب" : groupInfo(k).name);
 const slotOf = (k: string, part: string) => `folder-${k.replace(/[^a-z0-9]/gi, "-")}-${part}`;
 
-export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, folder, art, folderOrder = [] }: Props) {
+export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, folder, art, folderOrder = [], onCollection }: Props) {
   const latest = useRef(s);
   latest.current = s;
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => onChange({ ...latest.current, [k]: v });
@@ -56,6 +59,11 @@ export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, f
   const folders = s.folders ?? {};
   const setFolder = (k: string, patch: Partial<FolderStyle>) => {
     const cur = latest.current.folders ?? {};
+    // The user's own folder: its name and colour are its own.
+    if (isMine(k) && ("name" in patch || "color" in patch)) {
+      onChange({ ...latest.current, collections: latest.current.collections.map((c) => (keyOf(c) === k ? { ...c, ...("name" in patch ? { name: patch.name ?? "" } : { color: patch.color }) } : c)) });
+      return;
+    }
     const next: FolderStyle = { ...cur[k], ...patch };
     onChange({ ...latest.current, folders: { ...cur, [k]: next } });
   };
@@ -155,10 +163,12 @@ export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, f
     </section>
   );
 
-  const f = folder ? folders[folder] ?? {} : null;
+  const own = folder ? s.collections?.find((c) => keyOf(c) === folder) : undefined;
+  const f: FolderStyle | null = folder ? { ...folders[folder], ...(own && { name: own.name, color: own.color }) } : null;
   const folderSection = folder && f && (
     <section key="folder">
       <h3>المجلد: {folderName(folder)}</h3>
+      {own && <button data-nav className="btn" onClick={async () => { await close(); onCollection?.(own.id); }}>🎮 اختيار ألعاب المجموعة</button>}
       <Field label="المكان">
         <div className="btn-row" dir="ltr">
           <button data-nav data-nav-row="fo" className="btn" disabled={folderOrder.indexOf(folder) <= 0}

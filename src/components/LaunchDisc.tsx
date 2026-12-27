@@ -6,11 +6,13 @@
 // machine's front and under its lid.
 
 import { useLayoutEffect, useRef } from "react";
-import type { Game } from "../types";
+import type { DeviceLook, Game } from "../types";
 import { fileUrl } from "../api";
 import { boxPlatform } from "../lib/boxes";
 import { fallbackColors } from "../lib/color";
-import { deviceOf, type Device } from "../lib/devices";
+import { deviceOf } from "../lib/devices";
+import { lookFor } from "../lib/stickers";
+import { Machine, painted } from "./Machine";
 import { CaseMedia, isDisc, mediaSize } from "./CaseMedia";
 import { GameCase } from "./GameCase";
 import { ButtonGlyph } from "./ButtonGlyph";
@@ -32,11 +34,13 @@ export function readyDisc(game: Game): Promise<unknown> {
   return Promise.race([img.decode().catch(() => {}), new Promise((r) => setTimeout(r, 250))]);
 }
 
-export function LaunchDisc({ from, leaving, caseStyle, showBand }: {
+export function LaunchDisc({ from, leaving, caseStyle, showBand, looks }: {
+  looks?: Record<string, DeviceLook>;
   from: ZoomFrom; leaving: boolean; caseStyle: "physical" | "digital"; showBand: boolean;
 }) {
   const { game } = from;
-  const dev = deviceOf(boxPlatform(game));
+  const mine = lookFor(looks, boxPlatform(game));
+  const dev = painted(deviceOf(boxPlatform(game)), mine.color);
   const vw = innerWidth, vh = innerHeight;
   const U = Math.min(vw * 0.44, vh * 0.78);
   const W = dev.w * U, H = dev.h * U, D = dev.d * U;
@@ -123,7 +127,7 @@ export function LaunchDisc({ from, leaving, caseStyle, showBand }: {
         <div className="ld-glow" data-m="glow" style={{ left: cx, top: cy, width: U * 2.6, height: U * 1.7, "--light": dev.light } as React.CSSProperties} />
         <div className="ld-world" style={{ left: cx, top: cy, transform: `rotateX(${-TILT}deg)` }}>
           <div className="ld-3d" data-m="machine">
-            <Machine dev={dev} W={W} H={H} D={D} slotY={slotY} disc={Math.max(mw, mh)} cart={mw} art={fileUrl(game.background ?? game.coverFull, game.updatedAt)} />
+            <Machine stickers={mine.stickers} dev={dev} W={W} H={H} D={D} slotY={slotY} disc={Math.max(mw, mh)} cart={mw} art={fileUrl(game.background ?? game.coverFull, game.updatedAt)} />
           </div>
           <div className="ld-3d" data-m="media">
             <div className="ld-media" style={{ width: mw, height: mh, left: -mw / 2, top: -mh / 2 }}><CaseMedia game={game} W={700 * k} H={1000 * k} /></div>
@@ -135,53 +139,6 @@ export function LaunchDisc({ from, leaving, caseStyle, showBand }: {
       </div>
       <div className="ld-black" data-m="black" />
       {!leaving && <div className="ld-skip"><ButtonGlyph b="b" /> <span>تخطي</span></div>}
-    </div>
-  );
-}
-
-function Machine({ dev, W, H, D, slotY, disc, cart, art }: { dev: Device; W: number; H: number; D: number; slotY: number; disc: number; cart: number; art: string | null }) {
-  const face = (cls: string, w: number, h: number, transform: string, children?: React.ReactNode) => (
-    <div className={`ld-face ${cls}`} style={{ width: w, height: h, left: -w / 2, top: -h / 2, transform }}>{children}</div>
-  );
-  const vars = { "--body": dev.body, "--trim": dev.trim, "--light": dev.light, "--u": `${H}px` } as React.CSSProperties;
-  const hand = dev.entry === "hand";
-  const lid = disc * 1.12;
-  return (
-    <div className={`ld-3d ld-machine look-${dev.look ?? "plain"} in-${dev.entry} ${H > W ? "tall" : ""}`} style={vars}>
-      {face("floor", W * 1.5, D * 1.6, `translateY(${H / 2 + 2}px) rotateX(90deg)`)}
-      {face("side", D, H, `rotateY(90deg) translateZ(${W / 2}px)`)}
-      {face("side", D, H, `rotateY(-90deg) translateZ(${W / 2}px)`)}
-      {face("top", W, D + 2, `rotateX(90deg) translateZ(${H / 2}px)`, <>
-        {dev.entry === "lid" && <i className="ld-well" style={{ width: lid, height: lid }} />}
-        {dev.entry === "top" && <i className="ld-mouth" style={{ width: cart * 1.1, height: D * 0.13, top: "42%" }} />}
-        {hand && <i className="ld-mouth" style={{ width: cart * 1.08, height: "60%", top: "50%" }} />}
-      </>)}
-      {face("front", W, H + 2, `translateZ(${D / 2}px)`, hand ? <>
-        <i className="ld-screen"><i className="ld-art" data-m="screen" style={art ? { backgroundImage: `url("${art}")` } : undefined} /></i>
-        <i className="ld-pad" /><i className="ld-keys" />
-      </> : <>
-        {dev.look === "ribs" && <i className="ld-ribs" />}
-        {dev.look === "split" && <i className="ld-split" />}
-        {dev.look === "plates" && <><i className="ld-plate up" /><i className="ld-plate down" /></>}
-        {dev.look === "buttons" && <i className="ld-buttons" />}
-        {dev.entry === "slot" && <i className="ld-slot" style={{ width: disc * 1.05, top: H / 2 + slotY }} />}
-        {dev.entry === "tray" && <i className="ld-door" style={{ width: disc * 1.1, height: Math.max(8, H * (dev.look === "tower" ? 0.1 : 0.22)), top: H / 2 + slotY }} />}
-        <i className={`ld-light ${dev.look === "ring" ? "ring" : ""}`} data-m="light" />
-      </>)}
-      {dev.entry === "tray" && (
-        <div className="ld-3d" data-m="trayin"><div className="ld-3d" data-m="tray">
-          {face("tray", disc * 1.08, disc * 1.12, "rotateX(90deg)", <i />)}
-          {face("lip", disc * 1.1, Math.max(8, H * (dev.look === "tower" ? 0.1 : 0.22)), `translateZ(${disc * 0.565}px)`)}
-        </div></div>
-      )}
-      {dev.entry === "lid" && (
-        // Hinged at the back edge of the well.
-        <div className="ld-3d" style={{ transform: `translate3d(0, ${-H / 2 - 4}px, ${-lid / 2}px)` }}>
-          <div className="ld-3d" data-m="lidin"><div className="ld-3d" data-m="lid">
-            <div className="ld-face lid" style={{ width: lid, height: lid, left: -lid / 2, top: -lid / 2, transform: `translateZ(${lid / 2}px) rotateX(90deg)` }} />
-          </div></div>
-        </div>
-      )}
     </div>
   );
 }

@@ -170,7 +170,7 @@ export function Boot({ variant, title, subtitle, colors, onDone }: Props) {
             ))}
           </div>
         ) : (
-          <div className="boot-title" dir="ltr">{title}</div>
+          <div className="boot-title" dir="ltr" style={title.length > 14 ? { zoom: Math.max(0.4, 14 / title.length) } : undefined}>{title}</div>
         )}
         {subtitle && <div className="boot-sub">{subtitle}</div>}
       </div>

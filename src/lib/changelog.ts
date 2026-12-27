@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.6.0",
+    ar: ["مجموعاتي: مجلدات تسويها بنفسك.", "جهازي: لون الجهاز وملصقات عليه.", "أصوات مختلفة لفتح العلب.", "إصلاح تعليق القائمة."],
+    en: ["My collections: folders of your own.", "My console: its colour, and stickers on it.", "Boxes sound like what they are made of.", "Fixed the menu getting stuck."],
+  },
+  {
     version: "1.5.3",
     ar: ["قوائم الخيارات في الإعدادات تنفتح باليد وتختار منها مباشرة."],
     en: ["Option lists in the settings now open with the controller."],

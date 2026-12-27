@@ -1,6 +1,6 @@
 // Start/Menu overlay: filtering, sorting and app-level actions.
 
-import type { PlayStatus, SortMode } from "../types";
+import type { Collection, PlayStatus, SortMode } from "../types";
 import { STATUSES, statusInfo } from "../lib/status";
 import { Dialog, Field, Toggle } from "./Dialog";
 import { groupInfo, platformInfo } from "../lib/platforms";
@@ -12,6 +12,9 @@ interface Props {
   sort: SortMode;
   showHidden: boolean;
   platforms: string[];
+  collections: Collection[];
+  onCollections: () => void;
+  onDevice: () => void;
   onFilter: (f: FilterKind) => void;
   onSort: (s: SortMode) => void;
   onShowHidden: (v: boolean) => void;
@@ -47,7 +50,7 @@ export function filterLabel(f: FilterKind): string {
 }
 
 export function MainMenu(p: Props) {
-  const filters: FilterKind[] = ["all", "favorites", "recent", ...STATUSES.map((s) => `status:${s.key}` as FilterKind), ...p.platforms.map((x) => `platform:${x}` as FilterKind)];
+  const filters: FilterKind[] = ["all", "favorites", "recent", ...STATUSES.map((s) => `status:${s.key}` as FilterKind), ...p.collections.map((c) => `group:my-${c.id}` as FilterKind), ...p.platforms.map((x) => `platform:${x}` as FilterKind)];
   if (!filters.includes(p.filter)) filters.push(p.filter);
   return (
     <Dialog title="القائمة" onClose={p.onClose}>
@@ -68,6 +71,8 @@ export function MainMenu(p: Props) {
         <button data-nav className="menu-btn" onClick={p.onHome}>🏠 شاشة المنصات</button>
         <button data-nav className="menu-btn" onClick={p.onRandom}>🎲 وش ألعب؟ (اختيار عشوائي)</button>
         <button data-nav className="menu-btn" onClick={p.onCustomize}>🎨 التخصيص</button>
+        <button data-nav className="menu-btn" onClick={p.onCollections}>📚 مجموعاتي</button>
+        <button data-nav className="menu-btn" onClick={p.onDevice}>🎮 جهازي (اللون والملصقات)</button>
         <button data-nav className="menu-btn" onClick={p.onStats}>📊 إحصائيات اللعب</button>
         <button data-nav className="menu-btn" onClick={p.onProfiles}>👤 الملف الشخصي: {p.profileName}</button>
         <button data-nav className="menu-btn" onClick={p.onLayout}>▦ طريقة العرض</button>

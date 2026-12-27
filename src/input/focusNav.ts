@@ -67,9 +67,10 @@ export function useFocusNav(ref: RefObject<HTMLElement>, active: boolean, opts: 
       const c = cur.getBoundingClientRect();
       const cy = c.top + c.height / 2, cx = c.left + c.width / 2;
       const cand = list
-        .filter((el) => el !== cur && el.dataset.navRow !== cur.dataset.navRow)
+        .filter((el) => el !== cur)
         .map((el) => { const r = el.getBoundingClientRect(); return { el, dy: (r.top + r.height / 2 - cy) * d, dx: Math.abs(r.left + r.width / 2 - cx) }; })
-        .filter((o) => o.dy > 4);
+        // The same row again only where it goes on to another line.
+        .filter((o) => o.dy > (o.el.dataset.navRow === cur.dataset.navRow ? c.height * 0.6 : 4));
       if (!cand.length) return; // edge of the screen: stay put, never step sideways
       const nearest = Math.min(...cand.map((o) => o.dy));
       const band = cand.filter((o) => o.dy - nearest < 12).sort((p, q) => p.dx - q.dx);
@@ -100,10 +101,12 @@ export function useFocusNav(ref: RefObject<HTMLElement>, active: boolean, opts: 
         // screen (whatever the reading direction of the row).
         const row = cur?.dataset.navRow;
         if (row && cur) {
+          const r0 = cur.getBoundingClientRect(), y0 = r0.top + r0.height / 2;
+          const sameLine = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - y0) <= r0.height * 0.6; };
           const x = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
           const cx = x(cur);
           const next = list
-            .filter((el) => el !== cur && el.dataset.navRow === row && (x(el) - cx) * dir > 2)
+            .filter((el) => el !== cur && el.dataset.navRow === row && sameLine(el) && (x(el) - cx) * dir > 2)
             .sort((p, q) => Math.abs(x(p) - cx) - Math.abs(x(q) - cx))[0];
           if (next) focusAt(next);
           return;

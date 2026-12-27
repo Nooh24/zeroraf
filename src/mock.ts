@@ -94,13 +94,16 @@ async function loadReal() {
   games = list.map((x: any, i: number) => {
     const g = makeGame(i, x.title, x.platform === "pc" ? "steam" : "emu:1", x.platform, false);
     booklets.set(g.id, { manual: x.manual ? { cover: `${x.manual.base}/n0_w800.jpg`, coverSpread: false, spreads: x.platform === "ps1", shape: x.platform === "ps1" ? 1 : 0.64, coverShape: x.platform === "ps1" ? 0.98 : x.platform === "snes" ? 0.68 : 0.63, ...x.manual } : null, about: x.about ?? null, shots: x.shots ?? [] });
-    return { ...g, boxScan: true, coverFull: x.front, coverThumb: x.front, coverSpine: x.spine, coverBack: x.back, discArt: location.search.includes("nodisc") ? null : x.disc, background: x.bg, boxFrom: x.boxFrom ?? "" };
+    return { ...g, boxScan: true, coverFull: x.front, coverThumb: x.front, coverSpine: x.spine, coverBack: x.back, discArt: location.search.includes("nodisc") ? null : x.disc, background: x.bg, boxFrom: x.boxFrom ?? "", boxCase: new URLSearchParams(location.search).get("case") ?? "" };
   });
 }
 
+// "?made": collections and a painted machine.
+const made = typeof location !== "undefined" && location.search.includes("made");
 let settings: Settings = {
   scanners: { steam: true, epic: true, gog: true, xbox: true, ea: true, ubisoft: true, battlenet: true, amazon: true, riot: true, itch: true, emulators: true },
-  indieFolders: [], childLock: false, raUser: "", raKey: "", achievementAlerts: true, batteryAlerts: true, emulatorsDir: "", launchStyle: (new URLSearchParams(location.search).get("launch") ?? "disc") as Settings["launchStyle"], accentColor: "#5ab0ff", animationSpeed: 1, showPerf: true, autostart: false,
+  indieFolders: [], childLock: false, raUser: "", raKey: "", achievementAlerts: true, batteryAlerts: true, emulatorsDir: "", launchStyle: (new URLSearchParams(location.search).get("launch") ?? "disc") as Settings["launchStyle"], deviceLooks: made ? { all: { color: "#e63946", stickers: [{ id: "1", s: "ghost", x: 18, y: 40, r: -10, k: 0.2 }, { id: "2", s: "crown", x: 82, y: 45, r: 10, k: 0.2 }, { id: "3", s: "gg", x: 9, y: 150, r: 0, k: 0.12 }, { id: "4", s: "star", x: 88, y: 140, r: 8, k: 0.12 }] } } : {}, boxSounds: true,
+  collections: made ? [{ id: "a", name: "ألعاب قصيرة", color: "#2a9d8f", icon: "bolt", games: [1, 2, 3, 4, 5, 6] }, { id: "b", name: "ألعاب نلعبها مع الأصحاب كل ليلة خميس", games: [7, 8] }, { id: "c", name: "فاضية", games: [] }] : [], accentColor: "#5ab0ff", animationSpeed: 1, showPerf: true, autostart: false,
   fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
   intro: true, homeScreen: true, updateUrl: "",

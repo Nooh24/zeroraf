@@ -31,6 +31,9 @@ import { ThemeEditor } from "./components/ThemeEditor";
 import { AppIntro, Boot, MediaIntro } from "./components/Boot";
 import { configureSound, insertSound, play, stoppable } from "./lib/sound";
 import { groupInfo } from "./lib/platforms";
+import { syncCollections } from "./lib/collections";
+import { CollectionsPanel } from "./components/CollectionsPanel";
+import { DevicePanel } from "./components/DevicePanel";
 import { Shelf } from "./components/Shelf";
 import { Grid } from "./components/Grid";
 import { BottomBar, GameInfo, TopBar } from "./components/Chrome";
@@ -52,13 +55,13 @@ import { glowColor } from "./lib/color";
 import { listenDrop, pickFile } from "./lib/files";
 import { gamesCount, jumpIndex, jumpLabel, visibleGames } from "./lib/library";
 
-const LOCKED_OVERLAYS = new Set<string>(["game", "cover", "app", "add", "indie", "customize", "layout", "theme"]);
-type Overlay = null | "feedback" | "quit" | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "layout" | "theme" | "guide";
+const LOCKED_OVERLAYS = new Set<string>(["game", "cover", "app", "add", "indie", "customize", "layout", "theme", "collections", "device"]);
+type Overlay = null | "feedback" | "quit" | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "layout" | "theme" | "guide" | "collections" | "device";
 type View = "loading" | "intro" | "home" | "boot" | "shelf";
 interface Toast { id: number; msg: string; error?: boolean }
 
 const DEFAULT_SETTINGS: Settings = {
-  childLock: false, raUser: "", raKey: "", achievementAlerts: true, batteryAlerts: true, emulatorsDir: "", launchStyle: "disc",
+  childLock: false, raUser: "", raKey: "", achievementAlerts: true, batteryAlerts: true, emulatorsDir: "", launchStyle: "disc", deviceLooks: {}, boxSounds: true, collections: [],
   scanners: {}, indieFolders: [], accentColor: "#5ab0ff", animationSpeed: 1, showPerf: false,
   autostart: false, fullscreen: false, scanOnStart: true, sgdbKey: "", sgdbAuto: false, minimizeOnLaunch: true,
   autoArt: true, caseStyle: "physical", showBand: true, bgStrength: 0.6, sounds: true, soundVolume: 0.6,
@@ -348,7 +351,7 @@ export default function App() {
     // While browsing over a running game the game is muted, so ZERORAF's own music plays.
     if ((running !== null && !browsing) || view === "intro" || view === "boot" || view === "loading") { stopMusic(); return; }
     if (view === "home") { playMusic("home"); return; }
-    playMusic(filter.startsWith("group:") ? groupInfo(filter.slice(6)).family : "home");
+    playMusic(filter.startsWith("group:") && !filter.startsWith("group:my-") ? groupInfo(filter.slice(6)).family : "home");
   }, [view, running, browsing, filter, settings.music]);
 
   const onProfileSwitched = useCallback(async (p: Profile) => {
@@ -377,9 +380,14 @@ export default function App() {
     catch (e) { setUpdating(null); toast(`تعذّر التحديث: ${e}`, true); }
   };
 
+  syncCollections(settings.collections, games);
   // Kids profile: games marked "adults only" are left out everywhere.
   const shown = useMemo(() => (kidsMode ? games.filter((g) => !g.adult) : games), [games, kidsMode]);
-  const list = useMemo(() => visibleGames(shown, filter, sort, showHidden && !kidsMode, query), [shown, filter, sort, showHidden, kidsMode, query]);
+  const list = useMemo(() => visibleGames(shown, filter, sort, showHidden && !kidsMode, query), [shown, filter, sort, showHidden, kidsMode, query, settings.collections]);
+  // A collection that is gone (or came with older settings) leaves no empty shelf behind.
+  useEffect(() => {
+    if (loaded && filter.startsWith("group:my-") && !settings.collections?.some((c) => `group:my-${c.id}` === filter)) setFilter("all");
+  }, [loaded, filter, settings.collections]);
   useEffect(() => {
     if (!toMiddle.current) return;
     toMiddle.current = false;
@@ -520,6 +528,7 @@ export default function App() {
   const grid = layout === "grid";
   const [columns, setColumns] = useState(6);
   const [customFolder, setCustomFolder] = useState<string | null>(null);
+  const [collection, setCollection] = useState<string | null>(null); // the one to open
   const [layoutFolder, setLayoutFolder] = useState<string | null>(null);
   const jumpTimer = useRef<number>();
   const openLayout = () => { setLayoutFolder(openFolder); setOverlay("layout"); };
@@ -563,7 +572,7 @@ export default function App() {
       case "guide": return setOverlay("guide");
       default: return IGNORED;
     }
-  }, view === "shelf" && !spinning);
+  }, view === "shelf" && !spinning, 0);
 
   // Home screen keys (B / Guide there do nothing harmful).
   const homeVisible = view === "home";
@@ -587,7 +596,7 @@ export default function App() {
         <MediaIntro src={fileUrl(settings.folders[bootGroup].intro!, 1) ?? ""} onDone={() => setView("shelf")} />
       )}
       {view === "boot" && bootInfo && !settings.folders?.[bootGroup!]?.intro && (
-        <Boot variant={bootInfo.family} title={bootInfo.label} subtitle={bootInfo.name} colors={bootInfo.colors}
+        <Boot variant={bootInfo.family} title={bootInfo.label} subtitle={bootInfo.name === bootInfo.label ? undefined : bootInfo.name} colors={bootInfo.colors}
           onDone={() => setView("shelf")} />
       )}
 
@@ -652,8 +661,8 @@ export default function App() {
         </>
       ) : loaded ? (
         <div className="empty">
-          <h2>{query ? "لا توجد نتائج" : "الرف فارغ"}</h2>
-          <p>{query ? "جرّب كلمات أخرى." : scanning ? "جارٍ البحث عن الألعاب المثبتة…" : "اضغط القائمة لإضافة لعبة أو إعادة الفحص."}</p>
+          <h2>{query ? "لا توجد نتائج" : filter.startsWith("group:my-") ? "المجموعة فارغة" : "الرف فارغ"}</h2>
+          <p>{query ? "جرّب كلمات أخرى." : filter.startsWith("group:my-") ? "أضف لها ألعاباً من القائمة ← «مجموعاتي»." : scanning ? "جارٍ البحث عن الألعاب المثبتة…" : "اضغط القائمة لإضافة لعبة أو إعادة الفحص."}</p>
         </div>
       ) : null}
 
@@ -663,7 +672,7 @@ export default function App() {
       </>}
 
       {overlay === "menu" && (
-        <MainMenu filter={filter} sort={sort} showHidden={showHidden} platforms={platforms} scanning={scanning}
+        <MainMenu filter={filter} sort={sort} showHidden={showHidden} platforms={platforms} collections={settings.collections ?? []} onCollections={() => { setCollection(null); setOverlay("collections"); }} onDevice={() => setOverlay("device")} scanning={scanning}
           onFilter={(f) => { setFilter(f); if (view === "home") setView("shelf"); }} onSort={setSort}
           onHome={goHome} onShowHidden={setShowHidden} onClose={() => setOverlay(null)}
           onRandom={randomPick} onStats={() => setOverlay("stats")} onProfiles={() => setOverlay("profiles")}
@@ -684,6 +693,7 @@ export default function App() {
       )}
       {overlay === "game" && game && (
         <GameSettings game={game} allGames={games} emulators={emulators} onClose={() => setOverlay(null)}
+          collections={settings.collections ?? []} onCollections={(collections) => applySettings({ ...settings, collections })}
           onSaved={patchGame} onDeleted={(id) => setGames((all) => all.filter((g) => g.id !== id))}
           caseStyle={settings.caseStyle} showBand={settings.showBand}
           onChangeArt={(k) => { setArtKind(k); setPickerReturn("game"); setOverlay("cover"); }} onLibraryChanged={reload} toast={toast} />
@@ -694,9 +704,11 @@ export default function App() {
       )}
       {overlay === "customize" && (
         <CustomizePanel settings={settings} onChange={setSettings} onClose={() => setOverlay(null)} toast={toast} focus={view === "home" ? "home" : "shelf"} folder={view === "home" ? customFolder : openFolder}
-          folderOrder={folderKeys(shown, settings)}
+          folderOrder={folderKeys(shown, settings)} onCollection={(id) => { setCollection(id); setOverlay("collections"); }}
           art={(() => { const g = [...games].filter((x) => x.background).sort((a, b) => b.lastPlayed - a.lastPlayed)[0]; return g ? fileUrl(g.background, g.updatedAt) : null; })()} />
       )}
+      {overlay === "collections" && <CollectionsPanel settings={settings} games={shown} start={collection} onApply={applySettings} onClose={() => setOverlay(null)} />}
+      {overlay === "device" && <DevicePanel settings={settings} games={shown} onApply={applySettings} onClose={() => setOverlay(null)} toast={toast} />}
       {overlay === "layout" && <LayoutPicker settings={settings} folder={layoutFolder} home={view === "home"} onApply={applySettings} onClose={() => setOverlay(null)} />}
       {overlay === "theme" && (
         <ThemeEditor settings={settings} onPreview={setSettings} onSave={applySettings} onClose={() => setOverlay(null)} toast={toast} />
@@ -710,7 +722,7 @@ export default function App() {
         }} onSwitched={onProfileSwitched} toast={toast} />
       )}
       {overlay === "viewer" && game && (
-        <CaseViewer game={game} caseStyle={settings.caseStyle} showBand={settings.showBand} onClose={() => setOverlay(null)}
+        <CaseViewer sounds={settings.boxSounds !== false} game={game} caseStyle={settings.caseStyle} showBand={settings.showBand} onClose={() => setOverlay(null)}
           onChanged={patchGame} onChangeArt={(k) => { setArtKind(k); setPickerReturn("viewer"); setOverlay("cover"); }} />
       )}
       {overlay === "app" && (
@@ -773,7 +785,7 @@ export default function App() {
       )}
 
       {zoom?.style === "zoom" && <LaunchZoom from={zoom} leaving={!!zoom.leaving} caseStyle={settings.caseStyle} showBand={settings.showBand} />}
-      {zoom?.style === "disc" && <LaunchDisc from={zoom} leaving={!!zoom.leaving} caseStyle={settings.caseStyle} showBand={settings.showBand} />}
+      {zoom?.style === "disc" && <LaunchDisc looks={settings.deviceLooks} from={zoom} leaving={!!zoom.leaving} caseStyle={settings.caseStyle} showBand={settings.showBand} />}
       {zoom?.style === "off" && <div className={`launch-zoom ld-off ${zoom.leaving ? "leaving" : ""}`} />}
       {unlocks.length > 0 && running === null && !zoom && (
         <AchievementToast key={unlocks[0].id + unlocks[0].items[0].id} game={games.find((g) => g.id === unlocks[0].id)?.title ?? ""} items={unlocks[0].items}

@@ -2,6 +2,9 @@
 // ZERORAF (a computer, a tower console, a handheld, a cartridge...). They are
 // generic silhouettes, not any maker's logo or artwork.
 
+import { collectionOf } from "../lib/collections";
+import { StickerArt } from "../lib/stickers";
+
 type Shape =
   | "library" | "pc" | "tower" | "slab" | "boxlid" | "grooved" | "winged"
   | "handheld" | "hybrid" | "dual" | "slim" | "cube" | "cart" | "pocket" | "disc" | "joystick";
@@ -146,6 +149,8 @@ function Drawing({ shape }: { shape: Shape }) {
 }
 
 export function FolderEmblem({ platform }: { platform: string | null }) {
+  const icon = platform ? collectionOf(platform)?.icon : undefined;
+  if (icon) return <span className="tile-emblem emblem-icon"><StickerArt s={icon} /></span>;
   const shape: Shape = platform ? FAMILY[platform] ?? "library" : "library";
   return (
     <svg className={`tile-emblem emblem-${shape}`} viewBox="0 0 64 64" aria-hidden>

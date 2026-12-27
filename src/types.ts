@@ -66,6 +66,13 @@ export interface EmulatorProfile {
   enabled: boolean;
 }
 
+/** A sticker on the machine: x in % of the width, y 0-100 down its top and 100-200 down its front. */
+export interface Sticker { id: string; s: string; x: number; y: number; r: number; k: number; /** the user's own picture */ file?: string }
+export interface DeviceLook { color?: string; stickers?: Sticker[] }
+
+/** A folder of games made by the user. Its key as a group is "my-<id>". */
+export interface Collection { id: string; name: string; color?: string; /** a sticker as its badge */ icon?: string; games: number[] }
+
 export interface Settings {
   childLock: boolean; // the app cannot be closed or left
   raUser: string; // RetroAchievements
@@ -76,6 +83,12 @@ export interface Settings {
   emulatorsDir: string;
   /** Starting a game: the disc goes into the machine, the box comes closer, or nothing. */
   launchStyle: "disc" | "zoom" | "off";
+  /** Colour and stickers of the machine a game goes into, by console ("all" = every one). */
+  deviceLooks: Record<string, DeviceLook>;
+  /** Boxes sound like what they are made of when opened. */
+  boxSounds: boolean;
+  /** The user's own folders of games. */
+  collections: Collection[];
   achievementAlerts: boolean; // Windows notification while playing
   scanners: Record<string, boolean>;
   indieFolders: string[];

@@ -3,7 +3,7 @@
 
 import { tr } from "../lib/i18n";
 import { useEffect, useState } from "react";
-import type { ArtKind, EmulatorProfile, Game, PlayStatus } from "../types";
+import type { ArtKind, Collection, EmulatorProfile, Game, PlayStatus } from "../types";
 import { BOX_CHOICES } from "../lib/boxes";
 import { isDisc } from "./CaseMedia";
 import { STATUSES } from "../lib/status";
@@ -26,11 +26,14 @@ interface Props {
   toast: (msg: string, error?: boolean) => void;
   caseStyle: "physical" | "digital";
   showBand: boolean;
+  collections: Collection[];
+  onCollections: (c: Collection[]) => void;
 }
 
-export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDeleted, onChangeArt, onLibraryChanged, toast, caseStyle, showBand }: Props) {
+export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDeleted, onChangeArt, onLibraryChanged, toast, caseStyle, showBand, collections, onCollections }: Props) {
   const [g, setG] = useState<Game>(game);
   const [tags, setTags] = useState(game.tags.join(", "));
+  const [colls, setColls] = useState(() => collections.filter((c) => c.games.includes(game.id)).map((c) => c.id));
   const [cores, setCores] = useState<string[]>([]);
   const [mergeTarget, setMergeTarget] = useState<number>(0);
   const set = <K extends keyof Game>(k: K, v: Game[K]) => setG((x) => ({ ...x, [k]: v }));
@@ -48,6 +51,8 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
     try {
       const saved = await api.updateGame({ ...g, tags: tags.split(/[,،]/).map((t) => t.trim()).filter(Boolean) });
       onSaved(saved);
+      const next = collections.map((c) => (colls.includes(c.id) === c.games.includes(g.id) ? c : { ...c, games: colls.includes(c.id) ? [...c.games, g.id] : c.games.filter((x) => x !== g.id) }));
+      if (next.some((c, i) => c !== collections[i])) onCollections(next);
       toast("تم الحفظ");
       onClose();
     } catch (e) { toast(`تعذّر الحفظ: ${e}`, true); }
@@ -130,6 +135,17 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
             <Toggle label="في المفضلة" checked={g.favorite} onChange={(v) => set("favorite", v)} />
             <Toggle label="إخفاء من الرف" checked={g.hidden} onChange={(v) => set("hidden", v)} />
             <Toggle label="للكبار فقط (لا تظهر في ملفات الأطفال)" checked={!!g.adult} onChange={(v) => set("adult", v)} />
+          </section>
+
+          <section>
+            <h3>مجموعاتي</h3>
+            {collections.length ? (
+              <div data-no-tr>
+                {collections.map((c) => (
+                  <Toggle key={c.id} label={c.name} checked={colls.includes(c.id)} onChange={(v) => setColls((l) => (v ? [...l, c.id] : l.filter((x) => x !== c.id)))} />
+                ))}
+              </div>
+            ) : <p className="muted">تسوي مجموعة من القائمة ← «مجموعاتي»، وبعدها تضيف اللعبة لها من هنا.</p>}
           </section>
 
           <section>

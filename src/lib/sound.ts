@@ -215,6 +215,54 @@ export const insertSound = (disc: boolean, at: number) => stoppable(() => {
   if (disc) noise(at + 0.1, 0.9, 260, 3200, 0.03);
 });
 
+/** A dry click: a grain of noise and a tiny knock. */
+function click(at: number, freq: number, gain: number) {
+  noise(at, 0.018, freq * 1.6, freq, gain);
+  tone(freq * 0.5, at, 0.03, { gain: gain * 0.5, to: freq * 0.3, attack: 0.001 });
+}
+const vary = (v: number) => v * (0.94 + Math.random() * 0.12); // never twice the same
+
+/**
+ * A game's box in the hand, by what it is made of: the snap of a plastic case,
+ * the brittle tick of a CD case, the rustle of cardboard; and a disc leaving
+ * its hub or a cartridge sliding out. The moves take about 0.8 s.
+ */
+export function boxSound(type: string, disc: boolean, act: "open" | "close" | "take" | "put") {
+  if (act === "take" || act === "put") {
+    const t = act === "take" ? 0 : 0.6;
+    if (disc) {
+      click(t, vary(2600), 0.3); // the hub lets go, and the disc rings a little
+      noise(act === "take" ? 0.06 : 0.1, 0.4, 1800, 5200, 0.04);
+      bell(vary(3300), t + 0.03, 0.45, 0.012);
+    } else {
+      noise(act === "take" ? 0.02 : 0.25, 0.3, vary(650), act === "take" ? 1700 : 480, 0.16); // plastic along plastic
+      tone(vary(170), act === "take" ? 0 : 0.56, 0.08, { gain: 0.22, to: 70 });
+      click(act === "take" ? 0.3 : 0.56, vary(1300), 0.22);
+    }
+    return;
+  }
+  const open = act === "open";
+  if (type === "carton") {
+    // The flap: short uneven rustles, and a soft thump.
+    for (let i = 0; i < 7; i++) noise(i * 0.055 + Math.random() * 0.03, 0.05 + Math.random() * 0.06, vary(1500), vary(700), 0.05 + Math.random() * 0.08);
+    noise(open ? 0.3 : 0, 0.32, 420, open ? 1100 : 300, 0.1);
+    tone(vary(110), open ? 0.02 : 0.62, 0.12, { gain: 0.24, to: 55 });
+  } else if (type === "jewel") {
+    // Hard, thin plastic: high ticks and a small creak of the hinge.
+    const t = open ? 0 : 0.66;
+    click(t, vary(3400), 0.32); click(t + 0.035, vary(4300), 0.2);
+    for (let i = 0; i < 4; i++) click(0.16 + i * 0.1 + Math.random() * 0.03, vary(2700), 0.05);
+    if (open) click(0.72, vary(2100), 0.14);
+  } else {
+    // A keep case: the lips part one after the other, and the hollow shell answers.
+    const small = type === "card", t = open ? 0 : 0.62, f = small ? 1900 : type === "clam" ? 1100 : 1400;
+    click(t, vary(f), 0.42); click(t + 0.05, vary(f * 0.82), 0.34);
+    tone(vary(small ? 320 : 190), t, 0.11, { gain: small ? 0.12 : 0.2, to: small ? 180 : 95 });
+    noise(open ? 0.1 : 0.05, 0.5, 500, 1000, 0.035); // the wrap bends
+    if (open) tone(vary(small ? 240 : 140), 0.74, 0.07, { gain: 0.1, to: 80 });
+  }
+}
+
 /** Make sounds that can be cut short: returns what silences them. */
 export function stoppable(make: () => void): () => void {
   const a = audio();

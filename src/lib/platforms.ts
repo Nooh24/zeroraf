@@ -1,6 +1,8 @@
 // Generic platform styling. ZERORAF draws its own coloured band on each
 // case: no official logos are used, only a name and a colour.
 
+import { collectionOf } from "./collections";
+
 export interface PlatformInfo {
   label: string; // text printed on the case band
   color: string; // band colour
@@ -124,6 +126,8 @@ export function platformGroup(g: { platform: string; source: string }): string {
 }
 
 export function groupInfo(key: string): GroupInfo {
+  const mine = collectionOf(key);
+  if (mine) return { label: mine.name.trim() || "مجموعة", name: mine.name.trim() || "مجموعة", family: "playstation", colors: [mine.color ?? "#3f6fb5", "#0d1320"] };
   return GROUPS[key] ?? { label: key.toUpperCase(), name: key, family: "retro", colors: ["#3a4450", "#0d1117"] };
 }
 

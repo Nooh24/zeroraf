@@ -113,7 +113,7 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
           <Field label="لون الواجهة">
             <input data-nav type="color" value={s.accentColor} onChange={(e) => set("accentColor", e.target.value)} />
           </Field>
-          <Field label="حركة تشغيل اللعبة" hint="حركة القرص مع العلب المجسّمة. زر B يتخطّاها.">
+          <Field label="حركة تشغيل اللعبة" hint="حركة القرص مع العلب المجسّمة. زر B يتخطّاها. لون الجهاز وملصقاته من القائمة ← «جهازي».">
             <select data-nav value={s.launchStyle ?? "disc"} onChange={(e) => set("launchStyle", e.target.value as Settings["launchStyle"])}>
               <option value="disc">القرص أو الشريط يدخل الجهاز</option>
               <option value="zoom">العلبة تقترب</option>
@@ -194,6 +194,7 @@ export function AppSettings({ settings, onClose, onSaved, onEmulatorsChanged, on
             <input data-nav type="range" min={0} max={1} step={0.05} value={s.soundVolume} onChange={(e) => set("soundVolume", Number(e.target.value))} />
           </Field>
 
+          <Toggle label="أصوات العلب (بلاستيك، كرتون، شريط)" checked={s.boxSounds !== false} onChange={(v) => set("boxSounds", v)} />
           <Toggle label="🎵 تشغيل الموسيقى" checked={s.music} onChange={(v) => { set("music", v); configureMusic(v, s.musicVolume, s.musicStyle ?? "platform"); }} />
           <Field label="نوع الموسيقى" hint="اختر نوعاً وستسمعه مباشرة.">
             <div className="chip-row">

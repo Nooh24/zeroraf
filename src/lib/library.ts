@@ -3,6 +3,7 @@
 import type { Game, SortMode } from "../types";
 import type { FilterKind } from "../components/MainMenu";
 import { platformGroup } from "./platforms";
+import { inCollection, isMine } from "./collections";
 
 const collator = new Intl.Collator(["en", "ar"], { sensitivity: "base", numeric: true });
 
@@ -28,7 +29,7 @@ export function visibleGames(all: Game[], filter: FilterKind, sort: SortMode, sh
     list = list.filter((g) => (g.status ?? "") === s);
   } else if (filter.startsWith("group:")) {
     const p = filter.slice(6);
-    list = list.filter((g) => platformGroup(g) === p);
+    list = list.filter((g) => (isMine(p) ? inCollection(p, g) : platformGroup(g) === p));
   }
   if (q) {
     const words = q.split(" ");

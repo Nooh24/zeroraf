@@ -1546,8 +1546,8 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .ld-light.ring { width: calc(var(--u) * 0.34); height: calc(var(--u) * 0.34); bottom: auto; top: 50%; translate: 0 -50%; border-radius: 50%; background: radial-gradient(circle, var(--trim) 0 42%, var(--light) 48% 70%, transparent 72%); }
 .ld-ribs { left: 0; right: 0; bottom: 8%; height: 34%; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.6) 0 2px, transparent 2px 7px); }
 .ld-split { left: 0; right: 0; top: 34%; height: 2px; background: #000; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.15); }
-.ld-plate { left: 0; right: 0; height: 26%; background: linear-gradient(180deg, #fff, var(--trim) 40%, #c9cdd4); } .ld-plate.up { top: 0; border-radius: 0 0 40% 40% / 0 0 30% 30%; } .ld-plate.down { bottom: 0; border-radius: 40% 40% 0 0 / 30% 30% 0 0; }
-.look-plates .ld-face.top { background: linear-gradient(0deg, #fff, #d4d8df); }
+.ld-plate { left: 0; right: 0; height: 26%; background: linear-gradient(180deg, color-mix(in srgb, var(--trim) 30%, #fff), var(--trim) 40%, color-mix(in srgb, var(--trim) 84%, #000)); } .ld-plate.up { top: 0; border-radius: 0 0 40% 40% / 0 0 30% 30%; } .ld-plate.down { bottom: 0; border-radius: 40% 40% 0 0 / 30% 30% 0 0; }
+.look-plates .ld-face.top { background: linear-gradient(0deg, color-mix(in srgb, var(--trim) 70%, #fff), color-mix(in srgb, var(--trim) 90%, #000)); }
 .ld-buttons { left: 8%; top: 38%; width: 26%; height: 26%; background: radial-gradient(closest-side, var(--trim) 80%, transparent 84%) 0 50% / 33% 100% repeat-x; }
 .look-tower .ld-face.front::after { content: ""; position: absolute; left: 12%; right: 12%; top: 48%; bottom: 10%; background: radial-gradient(circle, rgba(255, 255, 255, 0.13) 32%, transparent 36%) 0 0 / 9px 9px; border-radius: 6px; }
 .look-tower .ld-light { bottom: auto; top: 38%; }
@@ -1568,3 +1568,32 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .select-item.off { opacity: 0.4; cursor: default; }
 .select-hints { flex: none; display: flex; gap: 18px; padding: 8px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 .select-hints > span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Stickers, and the page of the machine's look */
+.stk-clip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.stk-sheet, .stk { position: absolute; }
+.stk svg, .stk img, .stk-pick svg, .stk-pick img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.stk { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
+.stk.sel { outline: 3px dashed var(--accent); outline-offset: 3px; border-radius: 6px; }
+.device-panel [data-nav] { scroll-margin-top: 330px; }
+.dev-view { position: sticky; top: 0; z-index: 2; perspective: 1500px; border-radius: 14px; overflow: hidden; touch-action: none; background: radial-gradient(ellipse 70% 75% at 50% 60%, #39435a, #10141d 90%); }
+.dev-view [data-stk] { cursor: grab; }
+.dev-view .ld-light { opacity: 1; }
+.dev-hints { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; justify-content: center; min-height: 44px; color: var(--muted); }
+.dev-hints.over { position: absolute; inset: auto 0 0; background: linear-gradient(transparent, rgba(5, 7, 12, 0.85) 50%); }
+.dev-hints span { display: inline-flex; gap: 6px; align-items: center; color: #fff; }
+.swatches, .stk-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); cursor: pointer; padding: 0; }
+.swatch.on, .swatches input.on { box-shadow: 0 0 0 3px var(--bg, #0b0f17), 0 0 0 6px var(--accent); }
+.swatches input[type="color"] { width: 46px; }
+.stk-pick button:not(.chip) { width: 52px; height: 52px; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06); cursor: pointer; }
+.stk-pick button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.swatch:focus-visible, .stk-pick button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* The user's own collections */
+.coll-btn { display: flex; align-items: center; gap: 12px; } .coll-btn .muted { margin-inline-start: auto; }
+.coll-badge { width: 40px; height: 40px; border-radius: 10px; padding: 5px; box-sizing: border-box; flex: none; }
+.coll-games { margin: 10px 0 16px; }
+.coll-games .toggle-row { justify-content: flex-start; gap: 12px; }
+.coll-games .toggle-row > img, .coll-games .toggle-row > i { width: 32px; height: 44px; object-fit: cover; border-radius: 4px; background: rgba(255, 255, 255, 0.08); flex: none; }
+.coll-games small { color: var(--muted); margin-inline-start: auto; }
