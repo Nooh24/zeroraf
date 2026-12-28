@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.9.1",
+    ar: ["شعار جديد للبرنامج في كل مكان."],
+    en: ["A new logo, everywhere in the app."],
+  },
+  {
     version: "1.9.0",
     ar: ["علامة وقائمة للألعاب المعرّبة.", "إخفاء البرامج اللي مو ألعاب من الرف.", "موسيقى الألعاب تبدأ أسرع."],
     en: ["A mark and a list for games in Arabic.", "Hide programs that are not games.", "Game music starts sooner."],
