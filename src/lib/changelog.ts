@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.9.2",
+    ar: ["إضافة المجلدات صارت من التخصيص."],
+    en: ["Folders are now added from Customise."],
+  },
+  {
     version: "1.9.1",
     ar: ["شعار جديد للبرنامج في كل مكان."],
     en: ["A new logo, everywhere in the app."],

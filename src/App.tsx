@@ -635,7 +635,7 @@ export default function App() {
           onMenu={() => setOverlay("menu")} onSettings={openSettings} onApplySettings={applySettings} onLaunch={launch}
           onFeedback={() => setOverlay("feedback")} onQuit={() => setOverlay("quit")} onNewTheme={() => setOverlay("theme")}
           onProfiles={() => setOverlay("profiles")} onLayout={(f) => { setLayoutFolder(f); setOverlay("layout"); }} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile}
-          settings={settings} onAddFolder={() => { setCollection(NEW); setOverlay("collections"); }} onCustomize={(f) => { setCustomFolder(f); setOverlay("customize"); }}
+          settings={settings} onCustomize={(f) => { setCustomFolder(f); setOverlay("customize"); }}
           covered={(overlay !== null && overlay !== "customize") || news !== null || runningGame !== undefined} />
       )}
 
@@ -744,7 +744,7 @@ export default function App() {
       )}
       {overlay === "customize" && (
         <CustomizePanel settings={settings} onChange={setSettings} onClose={() => setOverlay(null)} toast={toast} focus={view === "home" ? "home" : "shelf"} folder={view === "home" ? customFolder : openFolder}
-          folderOrder={folderKeys(shown, settings)} onCollection={(id) => { setCollection(id); setOverlay("collections"); }}
+          folderOrder={folderKeys(shown, settings)} onCollection={(id) => { setCollection(id ?? NEW); setOverlay("collections"); }}
           art={(() => { const g = [...games].filter((x) => x.background).sort((a, b) => b.lastPlayed - a.lastPlayed)[0]; return g ? fileUrl(g.background, g.updatedAt) : null; })()} />
       )}
       {overlay === "collections" && <CollectionsPanel settings={settings} games={shown} start={collection} onApply={applySettings} onClose={() => setOverlay(null)} />}

@@ -26,8 +26,8 @@ interface Props {
   art: string | null;
   /** The platform folders in their current order (to move the selected one). */
   folderOrder?: string[];
-  /** Choose the games of a folder the user made. */
-  onCollection?: (id: string) => void;
+  /** Choose the games of a folder the user made; without an id, make a new one. */
+  onCollection?: (id?: string) => void;
 }
 
 const SHELF_DEFAULTS: Partial<Settings> = { shelfTop: 24, shelfSize: 0.48, focusStyle: "pop", shelfLayout: "arc" };
@@ -239,6 +239,7 @@ export function CustomizePanel({ settings: s, onChange, onClose, toast, focus, f
       footer={<div className="btn-row"><SaveButton onClick={() => { close(); toast("تم الحفظ"); }} /></div>}>
       <p className="muted">تُطبَّق التغييرات مباشرة، وتُحفظ عند الإغلاق.</p>
       <div className="customize-body">
+        {focus === "home" && onCollection && <button data-nav className="btn" onClick={async () => { await close(); onCollection(); }}>＋ إضافة مجلد</button>}
         {focus === "home" ? [folderSection, home, hiddenSection] : shelf}
         <button data-nav className="btn" onClick={() => onChange({ ...latest.current, ...(focus === "home" ? HOME_DEFAULTS : SHELF_DEFAULTS) })}>إعادة الافتراضي</button>
       </div>
