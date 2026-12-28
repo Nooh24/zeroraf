@@ -731,6 +731,12 @@ pub fn pad_batteries() -> Vec<crate::battery::PadBattery> {
     crate::battery::current()
 }
 
+/// Sticks, triggers and buttons as the pads send them (controller test).
+#[tauri::command]
+pub fn pad_raw() -> Vec<crate::padraw::RawPad> {
+    crate::padraw::current()
+}
+
 /// Show a battery notice as a trial (the settings' "Try it" button).
 #[tauri::command]
 pub fn try_notice(app: AppHandle, full: bool) {

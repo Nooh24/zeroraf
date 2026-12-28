@@ -38,6 +38,7 @@ import { groupInfo } from "./lib/platforms";
 import { syncCollections } from "./lib/collections";
 import { CollectionsPanel, NEW } from "./components/CollectionsPanel";
 import { DevicePanel } from "./components/DevicePanel";
+import { PadTest } from "./components/PadTest";
 import { Shelf } from "./components/Shelf";
 import { Grid } from "./components/Grid";
 import { BottomBar, GameInfo, TopBar } from "./components/Chrome";
@@ -63,7 +64,7 @@ import { gamesCount, jumpIndex, jumpLabel, visibleGames } from "./lib/library";
 const LOCKED_OVERLAYS = new Set<string>(["game", "cover", "app", "add", "indie", "customize", "layout", "theme", "collections", "device", "song", "programs", "arabic"]);
 // The game's music stops for these: they play sounds or tunes of their own.
 const QUIET_OVERLAYS = new Set<string>(["app", "theme", "song", "game", "cover"]);
-type Overlay = null | "feedback" | "quit" | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "layout" | "theme" | "guide" | "collections" | "device" | "song" | "programs" | "arabic";
+type Overlay = null | "feedback" | "quit" | "menu" | "details" | "game" | "cover" | "app" | "add" | "indie" | "viewer" | "stats" | "profiles" | "whoplays" | "customize" | "layout" | "theme" | "guide" | "collections" | "device" | "song" | "programs" | "arabic" | "padtest";
 type View = "loading" | "intro" | "home" | "boot" | "shelf";
 interface Toast { id: number; msg: string; error?: boolean }
 
@@ -710,7 +711,7 @@ export default function App() {
       </>}
 
       {overlay === "menu" && (
-        <MainMenu filter={filter} sort={sort} showHidden={showHidden} platforms={platforms} collections={settings.collections ?? []} onCollections={() => { setCollection(null); setOverlay("collections"); }} onDevice={() => setOverlay("device")} onArabic={() => setOverlay("arabic")} onPrograms={() => setOverlay("programs")} scanning={scanning}
+        <MainMenu filter={filter} sort={sort} showHidden={showHidden} platforms={platforms} collections={settings.collections ?? []} onCollections={() => { setCollection(null); setOverlay("collections"); }} onDevice={() => setOverlay("device")} onPadTest={() => setOverlay("padtest")} onArabic={() => setOverlay("arabic")} onPrograms={() => setOverlay("programs")} scanning={scanning}
           onFilter={(f) => { setFilter(f); if (view === "home") setView("shelf"); }} onSort={setSort}
           onHome={goHome} onShowHidden={setShowHidden} onClose={() => setOverlay(null)}
           onRandom={randomPick} onStats={() => setOverlay("stats")} onProfiles={() => setOverlay("profiles")}
@@ -751,6 +752,7 @@ export default function App() {
       {overlay === "programs" && <ProgramsPanel games={shown} onSaved={patchGame} onClose={() => setOverlay(null)} toast={toast} />}
       {overlay === "arabic" && <ArabicPanel games={shown} onSaved={patchGame} onClose={() => setOverlay(null)} toast={toast} />}
       {overlay === "device" && <DevicePanel settings={settings} games={shown} onApply={applySettings} onClose={() => setOverlay(null)} toast={toast} />}
+      {overlay === "padtest" && <PadTest onClose={() => setOverlay(null)} />}
       {overlay === "layout" && <LayoutPicker settings={settings} folder={layoutFolder} home={view === "home"} onApply={applySettings} onClose={() => setOverlay(null)} />}
       {overlay === "theme" && (
         <ThemeEditor settings={settings} onPreview={setSettings} onSave={applySettings} onClose={() => setOverlay(null)} toast={toast} />

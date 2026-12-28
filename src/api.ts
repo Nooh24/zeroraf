@@ -3,6 +3,7 @@
 // served by the in-memory mock in ./mock.ts, so the shelf can be developed and
 // tested without the Rust side.
 
+import type { RawPad } from "./lib/padtest";
 import type {
   ArtKind, ArtOption, BookletData, EmulatorProfile, EmulatorsPageInfo, Game, IndieCandidate, PerfStats, Profile, Profiles, ScanReport, Settings, Song, GameSongs, Stats, GameExtras } from "./types";
 import type { Battery } from "./components/PadBattery";
@@ -154,6 +155,8 @@ export const api = {
   cancelEmulatorDownload: () => call<void>("cancel_emulator_download"),
   openEmulator: (id: number) => call<void>("open_emulator", { id }),
   removeEmulator: (id: number) => call<void>("remove_emulator", { id }),
+  /** Every pad's sticks, triggers and buttons, with no dead zone. */
+  padRaw: () => call<RawPad[]>("pad_raw"),
   padBatteries: () => call<Battery[]>("pad_batteries"),
   tryNotice: (full: boolean) => call<void>("try_notice", { full }),
   listEmulators: () => call<EmulatorProfile[]>("list_emulators"),

@@ -1627,3 +1627,30 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .song-row .btn { flex: none; }
 .song-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .song-text b, .song-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- 1.10: controller test ---------- */
+.pt-guide { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; margin: 10px 0 14px; padding: 10px 16px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); }
+.pt-guide.on { font-size: 18px; font-weight: 700; }
+.pt-guide i { position: absolute; inset-inline-start: 0; bottom: 0; height: 4px; background: var(--accent); }
+.pt-sticks { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.pt-stick { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.pt-stick svg { width: min(100%, 190px); }
+.pt-stick .rim { fill: rgba(0, 0, 0, 0.35); stroke: var(--line); stroke-width: 2; }
+.pt-stick .zone { fill: none; stroke: rgba(255, 255, 255, 0.18); stroke-dasharray: 3 3; }
+.pt-stick .axis { stroke: rgba(255, 255, 255, 0.1); }
+.pt-stick .dot { fill: var(--accent); }
+.pt-stick .rest { fill: none; stroke: #ffcf4d; stroke-width: 2.5; }
+.pt-stick .muted { direction: rtl; }
+.pt-live { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pt-result { display: flex; flex-direction: column; gap: 2px; padding: 8px 16px; border-radius: 12px; border: 1px solid currentColor; color: #57d38c; direction: rtl; }
+.pt-result strong { font-size: 26px; }
+.pt-result small { color: var(--muted); }
+.pt-result.light { color: #ffcf4d; }
+.pt-result.strong { color: #ff7a7a; }
+.pt-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 14px 0; }
+.pt-buttons span { position: relative; overflow: hidden; min-width: 38px; padding: 5px 9px; border-radius: 9px; border: 1px solid var(--line); text-align: center; font-weight: 700; font-size: 13px; }
+.pt-buttons .ok { border-color: #57d38c; color: #57d38c; }
+.pt-buttons .down { background: var(--accent); color: #04111f; }
+.pt-buttons .pull { min-width: 92px; }
+.pt-buttons .pull i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.pt-buttons .pull em { position: relative; font-style: normal; font-variant-numeric: tabular-nums; }

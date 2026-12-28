@@ -33,3 +33,16 @@ export function rumble(kind: Buzz) {
     act?.playEffect?.("dual-rumble", { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {});
   }
 }
+
+/** Both motors, one after the other (controller test); works with vibration off too. */
+export function testRumble(native: boolean) {
+  const go = (strong: number, weak: number) => {
+    if (native) { api.rumble(strong * 255, weak * 255, 450).catch(() => {}); return; }
+    for (const pad of navigator.getGamepads?.() ?? []) {
+      const act = (pad as (Gamepad & { vibrationActuator?: { playEffect?: (t: string, p: object) => Promise<unknown> } }) | null)?.vibrationActuator;
+      act?.playEffect?.("dual-rumble", { duration: 450, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {});
+    }
+  };
+  go(1, 0);
+  setTimeout(() => go(0, 1), 700);
+}

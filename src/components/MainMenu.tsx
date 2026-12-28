@@ -14,6 +14,7 @@ interface Props {
   platforms: string[];
   collections: Collection[];
   onCollections: () => void;
+  onPadTest: () => void;
   onDevice: () => void;
   onArabic: () => void;
   onPrograms: () => void;
@@ -77,6 +78,7 @@ export function MainMenu(p: Props) {
         <button data-nav className="menu-btn" onClick={p.onCollections}>📚 مجموعاتي</button>
         <button data-nav className="menu-btn" onClick={p.onArabic}>🌐 تحديد الألعاب المعرّبة</button>
         <button data-nav className="menu-btn" onClick={p.onDevice}>🎮 جهازي (اللون والملصقات)</button>
+        <button data-nav className="menu-btn" onClick={p.onPadTest}>🕹 فحص يد التحكم</button>
         <button data-nav className="menu-btn" onClick={p.onStats}>📊 إحصائيات اللعب</button>
         <button data-nav className="menu-btn" onClick={p.onProfiles}>👤 الملف الشخصي: {p.profileName}</button>
         <button data-nav className="menu-btn" onClick={p.onLayout}>▦ طريقة العرض</button>

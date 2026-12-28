@@ -12,6 +12,33 @@ let observer: MutationObserver | null = null;
 export const getLang = () => lang;
 
 const EN: Record<string, string> = {
+  // --- 1.10.0 ---
+  "🕹 فحص يد التحكم": "🕹 Controller test",
+  "فحص يد التحكم": "Controller test",
+  "ما لقينا يد تحكم. وصّلها أو اضغط أي زر فيها.": "No controller found. Connect it or press any button on it.",
+  "لحظة…": "One moment…",
+  "نقيس بُعد كل عصا عن النص وهي متروكة، 3 مرات، ونعتمد أبعد نتيجة.": "Measures how far each stick rests from the middle, 3 times; the furthest counts.",
+  "لف العصاتين لفة كاملة، وبعدها فكهم ولا تلمسهم.": "Turn both sticks a full circle, then let go and don't touch them.",
+  "لا تلمس اليد…": "Don't touch the controller…",
+  "خلص القياس.": "Measured.",
+  "العصا اليسار": "Left stick",
+  "العصا اليمين": "Right stick",
+  "أبعد نقطة وصلتها:": "Furthest point reached:",
+  "سليمة": "Healthy",
+  "طبيعية": "Normal",
+  "فيها درفت خفيف": "Light drift",
+  "فيها درفت قوي": "Strong drift",
+  "ما تحتاج شي.": "Nothing to do.",
+  "الألعاب عادةً تتجاهل هالقدر.": "Games usually ignore this much.",
+  "ممكن تحس فيه في بعض الألعاب.": "You may notice it in some games.",
+  "تتحرك لحالها في أغلب الألعاب. تحتاج تنظيف أو تغيير العصا.": "Moves by itself in most games. The stick needs cleaning or replacing.",
+  "وهي ثابتة تهتز بمقدار": "At rest it shakes by",
+  "لو اللعبة فيها Dead Zone حطها:": "If the game has a dead zone, set it to:",
+  "هذي اليد تنقرأ عن طريق المتصفح، فالنسبة تقريبية.": "This controller is read through the browser part, so the number is approximate.",
+  "قياس الدرفت": "Measure drift",
+  "قياس من جديد": "Measure again",
+  "تجربة الاهتزاز": "Try vibration",
+  "من اليد: اضغط الزر مطوّلاً. وجرّب الأزرار واحداً واحداً، واللي يشتغل يصير أخضر.": "On the controller: hold the button. Try the buttons one by one; a working one turns green.",
   // --- 1.7.0 ---
   "أزرار الكيبورد": "Keyboard keys",
   "الأسهم وEnter وEsc تعمل دائماً. اضغط على زر ثم اضغط المفتاح الجديد (Esc للإلغاء).": "Arrows, Enter and Esc always work. Press a button, then the new key (Esc to cancel).",

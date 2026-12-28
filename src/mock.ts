@@ -282,6 +282,12 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
     case "cancel_emulator_download": case "open_emulator": return null;
     case "remove_emulator": emulators = emulators.filter((e) => e.id !== args.id); return null;
     case "pad_batteries": return [];
+    case "pad_raw": { // ?pad: a worn left stick; turned for a second, then let go, again and again
+      if (!location.search.includes("pad")) return [];
+      const t = performance.now() / 1000 % 4.2, turn = t < 1, a = t * 6.3, n = () => (Math.random() - 0.5) * 0.008;
+      return [{ id: "x0", kind: location.search.includes("pad=ps") ? "playstation" : "xbox", triggers: [turn ? 1 : 0, 0], buttons: turn && t > 0.5 ? ["rb"] : [],
+        sticks: turn ? [Math.cos(a), Math.sin(a), -Math.cos(a), Math.sin(a)] : [0.12 + n(), -0.05 + n(), 0.018 + n(), 0.01 + n()] }];
+    }
     case "try_notice": return null;
     case "list_emulators": return emulators;
     case "emulator_presets": return [];

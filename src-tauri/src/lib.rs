@@ -17,6 +17,7 @@ mod wraps;
 mod dualsense;
 mod emudl;
 mod guide;
+mod padraw;
 mod hdr;
 mod backup;
 mod boost;
@@ -192,6 +193,7 @@ pub fn run() {
             commands::delete_emulator,
             commands::retroarch_cores,
             commands::pad_batteries,
+            commands::pad_raw,
             commands::emulators_page,
             commands::download_emulator,
             commands::cancel_emulator_download,

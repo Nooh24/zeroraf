@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.10.0",
+    ar: ["فحص يد التحكم، ويعطيك نسبة الدرفت."],
+    en: ["A controller test that measures stick drift."],
+  },
+  {
     version: "1.9.2",
     ar: ["إضافة المجلدات صارت من التخصيص."],
     en: ["Folders are now added from Customise."],

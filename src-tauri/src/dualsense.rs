@@ -108,6 +108,31 @@ fn parse(model: Model, report: &[u8]) -> Option<(Vec<&'static str>, bool)> {
     Some((out, b2 & 0x01 != 0)) // PS button
 }
 
+/// Everything as the pad sends it, for the controller test.
+fn raw(model: Model, report: &[u8], id: &str) -> Option<crate::padraw::RawPad> {
+    let (s, b) = layout(model, report)?;
+    let (b0, b1, b2) = (report[b], report[b + 1], report[b + 2]);
+    let hat = b0 & 0x0F;
+    let mut buttons = vec![];
+    for (on, name) in [
+        (matches!(hat, 7 | 0 | 1), "up"), (matches!(hat, 1..=3), "right"), (matches!(hat, 3..=5), "down"), (matches!(hat, 5..=7), "left"),
+        (b0 & 0x10 != 0, "x"), (b0 & 0x20 != 0, "a"), (b0 & 0x40 != 0, "b"), (b0 & 0x80 != 0, "y"),
+        (b1 & 0x01 != 0, "lb"), (b1 & 0x02 != 0, "rb"), (b1 & 0x10 != 0, "select"), (b1 & 0x20 != 0, "start"),
+        (b1 & 0x40 != 0, "l3"), (b1 & 0x80 != 0, "r3"), (b2 & 0x01 != 0, "guide"),
+    ] {
+        if on { buttons.push(name) }
+    }
+    let (l, r) = triggers(model, report).unwrap_or((0, 0));
+    let v = |i: usize| crate::padraw::axis8(report[s + i]);
+    Some(crate::padraw::RawPad {
+        id: id.into(),
+        kind: "playstation",
+        sticks: [v(0), v(1), v(2), v(3)],
+        triggers: [l as f32 / 255.0, r as f32 / 255.0],
+        buttons,
+    })
+}
+
 /// Pending vibration request from the UI: (strong motor, weak motor, length).
 /// Last rumble request; every pad thread plays each one once (by number).
 static RUMBLE: Mutex<(u8, u8, Duration)> = Mutex::new((0, 0, Duration::ZERO));
@@ -278,6 +303,7 @@ pub fn spawn(app: AppHandle) {
                     open.lock().unwrap().remove(&path);
                     let _ = app.emit("ps-pad", PadState { id: &id, pressed: &[] });
                     crate::battery::gone(&app, &id);
+                    crate::padraw::gone(&id);
                     log::info!("PlayStation controller disconnected ({id})");
                 });
             }
@@ -327,6 +353,9 @@ fn read_pad(app: &AppHandle, dev: HidDevice, model: Model, id: &str) {
                         last_battery = Some(b);
                         crate::battery::report(app, id, "playstation", &key, Some(b));
                     }
+                }
+                if let Some(p) = raw(model, &buf[..n], id) {
+                    crate::padraw::playstation(p);
                 }
                 if let Some((x, y)) = right_stick(model, &buf[..n]) {
                     let dz = |v: f32| if v.abs() < 0.18 { 0.0 } else { v };
@@ -382,6 +411,19 @@ mod tests {
         let (p, ps) = parse(Model::DualSense, &r).unwrap();
         assert_eq!(p, vec!["a", "rb", "right"]);
         assert!(ps);
+    }
+
+    #[test]
+    fn raw_reading() {
+        let mut r = [0u8; 64];
+        r[0] = 0x01;
+        (r[1], r[2], r[3], r[4], r[6]) = (147, 0, 127, 255, 255);
+        r[8] = 0x07 | 0x20; // up-left + cross
+        r[9] = 0x40; // L3
+        let p = raw(Model::DualSense, &r, "p1").unwrap();
+        assert!((p.sticks[0] - 0.153).abs() < 0.001, "15 % drift stays 15 %");
+        assert_eq!((p.sticks[1], p.sticks[3], p.triggers), (-1.0, 1.0, [0.0, 1.0]));
+        assert_eq!(p.buttons, vec!["up", "left", "a", "l3"]);
     }
 
     #[test]
