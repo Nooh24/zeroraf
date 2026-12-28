@@ -1661,6 +1661,7 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
   .more-pads-box { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   .more-side .more-box h3 { font-size: 16px; margin-bottom: 4px; }
   .more-side .more-pads-box h3 { margin: 0; }
+  .more-pads-box .pad-battery { transform: none; }
   .more-side .more-theme { padding-block: 4px; }
   .more-side .more-theme.new { margin-top: 0; }
   .more-side .more-credits { font-size: 18px; padding-top: 0; }
