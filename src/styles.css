@@ -1654,3 +1654,14 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .pt-buttons .pull { min-width: 92px; }
 .pt-buttons .pull i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 45%, transparent); }
 .pt-buttons .pull em { position: relative; font-style: normal; font-variant-numeric: tabular-nums; }
+
+/* Short screens: the pads take one line, so the themes keep their place. */
+@media (max-height: 860px) {
+  .more-side > .more-box { padding-block: 8px; }
+  .more-pads-box { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .more-side .more-box h3 { font-size: 16px; margin-bottom: 4px; }
+  .more-side .more-pads-box h3 { margin: 0; }
+  .more-side .more-theme { padding-block: 4px; }
+  .more-side .more-theme.new { margin-top: 0; }
+  .more-side .more-credits { font-size: 18px; padding-top: 0; }
+}

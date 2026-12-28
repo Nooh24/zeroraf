@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.10.1",
+    ar: ["فحص يد التحكم صار تحت الملف الشخصي."],
+    en: ["The controller test is now under the profile."],
+  },
+  {
     version: "1.10.0",
     ar: ["فحص يد التحكم، ويعطيك نسبة الدرفت."],
     en: ["A controller test that measures stick drift."],

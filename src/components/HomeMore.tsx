@@ -28,12 +28,13 @@ interface Props {
   onApply: (s: Settings) => void;
   profile: Profile | null;
   onProfiles: () => void;
+  onPadTest: () => void;
   onFeedback: () => void;
   onQuit: () => void;
   onNewTheme: () => void;
 }
 
-export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, profile, onProfiles, onFeedback, onQuit, onNewTheme }: Props) {
+export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, profile, onProfiles, onPadTest, onFeedback, onQuit, onNewTheme }: Props) {
   const pads = usePadBatteries();
   const themes = [...BUILT_IN, ...(settings.themes ?? [])];
   // col 0 = settings (left), col 1 = themes (right).
@@ -41,8 +42,8 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
   const [row, setRow] = useState(0);
   const since = useRef(0);
   useEffect(() => { if (active) { since.current = performance.now(); setCol(0); setRow(0); } }, [active]);
-  // Right column: profile, music, feedback, close the app, the themes, then "new theme".
-  const EXTRA = 4;
+  // Right column: profile, controller test, music, feedback, close the app, the themes, then "new theme".
+  const EXTRA = 5;
   const len = col === 0 ? TABS.length : themes.length + EXTRA + 1;
   const r = Math.min(row, len - 1);
   const toggleMusic = () => onApply({ ...settings, music: !settings.music });
@@ -50,9 +51,10 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
   const activate = () => {
     if (col === 0) onOpenSettings(TABS[r]);
     else if (r === 0) onProfiles();
-    else if (r === 1) toggleMusic();
-    else if (r === 2) onFeedback();
-    else if (r === 3) onQuit();
+    else if (r === 1) onPadTest();
+    else if (r === 2) toggleMusic();
+    else if (r === 3) onFeedback();
+    else if (r === 4) onQuit();
     else if (r === themes.length + EXTRA) onNewTheme();
     else { onApply(applyLook(settings, themes[r - EXTRA].look)); play("select"); }
   };
@@ -101,22 +103,26 @@ export function HomeMore({ settings, active, onUp, onOpenSettings, onApply, prof
             <span className="more-go" aria-hidden>‹</span>
           </button>
           <button className={`more-item ${focus(1, 1)}`} tabIndex={-1}
-            onMouseEnter={() => { setCol(1); setRow(1); }} onClick={toggleMusic}>
+            onMouseEnter={() => { setCol(1); setRow(1); }} onClick={onPadTest}>
+            <span className="more-icon" aria-hidden>🎮</span>فحص يد التحكم<span className="more-go" aria-hidden>‹</span>
+          </button>
+          <button className={`more-item ${focus(1, 2)}`} tabIndex={-1}
+            onMouseEnter={() => { setCol(1); setRow(2); }} onClick={toggleMusic}>
             <span className="more-icon" aria-hidden>{settings.music ? "🎵" : "🔇"}</span>
             الموسيقى
             <span className={`more-switch ${settings.music ? "on" : ""}`} aria-hidden><i /></span>
           </button>
-          <button className={`more-item ${focus(1, 2)}`} tabIndex={-1}
-            onMouseEnter={() => { setCol(1); setRow(2); }} onClick={onFeedback}>
+          <button className={`more-item ${focus(1, 3)}`} tabIndex={-1}
+            onMouseEnter={() => { setCol(1); setRow(3); }} onClick={onFeedback}>
             <span className="more-icon" aria-hidden>✉</span>أرسل ملاحظة أو اقتراح<span className="more-go" aria-hidden>‹</span>
           </button>
-          <button className={`more-item ${focus(1, 3)}`} tabIndex={-1}
-            onMouseEnter={() => { setCol(1); setRow(3); }} onClick={onQuit}>
+          <button className={`more-item ${focus(1, 4)}`} tabIndex={-1}
+            onMouseEnter={() => { setCol(1); setRow(4); }} onClick={onQuit}>
             <span className="more-icon" aria-hidden>⏻</span>إغلاق البرنامج<span className="more-go" aria-hidden>‹</span>
           </button>
         </div>
         {pads.length > 0 && (
-          <div className="more-box">
+          <div className="more-box more-pads-box">
             <h3>يدات التحكم</h3>
             <div className="more-pads">{pads.map((b, n) => <PadBatteryOne key={b.id ?? n} b={b} n={pads.length > 1 ? n + 1 : undefined} />)}</div>
           </div>

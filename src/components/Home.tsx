@@ -38,6 +38,7 @@ interface Props {
   onQuit: () => void;
   onNewTheme: () => void;
   onProfiles: () => void;
+  onPadTest: () => void;
   /** Choose how the games are shown, for this folder or all of them. */
   onLayout: (folder: string | null) => void;
   onStats: () => void;
@@ -87,7 +88,7 @@ export function moveFolder(keys: string[], key: string, dir: -1 | 1): string[] {
   return out;
 }
 
-export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySettings, onLaunch, onFeedback, onQuit, onNewTheme, onProfiles, onLayout, onStats, onRandom, profile, settings, onCustomize, covered }: Props) {
+export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySettings, onLaunch, onFeedback, onQuit, onNewTheme, onProfiles, onPadTest, onLayout, onStats, onRandom, profile, settings, onCustomize, covered }: Props) {
   // Lower page: settings, controllers, themes (see HomeMore.tsx).
   const [level, setLevel] = useState(0);
   const lock = useLevelLock();
@@ -345,7 +346,7 @@ export function Home({ games, lastGroup, onEnter, onMenu, onSettings, onApplySet
       </div>
       <div className={`level-page lower ${level ? "here" : ""}`} aria-hidden={!level}>
         <HomeMore settings={settings} active={level === 1} onUp={() => goLevel(0)}
-          onOpenSettings={(t) => onSettings(t)} onApply={onApplySettings} profile={profile} onProfiles={onProfiles}
+          onOpenSettings={(t) => onSettings(t)} onApply={onApplySettings} profile={profile} onProfiles={onProfiles} onPadTest={onPadTest}
           onFeedback={onFeedback} onQuit={onQuit} onNewTheme={onNewTheme} />
       </div>
       <footer className="bottombar home-hints">

@@ -635,7 +635,7 @@ export default function App() {
         <Home games={shown} lastGroup={filter.startsWith("group:") ? filter.slice(6) : null} onEnter={enterGroup}
           onMenu={() => setOverlay("menu")} onSettings={openSettings} onApplySettings={applySettings} onLaunch={launch}
           onFeedback={() => setOverlay("feedback")} onQuit={() => setOverlay("quit")} onNewTheme={() => setOverlay("theme")}
-          onProfiles={() => setOverlay("profiles")} onLayout={(f) => { setLayoutFolder(f); setOverlay("layout"); }} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile}
+          onProfiles={() => setOverlay("profiles")} onPadTest={() => setOverlay("padtest")} onLayout={(f) => { setLayoutFolder(f); setOverlay("layout"); }} onStats={() => setOverlay("stats")} onRandom={randomPick} profile={profile}
           settings={settings} onCustomize={(f) => { setCustomFolder(f); setOverlay("customize"); }}
           covered={(overlay !== null && overlay !== "customize") || news !== null || runningGame !== undefined} />
       )}
