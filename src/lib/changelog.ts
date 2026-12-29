@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.10.3",
+    ar: ["لوحة المحل في الإنترو صارت بالاسم فقط، مثل الخلفية."],
+    en: ["The shop sign in the intro shows the name only, like the background."],
+  },
+  {
     version: "1.10.2",
     ar: ["لوحة المحل في الخلفية صارت بالاسم فقط، بدون صورة."],
     en: ["The shop sign in the background shows the name only."],
