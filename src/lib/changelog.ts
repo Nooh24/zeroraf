@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.10.2",
+    ar: ["لوحة المحل في الخلفية صارت بالاسم فقط، بدون صورة."],
+    en: ["The shop sign in the background shows the name only."],
+  },
+  {
     version: "1.10.1",
     ar: ["فحص يد التحكم صار تحت الملف الشخصي."],
     en: ["The controller test is now under the profile."],
