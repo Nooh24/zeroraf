@@ -422,6 +422,7 @@ input[type="color"] { width: 64px; height: 34px; border: 1px solid var(--line); 
 .art-options { margin-bottom: 16px; }
 .art-options-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 .art-options-head h3 { margin: 0; }
+.art-options-head .inline > select { flex: 0 1 150px; }
 .art-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 12px; max-height: 46vh; overflow: auto; padding: 3px; }
 .art-grid.wide { grid-template-columns: repeat(3, 1fr); }
 .art-item { position: relative; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #111; cursor: pointer; aspect-ratio: 2 / 3; }
@@ -1461,6 +1462,15 @@ html[lang="en"] .hints, html[lang="en"] .toasts { direction: ltr; }
 .ed-jewel .base { flex: 0 0 18%; background: linear-gradient(90deg, #c9d0d6, #868f96); }
 .ed-jewel b { position: absolute; left: 0; width: 60%; height: 9%; background: linear-gradient(90deg, rgba(255, 255, 255, 0.7), rgba(200, 208, 215, 0.35)); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25); }
 .box-jewel :is(.cd-top, .cd-bottom), .box-jewel :is(.bx-top, .bx-bottom) { background: linear-gradient(180deg, #a2abb2, #e2e7eb 30%, #0b0c0e 36%, #1b1d20 78%, #aeb6bd 84%, #878f96); }
+/* Switch 2: a tall strip printed on the sheet, inside the red plastic; it runs
+   on over the spine, which has a plain end below too. */
+.case.box-band { padding-top: 5px; }
+.box-band .case-band { position: relative; height: 12.9%; margin: 0; border-radius: 3px 3px 0 0; font-size: clamp(11px, calc(var(--case-h) * 0.05), 30px); letter-spacing: 0.08em; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4); }
+.box-band .case-band::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.05) 30%, transparent 42% 82%, rgba(255, 255, 255, 0.09)); }
+.box-band .case-band + .case-cover { border-radius: 0 0 3px 3px; }
+.sp-print.banded .sp-band { height: 12.9%; box-shadow: none; }
+.sp-print.banded .sp-band span { font-size: calc(var(--case-h) * 0.0185); }
+.sp-print.banded .sp-band.end { height: 10%; }
 /* Cardboard: no plastic round the picture. */
 .case.box-carton { padding: 0; background: #14151a; border-radius: 1px; }
 .case.box-carton::before { width: 1.6%; top: 0; bottom: 0; border-radius: 0; background: linear-gradient(90deg, rgba(255, 255, 255, 0.28), transparent); }

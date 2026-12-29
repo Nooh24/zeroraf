@@ -115,12 +115,14 @@ const PAGES: Page[] = [
       ar: [
         "تُجلب الأغلفة والخلفيات تلقائياً من Steam وLaunchBox وlibretro، ومن SteamGridDB إذا أضفت مفتاحك في الإعدادات ← الأغلفة.",
         "لتغييرها: إعدادات اللعبة (X) ← تغيير الغلاف أو الغلاف الخلفي أو الخلفية. اختر من النتائج، أو اسحب صورة، أو الصقها بـ Ctrl+V، أو اكتب رابطها.",
+        "تختار الجهاز من نفس الشاشة (مثل Switch 2) فتطلع أغلفته فقط، والغلاف يجيب علبته معه.",
         "في شاشة «تغيير الخلفية» تحرّك الصورة يميناً ويساراً وفوق وتحت بالأسهم أو بسحبها.",
         "تقدر تضع صوراً في مجلد covers باسم اللعبة، فيلتقطها ARCADE N&H تلقائياً.",
       ],
       en: [
         "Covers and backgrounds are fetched from Steam, LaunchBox and libretro, and from SteamGridDB if you add your key in Settings → Covers.",
         "To change them: Game settings (X) → change cover, back cover or background. Pick a result, drag a picture in, paste it with Ctrl+V, or type its link.",
+        "On the same screen you can choose a console (such as Switch 2) to see only its covers; a cover brings its box along.",
         "In \"Change background\" you can move the picture left, right, up and down with the arrows or by dragging.",
         "Pictures named after a game in the covers folder are picked up automatically.",
       ],

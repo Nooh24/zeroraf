@@ -41,7 +41,7 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
   const set = <K extends keyof Game>(k: K, v: Game[K]) => setG((x) => ({ ...x, [k]: v }));
 
   // Keep cover/background in sync when changed from the cover picker.
-  useEffect(() => setG((x) => ({ ...x, coverFull: game.coverFull, coverThumb: game.coverThumb, coverSource: game.coverSource, colors: game.colors, background: game.background, updatedAt: game.updatedAt })), [game]);
+  useEffect(() => setG((x) => ({ ...x, coverFull: game.coverFull, coverThumb: game.coverThumb, coverSource: game.coverSource, coverBack: game.coverBack, coverSpine: game.coverSpine, discArt: game.discArt, boxFrom: game.boxFrom, boxScan: game.boxScan, colors: game.colors, background: game.background, updatedAt: game.updatedAt })), [game]);
 
   const emu = emulators.find((e) => e.id === g.emulatorId);
   useEffect(() => {
@@ -113,7 +113,7 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
                 {Object.entries(PLATFORMS).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
               </select>
             </Field>
-            <Field label="نوع العلبة" hint="لون البلاستيك وطريقة الفتح، مثل العلبة الحقيقية.">
+            <Field label="نوع العلبة" hint="لون البلاستيك وطريقة الفتح، مثل العلبة الحقيقية. وعلبة Switch 2 تجيب غلافها معها، إلا إذا الغلاف من اختيارك.">
               <select data-nav value={g.boxCase ?? ""} onChange={(e) => set("boxCase", e.target.value)}>
                 {BOX_CHOICES.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
               </select>

@@ -28,7 +28,7 @@ const TEXT = {
 };
 const PLATFORM = {
   pc: "PC", ps1: "PS1", ps2: "PS2", ps3: "PS3", ps4: "PS4", ps5: "PS5", psp: "PSP", vita: "PS Vita", xbox: "Xbox", xseries: "Xbox Series", xone: "Xbox One", x360: "Xbox 360", xboxog: "Xbox",
-  switch: "Switch", wii: "Wii", wiiu: "Wii U", gamecube: "GameCube", n64: "N64", snes: "SNES", nes: "NES", gb: "Game Boy", gba: "GBA", nds: "DS", "3ds": "3DS",
+  switch: "Switch", switch2: "Switch 2", wii: "Wii", wiiu: "Wii U", gamecube: "GameCube", n64: "N64", snes: "SNES", nes: "NES", gb: "Game Boy", gba: "GBA", nds: "DS", "3ds": "3DS",
   genesis: "Mega Drive", saturn: "Saturn", dreamcast: "Dreamcast", retro: "Retro", steam: "Steam", epic: "Epic", gog: "GOG", ea: "EA", ubisoft: "Ubisoft", battlenet: "Battle.net", amazon: "Amazon", riot: "Riot", itch: "itch.io",
 };
 

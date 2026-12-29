@@ -76,6 +76,7 @@ pub fn platform_label(code: &str) -> String {
         "xone" => "Xbox One",
         "xseries" => "Xbox Series",
         "switch" => "Nintendo Switch",
+        "switch2" => "Nintendo Switch 2",
         "wiiu" => "Wii U",
         "wii" => "Wii",
         "gamecube" => "GameCube",

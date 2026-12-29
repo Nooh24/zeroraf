@@ -26,8 +26,24 @@ pub fn list_games(state: State<'_, AppState>) -> R<Vec<Game>> {
 }
 
 #[tauri::command]
-pub fn update_game(state: State<'_, AppState>, game: Game) -> R<Game> {
-    db::update_game_user(&state.db.lock().unwrap(), &game)
+pub fn update_game(app: AppHandle, state: State<'_, AppState>, game: Game) -> R<Game> {
+    let conn = state.db.lock().unwrap();
+    let was = db::get_game(&conn, game.id)?;
+    let now = db::update_game_user(&conn, &game)?;
+    crate::contents::new_box(&was, &now);
+    let strip = |g: &Game| g.box_case == crate::wraps::STRIP_BOX;
+    if was.platform != now.platform || strip(&was) != strip(&now) {
+        // Its covers are looked for again: those of the box it is in now.
+        db::look_again(&conn, now.id)?;
+        let id = now.id;
+        std::thread::spawn(move || {
+            if crate::wraps::refit(&app.state::<AppState>().db, id) {
+                let _ = app.emit("library-changed", ());
+            }
+            spawn_followups(&app);
+        });
+    }
+    db::get_game(&conn, game.id)
 }
 
 #[tauri::command]
@@ -50,6 +66,8 @@ pub async fn add_manual_game(app: AppHandle, input: ManualGameInput) -> R<Game> 
                 }
             }
         }
+        // Its cover comes now, not at the next start.
+        spawn_followups(app);
         let conn = state.db.lock().unwrap();
         db::get_game(&conn, id)
     })
@@ -244,12 +262,8 @@ pub async fn set_cover_from_bytes(app: AppHandle, id: i64, data: String) -> R<Ga
 #[tauri::command]
 pub async fn set_cover_from_url(app: AppHandle, id: i64, url: String) -> R<Game> {
     blocking(&app, move |app| {
-        let bytes = covers::download(url.trim())?;
-        let state = app.state::<AppState>();
-        let conn = state.db.lock().unwrap();
         // Picked by the user, whatever the site: rescans never replace it.
-        covers::apply(&conn, id, &bytes, "user", url.trim(), true)?;
-        db::get_game(&conn, id)
+        crate::wraps::pick_front(&app.state::<AppState>().db, id, url.trim())
     })
     .await
 }
@@ -496,12 +510,9 @@ pub async fn set_wrap(app: AppHandle, id: i64, path: Option<String>, url: Option
     blocking(&app, move |app| {
         use crate::wraps::{self, Wrap};
         let state = app.state::<AppState>();
-        let mut origin = "wrap".to_string();
         let wrap = if let Some(p) = path {
             Wrap::Full(std::fs::read(&p).map_err(|e| format!("{p}: {e}"))?)
-        } else if let Some(u) = url {
-            let platform = db::get_game(&state.db.lock().unwrap(), id)?.platform;
-            origin = wraps::picked_origin(u.trim(), &platform);
+        } else if let Some(u) = &url {
             wraps::fetch(u.trim())?
         } else if let Some(d) = data {
             Wrap::Full(base64::engine::general_purpose::STANDARD.decode(d.trim()).map_err(|e| e.to_string())?)
@@ -515,9 +526,7 @@ pub async fn set_wrap(app: AppHandle, id: i64, path: Option<String>, url: Option
             return db::get_game(&conn, id);
         };
         let conn = state.db.lock().unwrap();
-        wraps::store(&conn, id, &wrap, "user", &origin, true)?;
-        paths::set_own_box(id);
-        db::get_game(&conn, id)
+        wraps::pick_wrap(&conn, id, &wrap, url.as_deref().map(str::trim))
     })
     .await
 }
@@ -571,17 +580,18 @@ fn telegram_installed() -> bool { false }
 /// One page of cover or background choices (null: no more).
 /// `kind`: "cover" | "background". `query`: a different name to search for.
 #[tauri::command]
-pub async fn art_options(app: AppHandle, id: i64, kind: String, query: Option<String>, page: Option<usize>) -> R<Option<Vec<ArtOption>>> {
+pub async fn art_options(app: AppHandle, id: i64, kind: String, query: Option<String>, page: Option<usize>, console: Option<String>) -> R<Option<Vec<ArtOption>>> {
     blocking(&app, move |app| {
         let (key, game) = {
             let state = app.state::<AppState>();
             let conn = state.db.lock().unwrap();
             (db::get_settings(&conn).sgdb_key, db::get_game(&conn, id)?)
         };
+        let console = console.as_deref().filter(|c| crate::launchbox::platform_name(c).is_some());
         if kind == "wrap" {
-            return Ok(crate::wraps::options(&game, query.as_deref(), page.unwrap_or(0)));
+            return Ok(crate::wraps::options(&game, query.as_deref(), page.unwrap_or(0), console));
         }
-        Ok(crate::art::options(&game, crate::art::Kind::parse(&kind), &key, query.as_deref(), page.unwrap_or(0)))
+        Ok(crate::art::options(&game, crate::art::Kind::parse(&kind), &key, query.as_deref(), page.unwrap_or(0), console))
     })
     .await
 }

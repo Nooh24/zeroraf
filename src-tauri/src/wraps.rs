@@ -11,6 +11,7 @@
 //! only opens their pages for the user.
 
 use crate::art::{self, same_game, similarity};
+use crate::contents::shown_platform;
 use crate::launchbox::{self, ImgKind, LbImage};
 use crate::models::{ArtOption, Game};
 use crate::{covers, db, paths};
@@ -21,8 +22,11 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
 
-/// Prefix of an option made of separate scans: "set|front|spine|back".
+/// Prefix of an option made of separate scans: "set|front|spine|back", and
+/// the console it is from when that is known ("…|Sony Playstation 4").
 pub const SET: &str = "set|";
+/// Prefix of one full scan of another console's box: "full|address|console".
+const FULL: &str = "full|";
 
 /// (folder on art.gametdb.com, file type, title list) of a platform.
 fn tdb(platform: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -199,12 +203,25 @@ fn sides(imgs: &[LbImage]) -> (String, String, String) {
     (one(&[ImgKind::Front, ImgKind::FrontReconstructed]), one(&[ImgKind::Spine]), one(&[ImgKind::Back]))
 }
 
+/// Spine and back to go with a front of this region.
+pub fn beside(imgs: &[LbImage], region: &str) -> (String, String) {
+    let one = |kind: ImgKind| -> String {
+        let v = launchbox::pick(imgs, &[kind]);
+        v.iter().find(|i| i.region == region).or(v.first()).map(|i| i.url.clone()).unwrap_or_default()
+    };
+    (one(ImgKind::Spine), one(ImgKind::Back))
+}
+
+pub fn set_url(front: &str, spine: &str, back: &str, console: &str) -> String {
+    format!("{SET}{front}|{spine}|{back}|{console}")
+}
+
 fn set_option(front: String, spine: &str, back: &str, source: String) -> ArtOption {
     ArtOption { url: format!("{SET}{front}|{spine}|{back}"), thumb: front, width: 0, height: 0, source }
 }
 
 /// The scans of this exact game on its own platform, put together.
-fn own_set(game: &Game) -> Option<ArtOption> {
+pub fn own_set(game: &Game) -> Option<ArtOption> {
     let hit = launchbox::find(&game.title, &game.platform).into_iter().find(|(_, g)| same_game(&game.title, &g.title));
     let (mut front, mut spine, mut back) = hit.and_then(|(_, g)| launchbox::images(&g.id).ok()).map(|i| sides(&i)).unwrap_or_default();
     // PS1 / PS2: by serial, so it is this very release.
@@ -235,11 +252,14 @@ pub fn console_box(title: &str) -> Result<Option<(ArtOption, String)>, String> {
 }
 
 /// One page of full covers for the picker, best first; None past the end.
-pub fn options(game: &Game, query: Option<&str>, page: usize) -> Option<Vec<ArtOption>> {
+/// `console`: those of one console only.
+pub fn options(game: &Game, query: Option<&str>, page: usize, console: Option<&str>) -> Option<Vec<ArtOption>> {
     const IDS: usize = 12;
+    let on = console.map(|c| art::on_console(game, c));
+    let (game, only) = (on.as_ref().unwrap_or(game), on.is_some());
     // The two sites are asked at the same time.
     let (found, scans) = std::thread::scope(|s| {
-        let lb = s.spawn(|| art::lb_page(game, query, page));
+        let lb = s.spawn(|| art::lb_page(game, query, page, only));
         let ids: Vec<String> = tdb_ids(game, query, true).into_iter().skip(page * IDS).take(IDS).collect();
         let any = !ids.is_empty();
         let jobs: Vec<_> = ids.into_iter().map(|id| s.spawn(move || tdb_scan(&game.platform, &id))).collect();
@@ -250,10 +270,11 @@ pub fn options(game: &Game, query: Option<&str>, page: usize) -> Option<Vec<ArtO
         return None;
     }
     let mut v: Vec<ArtOption> = scans.unwrap_or_default();
-    if page == 0 {
-        if query.is_none() && !art::is_pc(game) {
-            v.extend(own_set(game));
-        }
+    if let Some(name) = console.and_then(launchbox::platform_name) {
+        v.iter_mut().for_each(|o| o.url = format!("{FULL}{}|{name}", o.url));
+    }
+    if page == 0 && !only && query.is_none() && !art::is_pc(game) {
+        v.extend(own_set(game));
     }
     for (g, imgs) in found.unwrap_or_default() {
         let (front, spine, back) = sides(&imgs);
@@ -279,13 +300,17 @@ fn best(game: &Game) -> Result<Option<(ArtOption, String)>, String> {
     Ok(tdb_ids(game, None, false).iter().find_map(|id| tdb_scan(&game.platform, id)).or_else(|| own_set(game)).map(|o| (o, "wrap".into())))
 }
 
-/// Origin of a PC game's cover that is the PlayStation or Xbox box.
+/// Origin of a cover that is another console's box than the game's own (a PC
+/// game's PlayStation or Xbox one).
 const CONSOLE: &str = "wrap:";
+/// Origin of a plain picture put into another console's box: no scan, so the
+/// app draws the box's own strip on it.
+const DRESSED: &str = "art:";
 
 /// The console (our code) whose box a cover origin names: "wrap:Sony
 /// Playstation 4" -> "ps4"; "" when it is the game's own box.
 pub fn box_console(origin: &str) -> String {
-    origin.strip_prefix(CONSOLE).and_then(launchbox::platform_code).unwrap_or_default().to_string()
+    origin.strip_prefix(CONSOLE).or(origin.strip_prefix(DRESSED)).and_then(launchbox::platform_code).unwrap_or_default().to_string()
 }
 
 /// The console whose strip is at the top of a front: PS4 blue, Xbox One green.
@@ -303,13 +328,106 @@ pub fn strip_console(front: &image::RgbImage) -> Option<&'static str> {
     if all == 0 { None } else if blue * 10 > all * 6 { Some("ps4") } else if green * 10 > all * 6 { Some("xone") } else { None }
 }
 
-/// Origin of a full cover picked by the user: a scan's console is the last
-/// part of the option ("set|front|spine|back|Sony Playstation 4").
+/// The console a picked option says it is from: its name is the last part
+/// ("set|front|spine|back|Sony Playstation 4").
+fn picked_name(url: &str) -> Option<&str> {
+    let name = match url.strip_prefix(SET) {
+        Some(s) => s.split('|').nth(3),
+        None => url.strip_prefix(FULL).and_then(|s| s.split('|').nth(1)),
+    };
+    name.filter(|n| launchbox::platform_code(n).is_some())
+}
+
+/// Origin of a full cover picked by the user.
 pub fn picked_origin(url: &str, platform: &str) -> String {
-    match url.strip_prefix(SET).and_then(|s| s.split('|').nth(3)).filter(|p| launchbox::platform_code(p).is_some_and(|c| c != platform)) {
+    match picked_name(url).filter(|p| launchbox::platform_code(p) != Some(platform)) {
         Some(p) => format!("{CONSOLE}{p}"),
         None => "wrap".into(),
     }
+}
+
+/// What picking a front means.
+#[derive(Debug, PartialEq)]
+pub struct Front<'a> {
+    pub url: &'a str,
+    pub origin: String,
+    /// Spine and back, when they change too: it is another box than the one
+    /// the game is in, and those it has are not the user's.
+    pub sides: Option<(&'a str, &'a str)>,
+}
+
+/// `shown`: the console whose box the game is in; `own`: the user has set the
+/// sides of its box.
+pub fn picked_front<'a>(url: &'a str, platform: &str, shown: &str, own: bool) -> Front<'a> {
+    let Some(set) = url.strip_prefix(SET) else { return Front { url, origin: url.into(), sides: None } };
+    let mut p = set.split('|');
+    let mut next = || p.next().unwrap_or_default();
+    let (url_, spine, back) = (next(), next(), next());
+    let name = picked_name(url);
+    let console = name.and_then(launchbox::platform_code);
+    let origin = match name.filter(|_| console != Some(platform)) {
+        Some(n) if covers::is_box_scan(url_) => format!("{CONSOLE}{n}"),
+        Some(n) => format!("{DRESSED}{n}"),
+        None => url_.into(),
+    };
+    Front { url: url_, origin, sides: (!own && console.is_some_and(|c| c != shown)).then_some((spine, back)) }
+}
+
+/// Store a front the user picked. One from another console's box brings that
+/// box along: its colour, its spine and its back.
+pub fn pick_front(db_m: &Mutex<Connection>, id: i64, url: &str) -> Result<Game, String> {
+    let was = db::get_game(&db_m.lock().unwrap(), id)?;
+    let p = picked_front(url, &was.platform, shown_platform(&was), paths::is_own_box(id));
+    // The pictures first: without them nothing changes.
+    let front = covers::download(p.url)?;
+    let sides = p.sides.map(|(s, b)| [s, b].map(|u| if u.is_empty() { None } else { covers::download(u).ok() }));
+    let conn = db_m.lock().unwrap();
+    covers::apply(&conn, id, &front, "user", &p.origin, true)?;
+    if let Some([spine, back]) = &sides {
+        put_sides(&conn, id, spine.as_deref(), back.as_deref())?;
+    }
+    settle(&conn, &was)
+}
+
+/// The spine and back of the box the game is in now, in place of those of the
+/// box before it.
+fn put_sides(conn: &Connection, id: i64, spine: Option<&[u8]>, back: Option<&[u8]>) -> Result<(), String> {
+    for f in ["_spine.jpg", ".jpg"] {
+        let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}{f}")));
+    }
+    if let Some(s) = spine {
+        art::apply_spine(id, &image::load_from_memory(s).map_err(|e| e.to_string())?)?;
+    }
+    if let Some(b) = back {
+        art::apply_back(conn, id, b)?;
+    }
+    Ok(())
+}
+
+/// After a cover was picked: one from another console's box puts the game in
+/// that box, whichever was chosen before.
+fn settle(conn: &Connection, was: &Game) -> Result<Game, String> {
+    if !box_console(&db::cover_state(conn, was.id)?.1).is_empty() {
+        db::auto_box(conn, was.id)?;
+    }
+    crate::contents::new_box(was, &db::get_game(conn, was.id)?);
+    db::touch(conn, was.id)?;
+    db::get_game(conn, was.id)
+}
+
+/// Store a full cover the user picked (`url`: the option it was picked from).
+pub fn pick_wrap(conn: &Connection, id: i64, w: &Wrap, url: Option<&str>) -> Result<Game, String> {
+    let was = db::get_game(conn, id)?;
+    let origin = url.map_or("wrap".into(), |u| picked_origin(u, &was.platform));
+    let own = paths::is_own_box(id);
+    store(conn, id, w, "user", &origin, true)?;
+    let now = settle(conn, &was)?;
+    // A back found for the box before it does not belong to this one.
+    if !own && matches!(w, Wrap::Set { back: None, .. }) && shown_platform(&was) != shown_platform(&now) {
+        let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}.jpg")));
+    }
+    paths::set_own_box(id);
+    db::get_game(conn, id)
 }
 
 /// A downloaded full cover, ready to store.
@@ -319,6 +437,9 @@ pub enum Wrap {
 }
 
 pub fn fetch(url: &str) -> Result<Wrap, String> {
+    if let Some(scan) = url.strip_prefix(FULL) {
+        return Ok(Wrap::Full(covers::download(scan.split('|').next().unwrap_or_default())?));
+    }
     let Some(set) = url.strip_prefix(SET) else { return Ok(Wrap::Full(covers::download(url)?)) };
     let mut p = set.split('|');
     let front = covers::download(p.next().unwrap_or_default())?;
@@ -371,6 +492,56 @@ pub fn users_box(conn: &Connection, id: i64) -> bool {
     paths::is_own_box(id) || db::cover_state(conn, id).map(|(s, _)| covers::priority(&s) >= 2).unwrap_or(true)
 }
 
+/// The box whose strip is printed on the cover: the two come and go together.
+pub const STRIP_BOX: &str = "switch2";
+
+/// The cover for the box a game is in now: the whole box, else its front, else
+/// the store's picture of the game (in place of another console's box).
+/// `from`: the origin of the cover it has.
+pub fn suited(game: &Game, from: &str, sgdb_key: &str) -> Option<(Wrap, String)> {
+    let console = if game.box_case == STRIP_BOX { STRIP_BOX } else { game.platform.as_str() };
+    let (there, away) = (art::on_console(game, console), console != game.platform);
+    let store_first = !away && art::is_pc(game); // (as when a PC game is first added)
+    let name = |kind: &str| format!("{kind}{}", launchbox::platform_name(console).unwrap_or_default());
+    let front = |v: Vec<ArtOption>, kind: &str| {
+        v.into_iter().find_map(|o| Some((Wrap::Set { front: covers::download(&o.url).ok()?, spine: None, back: None }, if away { name(kind) } else { o.url })))
+    };
+    let whole = if away { own_set(&there).map(|o| (o, name(CONSOLE))) } else { best(game).ok().flatten().filter(|(_, o)| !store_first || o.starts_with(CONSOLE)) };
+    if let Some(w) = whole.and_then(|(o, origin)| Some((fetch(&o.url).ok()?, origin))) {
+        return Some(w);
+    }
+    if let Some(w) = (!store_first).then(|| front(art::launchbox_exact(&there, art::Kind::Cover), CONSOLE)).flatten() {
+        return Some(w);
+    }
+    (away || !box_console(from).is_empty()).then(|| front(art::best(&art::on_console(game, "pc"), art::Kind::Cover, sgdb_key), DRESSED)).flatten()
+}
+
+/// The user moved a game to another console, or in or out of the box with the
+/// strip: it gets the cover of the box it is in now, unless the one it has is
+/// the user's. True = changed.
+pub fn refit(db_m: &Mutex<Connection>, id: i64) -> bool {
+    let state = |conn: &Connection| {
+        let s = db::get_settings(conn);
+        let game = db::get_game(conn, id).ok().filter(|_| s.auto_art && !users_box(conn, id))?;
+        Some((game, db::cover_state(conn, id).map(|(_, o)| o).unwrap_or_default(), s.sgdb_key))
+    };
+    let Some((game, from, key)) = state(&db_m.lock().unwrap()) else { return false };
+    let found = suited(&game, &from, &key);
+    let conn = db_m.lock().unwrap();
+    // The user may have chosen a picture, or another box, meanwhile.
+    if !state(&conn).is_some_and(|(g, ..)| g.platform == game.platform && g.box_case == game.box_case) {
+        return false;
+    }
+    match found {
+        Some((w, origin)) => {
+            let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}.jpg")));
+            store(&conn, id, &w, "online", &origin, true).is_ok()
+        }
+        // Nothing to be had: a plain picture stays, but not in a box it has left.
+        None => game.box_case != STRIP_BOX && from.starts_with(DRESSED) && db::forget_origin(&conn, id).is_ok(),
+    }
+}
+
 /// Fill in full covers for the games on the shelf that have none.
 pub fn auto_fill(db_m: &Mutex<Connection>, on_progress: &dyn Fn()) {
     let (settings, games) = {
@@ -395,7 +566,8 @@ pub fn auto_fill(db_m: &Mutex<Connection>, on_progress: &dyn Fn()) {
             let conn = db_m.lock().unwrap();
             (users_box(&conn, game.id), db::cover_state(&conn, game.id).map(|(_, o)| o).unwrap_or_default())
         };
-        if own || if pc { from.starts_with(CONSOLE) } else { game.cover_spine.is_some() } {
+        let boxed = from.starts_with(CONSOLE) || from.starts_with(DRESSED);
+        if own || if pc { boxed } else { game.cover_spine.is_some() } {
             continue;
         }
         // A PC-only game that has its scans: look for a console box weekly.
@@ -405,7 +577,13 @@ pub fn auto_fill(db_m: &Mutex<Connection>, on_progress: &dyn Fn()) {
         if tried.get(&key).is_some_and(|t| now.saturating_sub(*t) < wait) {
             continue;
         }
-        let found = match best(&game) {
+        let looked = if game.box_case == STRIP_BOX {
+            changed += refit(db_m, game.id) as i32;
+            Ok(None)
+        } else {
+            best(&game)
+        };
+        let found = match looked {
             Ok(f) => f,
             Err(_) => {
                 // The site did not answer: not counted as tried.

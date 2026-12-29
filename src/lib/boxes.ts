@@ -15,6 +15,8 @@ export interface Box {
   shell: string; // the plastic seen from outside
   inner: string; // and inside
   clear?: boolean; // see-through plastic
+  /** Its wide strip is part of the box: there for any game in it. */
+  band?: boolean;
 }
 
 const BLACK: Box = { type: "keep", shell: "#1b1c1f", inner: "#17181b" };
@@ -37,6 +39,7 @@ const BOXES: Record<string, Box> = {
   psp: { type: "keep", shell: "#99a2aa", inner: "#747d86", clear: true },
   vita: { type: "card", shell: "#2b72d6", inner: "#225cb0", clear: true },
   switch: { type: "card", shell: "#b4bcc3", inner: "#939ca4", clear: true },
+  switch2: { type: "card", shell: "#c8181e", inner: "#a21318", clear: true, band: true },
   "3ds": { type: "card", shell: "#e4e7ea", inner: "#cfd3d7" },
   nds: { type: "card", shell: "#1d1e21", inner: "#191a1d" },
   genesis: { type: "clam", shell: "#18191b", inner: "#141517" },
@@ -48,7 +51,7 @@ export const BOX_CHOICES: [string, string][] = [
   ["", "تلقائي (حسب الغلاف والمنصة)"],
   ["ps1", "PS1: علبة شفافة"], ["ps2", "PS2 / PC: علبة سوداء"], ["ps3", "PS3: علبة شفافة"], ["ps4", "PS4: علبة زرقاء"], ["ps5", "PS5: علبة زرقاء فاتحة"],
   ["xboxog", "Xbox: علبة خضراء"], ["x360", "Xbox 360: علبة خضراء فاتحة"], ["xone", "Xbox One: علبة خضراء"],
-  ["wii", "Wii: علبة بيضاء"], ["wiiu", "Wii U: علبة سماوية"], ["switch", "Switch: علبة شفافة صغيرة"],
+  ["wii", "Wii: علبة بيضاء"], ["wiiu", "Wii U: علبة سماوية"], ["switch", "Switch: علبة شفافة صغيرة"], ["switch2", "Switch 2: علبة حمراء"],
   ["genesis", "Mega Drive: علبة بلاستيك"], ["snes", "علبة كرتون (SNES وN64 وGBA)"],
 ];
 
@@ -57,5 +60,5 @@ type Boxed = Pick<Game, "platform"> & Partial<Pick<Game, "boxFrom" | "boxCase">>
 /** The console whose box the game is shown in. */
 export const boxPlatform = (g: Boxed) => g.boxCase || g.boxFrom || g.platform;
 export const boxOf = (g: Boxed): Box => BOXES[boxPlatform(g)] ?? BLACK;
-export const boxClass = (b: Box) => `box-${b.type} ${b.clear ? "box-clear" : ""}`;
+export const boxClass = (b: Box) => `box-${b.type} ${b.clear ? "box-clear" : ""} ${b.band ? "box-band" : ""}`;
 export const boxVars = (b: Box) => ({ "--shell": b.shell, "--inner": b.inner }) as React.CSSProperties;

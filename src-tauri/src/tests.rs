@@ -582,7 +582,7 @@ fn live_full_covers() {
     ] {
         let g = crate::models::Game { title: title.into(), platform: platform.into(), serial: serial.into(), ..Default::default() };
         let t = std::time::Instant::now();
-        let o = crate::wraps::options(&g, None, 0).unwrap();
+        let o = crate::wraps::options(&g, None, 0, None).unwrap();
         println!("{platform} {title} ({:.1}s, {}): {}", t.elapsed().as_secs_f32(), o.len(), o.iter().map(|x| x.url.as_str()).take(2).collect::<Vec<_>>().join("\n    "));
         assert!(!o.is_empty(), "{title}");
     }
@@ -656,6 +656,10 @@ fn automatic_art_is_the_same_game_only() {
         ("Ratchet & Clank", "Ratchet and Clank"),
         ("Skyrim Special Edition", "Skyrim"),
         ("Assassin’s Creed IV Black Flag", "Assassin's Creed IV: Black Flag"),
+        ("The Legend of Zelda: Tears of the Kingdom", "The Legend of Zelda: Tears of the Kingdom: Nintendo Switch 2 Edition"),
+        ("Kirby and the Forgotten Land", "Kirby and the Forgotten Land: Nintendo Switch 2 Edition + Star-Crossed World"),
+        ("Hollow Knight: Silksong (USA)", "Hollow Knight: Silksong – Nintendo Switch 2 Edition (Europe)"),
+        ("Minecraft", "Minecraft: Nintendo Switch Edition"),
     ] {
         assert!(same_game(a, b), "{a} = {b}");
     }
@@ -671,11 +675,110 @@ fn automatic_art_is_the_same_game_only() {
         ("Dead Space (2008)", "Dead Space"),
         ("Tomb Raider: Anniversary", "Tomb Raider"),
         ("Mortal Kombat Gold", "Mortal Kombat"),
+        ("Xenoblade Chronicles 2", "Xenoblade Chronicles 3: Nintendo Switch 2 Edition"),
+        ("Super Mario Party Jamboree", "Super Mario Party: Nintendo Switch 2 Edition"),
+        ("Zelda", "Zelda: Nintendo Switch 2 Edition Upgrade Pack"),
     ] {
         assert!(!same_game(a, b), "{a} != {b}");
     }
     assert_eq!(plain_title("Minecraft for Windows"), "Minecraft");
     assert_eq!(plain_title("Cyberpunk 2077: Ultimate Edition"), "Cyberpunk 2077");
+    assert_eq!(plain_title("Metroid Prime 4: Beyond – Nintendo Switch 2 Edition"), "Metroid Prime 4: Beyond");
+    // The console's number is not a sequel's: the search keeps these as well.
+    assert_eq!(crate::art::similarity("Metroid Prime 4: Beyond", "Metroid Prime 4: Beyond: Nintendo Switch 2 Edition"), 1.0);
+}
+
+#[test]
+fn switch_2_is_a_console_of_its_own() {
+    use crate::launchbox::{platform_code, platform_name};
+    assert_eq!((platform_code("Nintendo Switch 2"), platform_code("Nintendo Switch")), (Some("switch2"), Some("switch")));
+    assert_eq!((platform_name("switch2"), platform_name("steam")), (Some("Nintendo Switch 2"), None));
+    let g = crate::models::Game { platform: "switch2".into(), ..Default::default() };
+    assert!(!crate::contents::on_disc(&g));
+    // Its games come on a card: no other console's disc is shown for it.
+    assert_eq!(crate::contents::where_to_look("switch2", "pc"), ["switch2", "pc"]);
+    assert_eq!(crate::discord::platform_label("switch2"), "Nintendo Switch 2");
+}
+
+#[test]
+fn names_on_a_page_are_read_whole() {
+    use crate::launchbox::unescape;
+    assert_eq!(unescape(" Kirby and the Forgotten Land: Nintendo Switch 2 Edition &#x2B; Star-Crossed World "), "Kirby and the Forgotten Land: Nintendo Switch 2 Edition + Star-Crossed World");
+    assert_eq!(unescape("Pok&#xE9;mon &amp; Tom Clancy&#39;s &quot;X&quot;"), "Pokémon & Tom Clancy's \"X\"");
+    assert_eq!(unescape("a &# b &#zz; c &#x110000; d"), "a &# b &#zz; c &#x110000; d");
+}
+
+#[test]
+fn a_picked_front_brings_its_box() {
+    use crate::wraps::{box_console, picked_front, picked_origin, set_url};
+    let scan = "https://images.launchbox-app.com/f.jpg";
+    let sw2 = set_url(scan, "s", "b", "Nintendo Switch 2");
+    // A PC game in no console's box: the whole Switch 2 box comes.
+    let p = picked_front(&sw2, "pc", "pc", false);
+    assert_eq!((p.url, p.origin.as_str(), p.sides), (scan, "wrap:Nintendo Switch 2", Some(("s", "b"))));
+    assert_eq!(box_console(&p.origin), "switch2");
+    assert!(crate::covers::is_box_scan(&p.origin));
+    // The user's own spine and back stay, and so do those of the same box.
+    assert_eq!(picked_front(&sw2, "pc", "pc", true).sides, None);
+    assert_eq!(picked_front(&sw2, "pc", "switch2", false).sides, None);
+    // The game's own console needs no note of it.
+    assert_eq!(picked_front(&sw2, "switch2", "switch2", false).origin, scan);
+    // A plain picture in that box is no scan: the app draws the box's strip.
+    let p = picked_front("set|https://cdn.cloudflare.steamstatic.com/a.jpg|||Nintendo Switch 2", "pc", "ps5", false);
+    assert_eq!((p.origin.as_str(), p.sides), ("art:Nintendo Switch 2", Some(("", ""))));
+    assert!(box_console(&p.origin) == "switch2" && !crate::covers::is_box_scan(&p.origin));
+    // Any other address stays as it is.
+    let p = picked_front("https://x/y.png", "pc", "ps5", false);
+    assert_eq!((p.url, p.origin.as_str(), p.sides), ("https://x/y.png", "https://x/y.png", None));
+    // A single full scan of another console.
+    assert_eq!(picked_origin("full|https://art.gametdb.com/a.jpg|Nintendo Switch", "pc"), "wrap:Nintendo Switch");
+    assert_eq!(picked_origin("https://art.gametdb.com/a.jpg", "switch"), "wrap");
+}
+
+/// A game moved in and out of a Switch 2 box (real lookups).
+#[test]
+#[ignore]
+fn live_covers_follow_the_box() {
+    use crate::wraps::{suited, Wrap};
+    // Title, platform, box chosen, origin of its cover before -> origin after.
+    let cases = [
+        ("Cyberpunk 2077", "pc", "switch2", "wrap:Sony Playstation 5", "wrap:Nintendo Switch 2"),
+        ("Split Fiction", "pc", "switch2", "", "wrap:Nintendo Switch 2"), // (only its front is there)
+        ("Half-Life 2", "pc", "switch2", "wrap:Microsoft Xbox", "art:Nintendo Switch 2"),
+        ("Cyberpunk 2077", "pc", "", "wrap:Nintendo Switch 2", "wrap:Sony Playstation"),
+        ("Stardew Valley", "pc", "ps5", "art:Nintendo Switch 2", "wrap:"),
+        ("Portal 2", "switch2", "", "wrap:Sony Playstation 3", "https://cdn.cloudflare.steamstatic.com/"),
+        ("Mario Kart World", "switch2", "", "", "wrap"),
+        ("God of War II", "ps1", "", "https://x/ps2.jpg", "none"), // nothing there: its own cover stays
+    ];
+    std::thread::scope(|s| {
+        for (title, platform, box_case, from, want) in cases {
+            s.spawn(move || {
+                let g = crate::models::Game { title: title.into(), platform: platform.into(), box_case: box_case.into(), source: "manual".into(), ..Default::default() };
+                let got = suited(&g, from, "");
+                let sides = match &got { Some((Wrap::Set { spine, back, .. }, _)) => format!("spine {} back {}", spine.is_some(), back.is_some()), Some(_) => "full".into(), None => String::new() };
+                let origin = got.map_or("none".to_string(), |(_, o)| o);
+                println!("{title} on {platform} in [{box_case}] from [{from}] -> {origin} ({sides})");
+                assert!(origin.starts_with(want), "{title}: {origin}");
+            });
+        }
+    });
+}
+
+/// Real lookups on LaunchBox: `cargo test --lib live_switch_2 -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn live_switch_2() {
+    let g = |title: &str, platform: &str| crate::models::Game { title: title.into(), platform: platform.into(), source: "manual".into(), ..Default::default() };
+    let show = |u: &str| u.replace("https://images.launchbox-app.com/", "");
+    for t in ["Mario Kart World", "Donkey Kong Bananza", "The Legend of Zelda: Tears of the Kingdom", "Kirby and the Forgotten Land", "Cyberpunk 2077", "Hogwarts Legacy", "Split Fiction"] {
+        // On the console: found without asking. On PC: picked from the list of that console.
+        let own = crate::wraps::own_set(&g(t, "switch2")).map(|o| show(&o.url));
+        let picker = crate::wraps::options(&g(t, "pc"), None, 0, Some("switch2")).unwrap_or_default();
+        let fronts = crate::art::options(&g(t, "pc"), crate::art::Kind::Cover, "", None, 0, Some("switch2")).unwrap_or_default();
+        println!("{t}\n   own: {own:?}\n   full: {:?}\n   fronts: {:?}", picker.iter().map(|o| &o.source).take(3).collect::<Vec<_>>(), fronts.iter().map(|o| &o.source).take(4).collect::<Vec<_>>());
+        assert!(picker.iter().chain(&fronts).filter(|o| o.source.contains(" · ")).all(|o| o.source.ends_with("Nintendo Switch 2")));
+    }
 }
 
 #[test]

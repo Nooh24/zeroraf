@@ -37,12 +37,13 @@ export function SpineFace({ game, showBand }: { game: Game; showBand: boolean })
       {game.coverSpine ? (
         <div className="sp-scan" style={{ backgroundImage: `url("${fileUrl(game.coverSpine, game.updatedAt)}")` }} />
       ) : (
-        <div className="sp-print">
+        <div className={`sp-print ${boxOf(game).band ? "banded" : ""}`}>
           <div className="sp-art" style={art} />
           {showBand && <div className="sp-band" style={{ background: p.color, color: p.text }}><span>{p.label}</span></div>}
           <div className={`sp-title ${fit.two ? "two" : ""}`} style={{ fontSize: `calc(var(--case-h) * ${fit.size.toFixed(4)})` }}>
             <span dir="auto" data-no-tr>{game.title}</span>
           </div>
+          {showBand && boxOf(game).band && <div className="sp-band end" style={{ background: p.color }} />}
         </div>
       )}
       <div className="sp-gloss" />

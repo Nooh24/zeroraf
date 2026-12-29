@@ -12,14 +12,14 @@ type Kind = "disc" | "mini" | "cart" | "card";
 /** Console → what its games came on. PC and the disc consoles: a disc. */
 const KIND: Record<string, Kind> = {
   gamecube: "mini", psp: "mini",
-  switch: "card", vita: "card", nds: "card", "3ds": "card",
+  switch: "card", switch2: "card", vita: "card", nds: "card", "3ds": "card",
   nes: "cart", snes: "cart", n64: "cart", genesis: "cart", gba: "cart", gb: "cart", retro: "cart",
 };
 /** Cartridge: width and height (share of the case height), and its plastic. */
 const CART: Record<string, [number, number, string]> = {
   nes: [0.5, 0.55, "#8d8c89"], snes: [0.6, 0.4, "#b4b2b8"], n64: [0.52, 0.36, "#56585c"], genesis: [0.55, 0.36, "#1d1e21"],
   gba: [0.46, 0.28, "#3c3a48"], gb: [0.4, 0.45, "#9b9aa0"], retro: [0.52, 0.42, "#4b4a4d"],
-  switch: [0.2, 0.28, "#26272b"], vita: [0.2, 0.28, "#22242c"], nds: [0.26, 0.28, "#2c2d31"], "3ds": [0.26, 0.28, "#c9cbd0"],
+  switch: [0.2, 0.28, "#26272b"], switch2: [0.2, 0.28, "#d3121c"], vita: [0.2, 0.28, "#22242c"], nds: [0.26, 0.28, "#2c2d31"], "3ds": [0.26, 0.28, "#c9cbd0"],
 };
 
 export const mediaKind = (g: Game): Kind => KIND[boxPlatform(g)] ?? "disc";
@@ -44,6 +44,14 @@ export function useShape(src: string | null | undefined): number | undefined {
 const discSrc = (g: Game) => fileUrl(g.discArt ?? null, g.updatedAt);
 /** A cut-out has see-through corners; anything else is only a label. */
 const isCutout = (g: Game) => /\.png($|\?)/i.test(g.discArt ?? "");
+/** The picture is of another box's kind: a round disc (as wide as it is high)
+    where a card goes, or a cartridge where a disc goes (a PSP one has its shell). */
+const isStray = (g: Game) => {
+  const shape = isCutout(g) ? shapeOf(discSrc(g)) : undefined;
+  if (!shape) return false;
+  const off = Math.abs(shape - 1);
+  return isDisc(g) ? boxPlatform(g) !== "psp" && off > 0.1 : off < 0.02;
+};
 
 /** Size of the disc or cartridge in a case of width W and height H. */
 export function mediaSize(g: Game, W: number, H: number): { w: number; h: number; t: number } {
@@ -54,7 +62,7 @@ export function mediaSize(g: Game, W: number, H: number): { w: number; h: number
   }
   let [w, h] = CART[boxPlatform(g)] ?? CART.retro;
   // The real one keeps its own shape.
-  const shape = isCutout(g) ? shapeOf(discSrc(g)) : undefined;
+  const shape = isCutout(g) && !isStray(g) ? shapeOf(discSrc(g)) : undefined;
   if (shape) { const area = w * h; h = Math.sqrt(area / shape); w = h * shape; }
   const fit = Math.min(1, (W * 0.84) / (w * H));
   return { w: w * H * fit, h: h * H * fit, t: H * (kind === "card" ? 0.014 : 0.045) };
@@ -69,8 +77,9 @@ export function mediaSeat(g: Game, W: number, H: number): { x: number; y: number
 }
 
 export function CaseMedia({ game, W, H }: { game: Game; W: number; H: number }) {
-  const real = discSrc(game);
-  useShape(real);
+  const picture = discSrc(game);
+  useShape(picture);
+  const real = isStray(game) ? null : picture;
   const { w, h, t } = mediaSize(game, W, H);
   const [a, b] = game.colors.length >= 2 ? game.colors : fallbackColors(game.title);
   const cover = real ?? fileUrl(game.coverFull ?? game.coverThumb, game.updatedAt);
@@ -93,6 +102,8 @@ export function CaseMedia({ game, W, H }: { game: Game; W: number; H: number }) 
     );
   }
   const plastic = (CART[boxPlatform(game)] ?? CART.retro)[2];
+  // On a scan of the box its strip is left out of the label.
+  const label = game.boxScan && boxOf(game).band ? { ...art, backgroundPosition: "center 55%" } : art;
   if (real && isCutout(game)) {
     // The real cartridge: its picture, made thick by darker copies behind it.
     const layers = 7;
@@ -113,7 +124,7 @@ export function CaseMedia({ game, W, H }: { game: Game; W: number; H: number }) 
     <div className={`media cart ${mediaKind(game)}`} style={{ ...style, "--plastic": plastic } as React.CSSProperties}>
       <div className="m-face" style={{ transform: `translateZ(${t / 2}px)` }}>
         <div className="cart-ribs" />
-        <div className="cart-label" style={art} />
+        <div className="cart-label" style={label} />
       </div>
       <div className="m-face cart-back" style={{ transform: `rotateY(180deg) translateZ(${t / 2}px)` }}>
         <div className="cart-plate" />

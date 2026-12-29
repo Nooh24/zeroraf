@@ -27,6 +27,7 @@ const TITLES: [string, string, string][] = [
   ["Blocky Builders", "manual", "pc"], ["Sunken Temple", "emu:4", "ps3"],
   ["Retro Racer", "emu:5", "snes"], ["Ghost Signal", "steam", "pc"],
   ["Copper Canyon", "gog", "pc"], ["Wild Bloom", "epic", "pc"], ["Zero Gravity Golf", "indie", "pc"],
+  ["Crimson Circuit", "manual", "switch2"], ["Ember Parade", "manual", "switch2"],
 ];
 
 const PALETTES = [
@@ -86,6 +87,10 @@ if (typeof location !== "undefined" && location.search.includes("scan")) {
   const strip = (g: Game) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="60" height="800"><rect width="60" height="800" fill="${g.colors[1]}"/><rect width="60" height="70" fill="#fff"/><text transform="translate(20 100) rotate(90)" font-size="30" font-weight="800" fill="#fff" font-family="Segoe UI">${g.title.replace(/&/g, "")}</text></svg>`);
   games = games.map((g, i) => ({ ...g, boxScan: true, coverFull: svgCover(g.title, g.colors[0], g.colors[1], i), coverThumb: svgCover(g.title, g.colors[0], g.colors[1], i), coverSpine: strip(g), coverBack: svgCover("BACK", g.colors[1], g.colors[0], i + 3) }));
 }
+
+// "?case=switch2": every game in the box of one console.
+const inCase = typeof location !== "undefined" ? new URLSearchParams(location.search).get("case") ?? "" : "";
+if (inCase) games = games.map((g) => ({ ...g, boxCase: inCase }));
 
 // "?real": a few real games with their real box scans, from _pv/real.json (not in the repository).
 const booklets = new Map<number, BookletData>();
@@ -182,6 +187,11 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
       const g = byId(args.id);
       const url = cmd === "set_cover_from_url" ? (args.url as string)
         : cmd === "set_cover_from_bytes" ? `data:image/png;base64,${args.data}` : svgCover(g.title, "#222", "#888", g.id);
+      if (url.startsWith("set|")) { // a front that brings its console's box
+        const [, front, , , on] = url.split("|");
+        g.coverFull = g.coverThumb = front; g.boxFrom = on; g.boxCase = ""; g.coverSource = "user"; g.updatedAt++;
+        return { ...g };
+      }
       g.coverFull = g.coverThumb = url; g.coverSource = "user"; g.updatedAt++;
       return { ...g };
     }
@@ -250,7 +260,7 @@ export async function mockInvoke(cmd: string, args: Record<string, unknown> = {}
       await sleep(400);
       return PALETTES.slice(0, 6).map(([a, b], i) => {
         const u = svgCover(g.title, a, b, i * 11 + 3 + (args.page as number) * 100);
-        return { url: u, thumb: u, width: args.kind === "cover" ? 600 : 1920, height: args.kind === "cover" ? 900 : 620, source: ["Steam", "libretro", "SteamGridDB"][i % 3] };
+        return { url: args.kind === "cover" && args.console ? `set|${u}|||${args.console}` : u, thumb: u, width: args.kind === "cover" ? 600 : 1920, height: args.kind === "cover" ? 900 : 620, source: `${["Steam", "libretro", "SteamGridDB"][i % 3]}${args.console ? ` · ${args.console}` : ""}` };
       });
     }
     case "refresh_art": return null;

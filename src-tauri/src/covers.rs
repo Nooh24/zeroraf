@@ -136,7 +136,7 @@ fn keeps(conn: &Connection, id: i64, source: &str, origin: &str) -> Result<bool,
     let (cur, cur_origin) = db::cover_state(conn, id)?;
     Ok(priority(source) < priority(&cur)
         || (source == cur && origin == cur_origin)
-        || (source == "local" && cur == "online" && is_box_scan(&cur_origin)))
+        || (source == "local" && cur == "online" && (is_box_scan(&cur_origin) || !crate::wraps::box_console(&cur_origin).is_empty())))
 }
 
 /// Import and record in the DB if `source` has at least the current priority.

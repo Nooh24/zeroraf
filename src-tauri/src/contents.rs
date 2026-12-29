@@ -20,7 +20,16 @@ pub fn shown_platform(g: &Game) -> &str {
 
 /// Do this game's boxes hold a disc (not a cartridge or a card)?
 pub fn on_disc(g: &Game) -> bool {
-    !matches!(shown_platform(g), "switch" | "vita" | "nds" | "3ds" | "nes" | "snes" | "n64" | "genesis" | "gba" | "gb" | "retro")
+    !matches!(shown_platform(g), "switch" | "switch2" | "vita" | "nds" | "3ds" | "nes" | "snes" | "n64" | "genesis" | "gba" | "gb" | "retro")
+}
+
+/// The game may be in another console's box now: the disc or card found for
+/// the old one goes (the user's own stays), and the right one is looked up
+/// when the box is opened.
+pub fn new_box(was: &Game, now: &Game) {
+    if shown_platform(was) != shown_platform(now) && !paths::is_own_disc(now.id) {
+        art::clear_disc(now.id);
+    }
 }
 
 /// Consoles of today, whose games come out on all of them: a PC game has no
@@ -174,9 +183,9 @@ pub struct Found {
 
 /// Words of a title that only say what the item is or which console it is on.
 /// Longer names first, so "Xbox 360" does not leave "360" behind.
-const NOISE: [&str; 46] = [
+const NOISE: [&str; 47] = [
     "official instruction manual", "instruction booklet", "instruction manual", "instructions booklet", "operation manual", "game manual", "users manual", "user manual", "manual scan", "instructions", "booklet", "manual", "scan",
-    "microsoft", "sony", "nintendo entertainment system", "super nintendo", "nintendo gamecube", "nintendo game cube", "nintendo 64", "nintendo ds", "nintendo 3ds", "nintendo wii", "sega", "nintendo switch",
+    "microsoft", "sony", "nintendo entertainment system", "super nintendo", "nintendo gamecube", "nintendo game cube", "nintendo 64", "nintendo ds", "nintendo 3ds", "nintendo wii", "sega", "nintendo switch 2", "nintendo switch",
     "playstation portable", "playstation 2", "playstation 3", "playstation 4", "playstation", "ps1", "ps2", "ps3", "psx", "psp", "xbox 360", "xbox360", "xbox one", "xbox", "gamecube", "game cube", "dreamcast", "saturn", "wii u", "snes", "n64",
 ];
 

@@ -7,6 +7,11 @@ export const APP_VERSION: string = __APP_VERSION__;
 
 export const CHANGELOG: Release[] = [
   {
+    version: "1.11.0",
+    ar: ["منصة Switch 2: علبتها الحمراء بأطرافها، وأغلفة ألعابها.", "تختار أغلفة أي جهاز تبيه من «تغيير الغلاف»."],
+    en: ["Nintendo Switch 2: its red box and edges, and covers for its games.", "Choose which console's covers to see in \"Change cover\"."],
+  },
+  {
     version: "1.10.3",
     ar: ["لوحة المحل في الإنترو صارت بالاسم فقط، مثل الخلفية."],
     en: ["The shop sign in the intro shows the name only, like the background."],

@@ -47,6 +47,7 @@ const DEVICES: Record<string, Device> = {
   psp: { entry: "hand", w: 1, h: 0.45, d: 0.12, body: "#17181b", trim: "#303238", light: "#8fd0ff" },
   vita: { entry: "hand", w: 1, h: 0.46, d: 0.1, body: "#15171b", trim: "#2d3037", light: "#7db8ff" },
   switch: { entry: "hand", w: 1.1, h: 0.46, d: 0.09, body: "#24262b", trim: "#3a3d44", light: "#ff6a5e" },
+  switch2: { entry: "hand", w: 1.2, h: 0.51, d: 0.09, body: "#17181b", trim: "#2c2e33", light: "#ff5a4e" },
 };
 
 export const deviceOf = (platform: string): Device => DEVICES[platform] ?? DEVICES.pc;

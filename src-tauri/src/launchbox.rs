@@ -111,15 +111,23 @@ fn encode(s: &str) -> String {
         .collect()
 }
 
-fn unescape(s: &str) -> String {
-    s.replace("&amp;", "&")
-        .replace("&#x27;", "'")
-        .replace("&#39;", "'")
-        .replace("&quot;", "\"")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .trim()
-        .to_string()
+/// Text of a page as it is read: "Pok&#xE9;mon" -> "Pokémon".
+pub fn unescape(s: &str) -> String {
+    let s = s.replace("&amp;", "&").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">");
+    let mut parts = s.split("&#");
+    let mut out = parts.next().unwrap_or_default().to_string();
+    for p in parts {
+        // A character by its number: "39;" or "x2B;".
+        let sign = p.split_once(';').and_then(|(n, rest)| {
+            let n = n.strip_prefix('x').map_or_else(|| n.parse().ok(), |h| u32::from_str_radix(h, 16).ok())?;
+            Some((char::from_u32(n)?, rest))
+        });
+        match sign {
+            Some((c, rest)) => { out.push(c); out.push_str(rest); }
+            None => { out.push_str("&#"); out.push_str(p); }
+        }
+    }
+    out.trim().to_string()
 }
 
 /// Text between `open` (searched from `from`) and `close`.
@@ -282,18 +290,18 @@ fn terms(title: &str) -> Vec<String> {
     v
 }
 
-/// Everything the site has for a name, on every platform, for the picker:
-/// the game's own platform first (a PC game: PlayStation, then Xbox), closest
-/// names first.
-pub fn everything(title: &str, platform: &str) -> Vec<LbGame> {
+/// Everything the site has for a name, for the picker, closest names first:
+/// on every platform, this one first (a PC game: PlayStation, then Xbox), or
+/// on this one `only`.
+pub fn everything(title: &str, platform: &str, only: bool) -> Vec<LbGame> {
     let own = platform_names(platform).unwrap_or(&[]);
     let mut v: Vec<(i32, usize, LbGame)> = vec![];
     for g in terms(title).iter().flat_map(|t| search(t).unwrap_or_default()) {
-        if v.iter().any(|(_, _, o)| o.id == g.id) {
+        let mine = own.iter().any(|n| n.eq_ignore_ascii_case(&g.platform));
+        if (only && !mine) || v.iter().any(|(_, _, o)| o.id == g.id) {
             continue;
         }
         let score = if crate::art::same_game(title, &g.title) { 100 } else { (crate::art::similarity(title, &g.title) * 90.0) as i32 };
-        let mine = own.iter().any(|n| n.eq_ignore_ascii_case(&g.platform));
         let place = match console_rank(&g.platform) {
             Some(r) if platform == "pc" => r,
             _ if mine => if platform == "pc" { 20 } else { 0 },
@@ -357,8 +365,13 @@ pub fn about(game_id: &str) -> Result<Option<LbAbout>, String> {
 
 /// Our code of a LaunchBox platform name.
 pub fn platform_code(name: &str) -> Option<&'static str> {
-    const CODES: [&str; 26] = ["ps1", "ps2", "ps3", "ps4", "ps5", "psp", "vita", "xboxog", "x360", "xone", "xseries", "gamecube", "wii", "wiiu", "switch", "3ds", "nds", "gba", "gb", "snes", "nes", "n64", "genesis", "saturn", "dreamcast", "pc"];
+    const CODES: [&str; 27] = ["ps1", "ps2", "ps3", "ps4", "ps5", "psp", "vita", "xboxog", "x360", "xone", "xseries", "gamecube", "wii", "wiiu", "switch", "switch2", "3ds", "nds", "gba", "gb", "snes", "nes", "n64", "genesis", "saturn", "dreamcast", "pc"];
     CODES.into_iter().find(|c| platform_names(c).is_some_and(|l| l.iter().any(|n| n.eq_ignore_ascii_case(name))))
+}
+
+/// LaunchBox's name of one of our platform codes.
+pub fn platform_name(code: &str) -> Option<&'static str> {
+    platform_names(code).map(|n| n[0])
 }
 
 /// LaunchBox platform names for one of our platform codes (None = any).
@@ -380,6 +393,7 @@ fn platform_names(code: &str) -> Option<&'static [&'static str]> {
         "wii" => &["Nintendo Wii"],
         "wiiu" => &["Nintendo Wii U"],
         "switch" => &["Nintendo Switch"],
+        "switch2" => &["Nintendo Switch 2"],
         "3ds" => &["Nintendo 3DS"],
         "nds" => &["Nintendo DS"],
         "gba" => &["Nintendo Game Boy Advance"],

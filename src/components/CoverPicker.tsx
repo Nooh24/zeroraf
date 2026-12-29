@@ -8,8 +8,8 @@ import { api, blobToBase64, fileUrl } from "../api";
 import { Dialog, Field } from "./Dialog";
 import { BackCase, GameCase } from "./GameCase";
 import { IMAGE_FILTER, listenDrop, pickFile } from "../lib/files";
-import { caseBand } from "../lib/platforms";
-import { boxOf, boxVars } from "../lib/boxes";
+import { caseBand, CONSOLES, platformInfo } from "../lib/platforms";
+import { boxOf, boxPlatform, boxVars } from "../lib/boxes";
 import { CaseMedia, isDisc } from "./CaseMedia";
 import { SpineFace } from "./BoxSides";
 
@@ -51,6 +51,9 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
   const [options, setOptions] = useState<ArtOption[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState(game.title);
+  // Covers of one console only: at first those of a box that has its own strip.
+  const byConsole = isCover || isWrap || isBack || part === "spine";
+  const [console_, setConsole] = useState(byConsole && boxOf(game).band && boxPlatform(game) !== game.platform ? boxPlatform(game) : "");
 
   const run = async (p: Promise<Game>, ok = `تم تحديث ${what}`) => {
     setBusy(true);
@@ -77,7 +80,7 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
 
   // Results come a page at a time, without a limit: the next page loads when
   // the end of the list is near.
-  const seek = useRef({ run: 0, page: 0, q: undefined as string | undefined, busy: false });
+  const seek = useRef({ run: 0, page: 0, q: undefined as string | undefined, on: "", busy: false });
   const [more, setMore] = useState(false);
   const nextPage = async () => {
     const st = seek.current;
@@ -86,7 +89,7 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
     setSearching(true);
     const run = st.run;
     try {
-      const got = await api.artOptions(game.id, kind, st.q, st.page);
+      const got = await api.artOptions(game.id, kind, st.q, st.page, st.on);
       if (run !== seek.current.run) return;
       st.page++;
       setMore(got !== null);
@@ -103,8 +106,8 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
       if (run === seek.current.run) { st.busy = false; setSearching(false); }
     }
   };
-  const search = (q?: string) => {
-    seek.current = { run: seek.current.run + 1, page: 0, q: q && q !== game.title ? q : undefined, busy: false };
+  const search = (q?: string, on = console_) => {
+    seek.current = { run: seek.current.run + 1, page: 0, q: q && q !== game.title ? q : undefined, on, busy: false };
     setOptions(null);
     setMore(false);
     nextPage();
@@ -205,6 +208,12 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
               <div className="inline">
                 <input data-nav aria-label="اسم اللعبة للبحث" value={query} onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); search(query); } }} />
+                {byConsole && (
+                  <select data-nav aria-label="أغلفة أي جهاز؟" value={console_} onChange={(e) => { setConsole(e.target.value); search(query, e.target.value); }}>
+                    <option value="">كل الأجهزة</option>
+                    {CONSOLES.map((c) => <option key={c} value={c}>{platformInfo(c).label}</option>)}
+                  </select>
+                )}
                 <button data-nav className="btn" onClick={() => search(query)}>بحث</button>
               </div>
             </div>
@@ -216,7 +225,7 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
                 {options.map((o, i) => (
                   <button key={o.url} data-nav data-nav-row={`g${Math.floor(i / perRow)}`} data-autofocus={i === 0 || undefined}
                     className="art-item" onClick={() => fromUrl(o.url)} title={o.source}>
-                    {o.url.startsWith("set|") ? <WrapStrip set={o.url} /> : <img src={o.thumb} alt="" loading="lazy" onError={(e) => ((e.target as HTMLElement).parentElement!.style.display = "none")} />}
+                    {isWrap && o.url.startsWith("set|") ? <WrapStrip set={o.url} /> : <img src={o.thumb} alt="" loading="lazy" onError={(e) => ((e.target as HTMLElement).parentElement!.style.display = "none")} />}
                     <span className="art-source">{o.source}</span>
                   </button>
                 ))}

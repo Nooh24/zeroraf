@@ -1,6 +1,7 @@
 // Generic platform styling. ZERORAF draws its own coloured band on each
 // case: no official logos are used, only a name and a colour.
 
+import { boxOf, boxPlatform } from "./boxes";
 import { collectionOf } from "./collections";
 
 export interface PlatformInfo {
@@ -37,6 +38,7 @@ export const PLATFORMS: Record<string, PlatformInfo> = {
   wii: { label: "WII", color: "#e8e8e8", text: "#1c88c7" },
   wiiu: { label: "WII U", color: "#1aa3d9", text: "#ffffff" },
   switch: { label: "SWITCH", color: "#e60012", text: "#ffffff" },
+  switch2: { label: "SWITCH 2", color: "#e60012", text: "#ffffff" },
   x360: { label: "XBOX 360", color: "#5dc21e", text: "#ffffff" },
   retro: { label: "RETRO", color: "#8b4513", text: "#ffffff" },
   snes: { label: "SNES", color: "#5a4e9e", text: "#ffffff" },
@@ -53,10 +55,15 @@ export function platformInfo(key: string): PlatformInfo {
   return PLATFORMS[key] ?? { label: key.toUpperCase() || "PC", color: "#3a4450", text: "#ffffff" };
 }
 
-/** Band shown on a case: PC games show their store (STEAM, EPIC…), others their console. */
-export function caseBand(g: { platform: string; source: string }): PlatformInfo {
+/** Where a game is from: PC games show their store (STEAM, EPIC…), others their console. */
+export function homeOf(g: { platform: string; source: string }): PlatformInfo {
   if (g.platform === "pc" && PLATFORMS[g.source]) return PLATFORMS[g.source];
   return platformInfo(g.platform);
+}
+
+/** Band shown on a case: where the game is from, or the strip that belongs to the box. */
+export function caseBand(g: { platform: string; source: string; boxFrom?: string; boxCase?: string }): PlatformInfo {
+  return boxOf(g).band ? platformInfo(boxPlatform(g)) : homeOf(g);
 }
 
 /**
@@ -70,7 +77,7 @@ export const PHYSICAL_MAX_RATIO = 0.8; // shelf spacing is based on the common w
 const PHYSICAL: Record<string, number> = {
   ps3: 0.8, ps4: 0.8, ps5: 0.8, xone: 0.8, xseries: 0.8, // Blu-ray
   ps1: 0.9, saturn: 0.9, dreamcast: 0.9, nds: 0.88, "3ds": 0.88, // CD / DS cases
-  switch: 0.62, vita: 0.62, psp: 0.58, // tall cases
+  switch: 0.62, switch2: 0.62, vita: 0.62, psp: 0.58, // tall cases
   gba: 0.84, gb: 0.84, snes: 0.74, n64: 0.74,
   wiiu: 0.72,
 };
@@ -101,6 +108,7 @@ export const GROUPS: Record<string, GroupInfo> = {
   ps1: { label: "PS1", name: "PlayStation", family: "playstation", colors: ["#8d8f99", "#2a2b31"] },
   psp: { label: "PSP", name: "PlayStation Portable", family: "playstation", colors: ["#4a4a4a", "#101010"] },
   vita: { label: "VITA", name: "PlayStation Vita", family: "playstation", colors: ["#2856b8", "#0a1a40"] },
+  switch2: { label: "SWITCH 2", name: "Nintendo Switch 2", family: "nintendo", colors: ["#d3121c", "#140607"] },
   switch: { label: "SWITCH", name: "Nintendo Switch", family: "nintendo", colors: ["#e60012", "#5a0008"] },
   wiiu: { label: "WII U", name: "Nintendo Wii U", family: "nintendo", colors: ["#1aa3d9", "#073a4f"] },
   wii: { label: "WII", name: "Nintendo Wii", family: "nintendo", colors: ["#c9d3dc", "#4b5560"] },
@@ -118,6 +126,12 @@ export const GROUPS: Record<string, GroupInfo> = {
   retro: { label: "RETRO", name: "ألعاب كلاسيكية", family: "retro", colors: ["#8b4513", "#2a1406"] },
 };
 const GROUP_ORDER = Object.keys(GROUPS);
+
+/** What covers can be looked up for, the newest of each family first. */
+export const CONSOLES = [
+  "pc", "ps5", "ps4", "ps3", "ps2", "ps1", "psp", "vita", "xseries", "xone", "x360", "xboxog",
+  "switch2", "switch", "wiiu", "wii", "gamecube", "3ds", "nds", "n64", "snes", "nes", "gba", "gb", "genesis", "saturn", "dreamcast",
+];
 
 /** Which home-screen tile a game belongs to. Xbox app (PC) games go with the Xbox consoles. */
 export function platformGroup(g: { platform: string; source: string }): string {

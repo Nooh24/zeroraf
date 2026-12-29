@@ -17,7 +17,7 @@
 //! games that have no cover / background yet (runs in the background).
 
 use crate::models::{now, ArtOption, Game};
-use crate::{covers, db, launchbox, paths, sgdb};
+use crate::{covers, db, launchbox, paths, sgdb, wraps};
 use launchbox::ImgKind;
 use rusqlite::Connection;
 use serde_json::Value;
@@ -52,6 +52,21 @@ impl Kind {
 /// matches too).
 pub const AUTO_MATCH: f32 = 0.82;
 
+/// "Zelda: Nintendo Switch 2 Edition + Extra Story" is Zelda on that console:
+/// its name ends before the console's, and what was added stands after it.
+fn before_console(name: &str) -> &str {
+    let low = name.to_ascii_lowercase(); // (the same length as the name)
+    for c in ["nintendo switch 2 edition", "nintendo switch edition"] {
+        if let Some(i) = low.find(c).filter(|i| *i > 0) {
+            let rest = name[i + c.len()..].trim_start();
+            if rest.is_empty() || rest.starts_with(['+', '(', '[']) {
+                return &name[..i];
+            }
+        }
+    }
+    name
+}
+
 /// Words of a title for matching: lower-case, brackets dropped, roman numbers
 /// as digits, "the" / "edition"-style noise removed.
 fn words(name: &str) -> Vec<String> {
@@ -65,7 +80,7 @@ fn words(name: &str) -> Vec<String> {
             _ => {}
         }
     }
-    let s = s.to_lowercase().replace('&', " and ").replace(['™', '®', '©'], "");
+    let s = before_console(&s).to_lowercase().replace('&', " and ").replace(['™', '®', '©'], "");
     s.split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
         .map(|w| match w {
@@ -111,7 +126,7 @@ const ALWAYS_EDITIONS: [&str; 9] = ["enhanced", "legacy", "directors", "director
 
 /// Title words with edition names and publisher prefixes taken out.
 fn core_words(name: &str) -> Vec<String> {
-    let low: String = name.to_lowercase().chars().filter(|c| !matches!(c, '’' | '\'')).map(plain_letter).collect();
+    let low: String = before_console(name).to_lowercase().chars().filter(|c| !matches!(c, '’' | '\'')).map(plain_letter).collect();
     let low = low.replace("game of the year", "").replace(" for windows", "").replace("tom clancys", "").replace("sid meiers", "");
     // "Minecraft: PlayStation 4 Edition" is Minecraft.
     let low = ["playstation 5", "playstation 4", "playstation 3", "xbox one", "xbox 360"].iter().fold(low, |s, c| s.replace(&format!("{c} edition"), ""));
@@ -158,7 +173,7 @@ pub fn plain_title(name: &str) -> String {
         let w: String = w.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect();
         EDITIONS.contains(&w.as_str()) || matches!(w.as_str(), "edition" | "definitive" | "remastered" | "goty" | "deluxe" | "complete")
     };
-    let name = name.replace(['™', '®', '©'], "").replace("Game of the Year", "").replace(" for Windows", "");
+    let name = before_console(name).replace(['™', '®', '©'], "").replace("Game of the Year", "").replace(" for Windows", "");
     name.split_whitespace().filter(|w| !drop(w)).collect::<Vec<_>>().join(" ").trim_matches([' ', '-', ':', '–']).to_string()
 }
 
@@ -445,7 +460,7 @@ fn lb_kinds(kind: Kind) -> &'static [ImgKind] {
 }
 
 /// LaunchBox images of exactly this game on its own platform.
-fn launchbox_exact(game: &Game, kind: Kind) -> Vec<ArtOption> {
+pub fn launchbox_exact(game: &Game, kind: Kind) -> Vec<ArtOption> {
     let Some((_, g)) = launchbox::find(&game.title, &game.platform).into_iter().find(|(_, g)| same_game(&game.title, &g.title)) else { return vec![] };
     let imgs = launchbox::images(&g.id).unwrap_or_default();
     launchbox::pick(&imgs, lb_kinds(kind)).into_iter().take(3).map(|i| lb_option(i.url, &g)).collect()
@@ -458,11 +473,22 @@ pub fn lb_option(url: String, g: &launchbox::LbGame) -> ArtOption {
 /// Games looked up on LaunchBox for one page of the picker.
 pub const PAGE: usize = 8;
 
+/// The game as it would be on another console, to look up that one's covers.
+pub fn on_console(game: &Game, console: &str) -> Game {
+    let mut g = game.clone();
+    if g.platform != console {
+        (g.platform, g.serial) = (console.into(), String::new());
+    }
+    (g.box_case, g.box_from) = Default::default();
+    g
+}
+
 /// One page of LaunchBox games for the picker, with their images; None past
-/// the end. There is no limit on how far it goes.
-pub fn lb_page(game: &Game, query: Option<&str>, page: usize) -> Option<Vec<(launchbox::LbGame, Vec<launchbox::LbImage>)>> {
+/// the end. There is no limit on how far it goes. The console whose box the
+/// game is in comes first (`only`: no other one).
+pub fn lb_page(game: &Game, query: Option<&str>, page: usize, only: bool) -> Option<Vec<(launchbox::LbGame, Vec<launchbox::LbImage>)>> {
     let title = query.map(str::trim).filter(|q| !q.is_empty()).unwrap_or(&game.title);
-    let games: Vec<_> = launchbox::everything(title, &game.platform).into_iter().skip(page * PAGE).take(PAGE).collect();
+    let games: Vec<_> = launchbox::everything(title, crate::contents::shown_platform(game), only).into_iter().skip(page * PAGE).take(PAGE).collect();
     if games.is_empty() {
         return None;
     }
@@ -474,9 +500,12 @@ pub fn lb_page(game: &Game, query: Option<&str>, page: usize) -> Option<Vec<(lau
 }
 
 /// One page of options for the picker (cover, background or back), best
-/// first; None when there is nothing more.
-pub fn options(game: &Game, kind: Kind, sgdb_key: &str, query: Option<&str>, page: usize) -> Option<Vec<ArtOption>> {
-    let found = lb_page(game, query, page);
+/// first; None when there is nothing more. `console`: those of one console
+/// only, and for a front also plain pictures to put in its box.
+pub fn options(game: &Game, kind: Kind, sgdb_key: &str, query: Option<&str>, page: usize, console: Option<&str>) -> Option<Vec<ArtOption>> {
+    let on = console.map(|c| on_console(game, c));
+    let there = on.as_ref().unwrap_or(game);
+    let found = lb_page(there, query, page, on.is_some());
     let sg = if sgdb_key.trim().is_empty() || !matches!(kind, Kind::Cover | Kind::Background) { vec![] } else { sgdb::search(sgdb_key, game, query, kind, page, false).unwrap_or_default() };
     if page > 0 && found.is_none() && sg.is_empty() {
         return None;
@@ -484,12 +513,28 @@ pub fn options(game: &Game, kind: Kind, sgdb_key: &str, query: Option<&str>, pag
     let lb: Vec<ArtOption> = found
         .unwrap_or_default()
         .into_iter()
-        .flat_map(|(g, imgs)| launchbox::pick(&imgs, lb_kinds(kind)).into_iter().map(move |i| lb_option(i.url, &g)).collect::<Vec<_>>())
+        .flat_map(|(g, imgs)| {
+            let one = |i: launchbox::LbImage| {
+                let o = lb_option(i.url, &g);
+                if kind != Kind::Cover {
+                    return o;
+                }
+                // The rest of its box goes along with a front.
+                let (spine, back) = wraps::beside(&imgs, &i.region);
+                ArtOption { url: wraps::set_url(&o.url, &spine, &back, &g.platform), ..o }
+            };
+            launchbox::pick(&imgs, lb_kinds(kind)).into_iter().map(one).collect::<Vec<_>>()
+        })
         .collect();
+    // A picture that is no console's: it goes into the box that was asked for.
+    let into_box = |v: Vec<ArtOption>| -> Vec<ArtOption> {
+        let Some(name) = on.as_ref().filter(|_| kind == Kind::Cover).and_then(|g| launchbox::platform_name(&g.platform)) else { return v };
+        v.into_iter().map(|o| ArtOption { url: wraps::set_url(&o.url, "", "", name), ..o }).collect()
+    };
     let mut v = vec![];
     if page == 0 && kind == Kind::Cover {
-        v.extend(serial_cover(game));
-        v.extend(libretro(game, query, kind, true));
+        v.extend(into_box(serial_cover(there)));
+        v.extend(into_box(libretro(there, query, kind, true)));
     }
     let steam = || -> Vec<ArtOption> {
         steam_ids(game, query, true)
@@ -505,12 +550,12 @@ pub fn options(game: &Game, kind: Kind, sgdb_key: &str, query: Option<&str>, pag
     }
     v.extend(lb);
     if page == 0 && kind == Kind::Cover {
-        v.extend(steam());
+        v.extend(into_box(steam()));
     }
     if page == 0 && kind == Kind::Background {
         v.extend(libretro(game, query, kind, true));
     }
-    v.extend(sg);
+    v.extend(into_box(sg));
     let mut seen = std::collections::HashSet::new();
     v.retain(|o| seen.insert(o.url.clone()));
     Some(v)
@@ -518,7 +563,7 @@ pub fn options(game: &Game, kind: Kind, sgdb_key: &str, query: Option<&str>, pag
 
 /// The options tried, in order, when filling automatically: this exact game
 /// only. (A PC game's PlayStation / Xbox box comes from wraps.rs, before this.)
-fn best(game: &Game, kind: Kind, sgdb_key: &str) -> Vec<ArtOption> {
+pub fn best(game: &Game, kind: Kind, sgdb_key: &str) -> Vec<ArtOption> {
     let mut v = vec![];
     if is_pc(game) {
         match steam_ids(game, None, false).into_iter().next() {

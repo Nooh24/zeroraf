@@ -7,14 +7,14 @@ import { StickerArt } from "../lib/stickers";
 
 type Shape =
   | "library" | "pc" | "tower" | "slab" | "boxlid" | "grooved" | "winged"
-  | "handheld" | "hybrid" | "dual" | "slim" | "cube" | "cart" | "pocket" | "disc" | "joystick";
+  | "handheld" | "hybrid" | "stand" | "dual" | "slim" | "cube" | "cart" | "pocket" | "disc" | "joystick";
 
 const FAMILY: Record<string, Shape> = {
   pc: "pc", steam: "pc", epic: "pc", gog: "pc", ea: "pc", ubisoft: "pc", battlenet: "pc", amazon: "pc", riot: "pc", itch: "pc",
   xbox: "tower", xseries: "tower", xone: "slab", x360: "slab", xboxog: "boxlid",
   ps1: "boxlid", ps2: "grooved", ps3: "slab", ps4: "slab", ps5: "winged",
   psp: "handheld", vita: "handheld",
-  switch: "hybrid", wiiu: "hybrid", wii: "slim", gamecube: "cube",
+  switch: "hybrid", switch2: "stand", wiiu: "hybrid", wii: "slim", gamecube: "cube",
   snes: "cart", nes: "cart", n64: "cart", genesis: "cart",
   gb: "pocket", gba: "handheld", nds: "dual", "3ds": "dual",
   saturn: "disc", dreamcast: "disc",
@@ -86,6 +86,16 @@ function Drawing({ shape }: { shape: Shape }) {
         <rect x="21.5" y="19" width="21" height="26" rx="1" fill={CUT} />
         <circle cx="12" cy="26" r="2.6" fill={CUT} />
         <circle cx="52" cy="38" r="2.6" fill={CUT} />
+      </>);
+    case "stand": // wide tablet on its leg, a slim controller on each side
+      return (<>
+        <path d="M9 14h4v32H9a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" />
+        <path d="M55 14h-4v32h4a6 6 0 0 0 6-6V20a6 6 0 0 0-6-6z" />
+        <rect x="14" y="14" width="36" height="32" rx="2" opacity="0.8" />
+        <rect x="16" y="16.5" width="32" height="27" rx="1" fill={CUT} />
+        <circle cx="8.2" cy="23" r="2.3" fill={CUT} />
+        <circle cx="55.8" cy="35" r="2.3" fill={CUT} />
+        <path d="M21 48h22l4 6H17z" opacity="0.72" />
       </>);
     case "dual": // clamshell with two screens
       return (<>

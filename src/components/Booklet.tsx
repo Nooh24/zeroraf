@@ -7,7 +7,7 @@ import type { BookletData, Game } from "../types";
 import { api, fileUrl } from "../api";
 import { formatDate, formatPlaytime, fallbackColors } from "../lib/color";
 import { boxPlatform } from "../lib/boxes";
-import { caseBand, platformInfo } from "../lib/platforms";
+import { homeOf, platformInfo } from "../lib/platforms";
 import { IGNORED, fireAction, useActions } from "../input/input";
 import { ButtonGlyph } from "./ButtonGlyph";
 import { play } from "../lib/sound";
@@ -171,7 +171,7 @@ function written(game: Game, d: BookletData | null): Page[] {
   const about = d?.about;
   const sys = platformInfo(boxPlatform(game)).label;
   const facts: [string, string][] = ([
-    ["المنصة", caseBand(game).label === sys ? sys : `${caseBand(game).label} · ${sys}`],
+    ["المنصة", homeOf(game).label === sys ? sys : `${homeOf(game).label} · ${sys}`],
     ["المطوّر", about?.developer ?? ""],
     ["الناشر", about?.publisher ?? ""],
     ["تاريخ الإصدار", (about?.released ?? "").slice(0, 10)],

@@ -57,7 +57,7 @@ Get the latest `ARCADE-NH_x.y.z_x64-setup.exe` from [Releases](https://github.co
 ## Features
 
 - **3D shelf** with real box shapes for each platform; turn a box around with the right stick to see its back and spine.
-- **Platform screen** (PC, Xbox, PS1 to PS5, Switch and more) with a start-up animation for each platform and a **Continue** card for your last game.
+- **Platform screen** (PC, Xbox, PS1 to PS5, Switch, Switch 2 and more) with a start-up animation for each platform and a **Continue** card for your last game.
 - **Automatic covers and backgrounds** from Steam, LaunchBox, libretro and SteamGridDB (front, back and background), with loose name matching; all can be changed by hand.
 - **Three shelf styles:** 3D arc, big boxes or classic cover flow.
 - **Arabic and English**, with three licensed fonts each (Cairo, Tajawal, IBM Plex Sans Arabic; Inter, Poppins, Rajdhani) built in. See [THIRD_PARTY_FONTS.md](THIRD_PARTY_FONTS.md).
