@@ -25,6 +25,8 @@ interface Props {
   onChangeArt: (kind: ArtKind) => void;
   onMusic: () => void;
   onLibraryChanged: () => void;
+  /** The form as it was left to choose a picture, for when it is back. */
+  written: React.MutableRefObject<Written | null>;
   toast: (msg: string, error?: boolean) => void;
   caseStyle: "physical" | "digital";
   showBand: boolean;
@@ -32,10 +34,22 @@ interface Props {
   onCollections: (c: Collection[]) => void;
 }
 
-export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDeleted, onChangeArt, onMusic, onLibraryChanged, toast, caseStyle, showBand, collections, onCollections }: Props) {
-  const [g, setG] = useState<Game>(game);
-  const [tags, setTags] = useState(game.tags.join(", "));
-  const [colls, setColls] = useState(() => collections.filter((c) => c.games.includes(game.id)).map((c) => c.id));
+/** What is in the form and not saved yet; `from`: the game as it was then. */
+export interface Written { from: Game; g: Game; tags: string; colls: string[] }
+
+/** The game as it is now, with what was written in the form. A picture that
+    brought its console's box takes the place of the box chosen before it. */
+function resumed({ from, g }: Written, now: Game): Game {
+  const boxed = !!now.boxFrom && now.updatedAt !== from.updatedAt;
+  const mine = (Object.keys(g) as (keyof Game)[]).filter((k) => g[k] !== from[k] && !(boxed && k === "boxCase"));
+  return { ...now, ...(Object.fromEntries(mine.map((k) => [k, g[k]])) as Partial<Game>) };
+}
+
+export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDeleted, onChangeArt, onMusic, onLibraryChanged, written, toast, caseStyle, showBand, collections, onCollections }: Props) {
+  const left = written.current?.from.id === game.id ? written.current : null;
+  const [g, setG] = useState<Game>(() => (left ? resumed(left, game) : game));
+  const [tags, setTags] = useState(() => left?.tags ?? game.tags.join(", "));
+  const [colls, setColls] = useState(() => left?.colls ?? collections.filter((c) => c.games.includes(game.id)).map((c) => c.id));
   const [cores, setCores] = useState<string[]>([]);
   const [mergeTarget, setMergeTarget] = useState<number>(0);
   const set = <K extends keyof Game>(k: K, v: Game[K]) => setG((x) => ({ ...x, [k]: v }));
@@ -48,6 +62,9 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
     if (emu?.preset === "retroarch") api.retroarchCores(emu.id).then(setCores).catch(() => setCores([]));
     else setCores([]);
   }, [emu?.id, emu?.preset]);
+
+  const keep = () => { written.current = { from: game, g, tags, colls }; };
+  const art = (kind: ArtKind) => { keep(); onChangeArt(kind); };
 
   const save = async () => {
     try {
@@ -95,14 +112,14 @@ export function GameSettings({ game, allGames, emulators, onClose, onSaved, onDe
           <div className={`picker-case ${caseStyle === "physical" ? "physical" : ""}`}>
             <GameCase whole game={g} hi caseStyle={caseStyle} showBand={showBand} />
           </div>
-          <button data-nav className="btn block" onClick={() => onChangeArt("cover")}>🖼 تغيير الغلاف</button>
-          <button data-nav className="btn block" onClick={() => onChangeArt("back")}>🔁 تغيير الغلاف الخلفي</button>
-          <button data-nav className="btn block" onClick={() => onChangeArt("spine")}>📏 تغيير جانب الغلاف</button>
-          <button data-nav className="btn block" onClick={() => onChangeArt("disc")}>{isDisc(g) ? "💿 تغيير صورة القرص" : "🕹 تغيير صورة الشريط"}</button>
-          <button data-nav className="btn block" onClick={() => onChangeArt("booklet")}>📕 تغيير الكتيّب</button>
-          <button data-nav className="btn block" onClick={() => onChangeArt("wrap")}>📖 غلاف كامل (خلف + جنب + أمام)</button>
-          <button data-nav className="btn block" onClick={() => onChangeArt("background")}>🌄 تغيير الخلفية</button>
-          <button data-nav className="btn block" onClick={onMusic}>🎵 موسيقى اللعبة</button>
+          <button data-nav className="btn block" onClick={() => art("cover")}>🖼 تغيير الغلاف</button>
+          <button data-nav className="btn block" onClick={() => art("back")}>🔁 تغيير الغلاف الخلفي</button>
+          <button data-nav className="btn block" onClick={() => art("spine")}>📏 تغيير جانب الغلاف</button>
+          <button data-nav className="btn block" onClick={() => art("disc")}>{isDisc(g) ? "💿 تغيير صورة القرص" : "🕹 تغيير صورة الشريط"}</button>
+          <button data-nav className="btn block" onClick={() => art("booklet")}>📕 تغيير الكتيّب</button>
+          <button data-nav className="btn block" onClick={() => art("wrap")}>📖 غلاف كامل (خلف + جنب + أمام)</button>
+          <button data-nav className="btn block" onClick={() => art("background")}>🌄 تغيير الخلفية</button>
+          <button data-nav className="btn block" onClick={() => { keep(); onMusic(); }}>🎵 موسيقى اللعبة</button>
         </div>
         <div className="settings-main">
           <section>

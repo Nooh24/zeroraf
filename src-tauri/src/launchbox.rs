@@ -227,8 +227,9 @@ fn search_all(term: &str, whole: bool) -> Result<Vec<LbGame>, String> {
             Err(_) => break,
         };
         let (full, before) = (got.len() >= 100, all.len());
-        for g in got {
+        for mut g in got {
             if !all.iter().any(|o| o.id == g.id) {
+                g.title = unescape(&g.title); // (one kept from before all signs were read)
                 all.push(g);
             }
         }

@@ -35,15 +35,21 @@ pub fn update_game(app: AppHandle, state: State<'_, AppState>, game: Game) -> R<
     if was.platform != now.platform || strip(&was) != strip(&now) {
         // Its covers are looked for again: those of the box it is in now.
         db::look_again(&conn, now.id)?;
-        let id = now.id;
-        std::thread::spawn(move || {
-            if crate::wraps::refit(&app.state::<AppState>().db, id) {
-                let _ = app.emit("library-changed", ());
-            }
-            spawn_followups(&app);
-        });
+        dress(&app, now.id);
     }
     db::get_game(&conn, game.id)
+}
+
+/// A game that is new, or in another box now: its own cover first, without
+/// waiting for a run that is going, then whatever else is missing.
+fn dress(app: &AppHandle, id: i64) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if crate::wraps::refit(&app.state::<AppState>().db, id) {
+            let _ = app.emit("library-changed", ());
+        }
+        spawn_followups(&app);
+    });
 }
 
 #[tauri::command]
@@ -66,8 +72,7 @@ pub async fn add_manual_game(app: AppHandle, input: ManualGameInput) -> R<Game> 
                 }
             }
         }
-        // Its cover comes now, not at the next start.
-        spawn_followups(app);
+        dress(app, id); // (not at the next start)
         let conn = state.db.lock().unwrap();
         db::get_game(&conn, id)
     })

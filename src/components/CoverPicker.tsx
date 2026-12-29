@@ -15,6 +15,8 @@ import { SpineFace } from "./BoxSides";
 
 interface Props {
   game: Game;
+  /** The game as written in its settings, where that is not saved yet. */
+  wanted?: Game;
   kind: ArtKind;
   caseStyle: "physical" | "digital";
   showBand: boolean;
@@ -25,7 +27,7 @@ interface Props {
 
 import { BgPosition } from "./BgPosition";
 
-export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChanged, toast }: Props) {
+export function CoverPicker({ game, wanted = game, kind, caseStyle, showBand, onClose, onChanged, toast }: Props) {
   const isCover = kind === "cover";
   const isBack = kind === "back";
   // Full cover: one scan with the back, spine and front side by side.
@@ -51,9 +53,13 @@ export function CoverPicker({ game, kind, caseStyle, showBand, onClose, onChange
   const [options, setOptions] = useState<ArtOption[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState(game.title);
-  // Covers of one console only: at first those of a box that has its own strip.
+  // Covers of one console only: at first those of the platform just chosen in
+  // the game's settings, or of a box that has its own strip.
   const byConsole = isCover || isWrap || isBack || part === "spine";
-  const [console_, setConsole] = useState(byConsole && boxOf(game).band && boxPlatform(game) !== game.platform ? boxPlatform(game) : "");
+  const [console_, setConsole] = useState(() => {
+    const to = wanted.platform !== game.platform ? wanted.platform : boxOf(wanted).band ? boxPlatform(wanted) : "";
+    return byConsole && to !== game.platform && CONSOLES.includes(to) ? to : "";
+  });
 
   const run = async (p: Promise<Game>, ok = `تم تحديث ${what}`) => {
     setBusy(true);

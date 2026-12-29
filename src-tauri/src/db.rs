@@ -468,7 +468,6 @@ pub fn set_colors_if_empty(conn: &Connection, id: i64, colors: &[String]) -> DbR
     Ok(())
 }
 
-/// Bump updated_at so the UI reloads the game's images.
 /// A cover is only a picture again, of no console's box.
 pub fn forget_origin(conn: &Connection, id: i64) -> DbResult<()> {
     conn.execute("UPDATE games SET cover_origin='' WHERE id=?1", [id]).map_err(e)?;
@@ -481,6 +480,7 @@ pub fn auto_box(conn: &Connection, id: i64) -> DbResult<()> {
     Ok(())
 }
 
+/// Bump updated_at so the UI reloads the game's images.
 pub fn touch(conn: &Connection, id: i64) -> DbResult<()> {
     conn.execute("UPDATE games SET updated_at=?2 WHERE id=?1", params![id, now()]).map_err(e)?;
     Ok(())

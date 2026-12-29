@@ -131,11 +131,12 @@ fn save_jpeg(img: &DynamicImage, path: &Path, quality: u8) -> Result<(), String>
 }
 
 /// Does the game keep the cover it has? A box found online also stays when
-/// the store's own picture (Steam's library art) comes by on the next scan.
+/// the store's own picture (Steam's library art) comes by on the next scan,
+/// and a cover found online when another one is found at the same time.
 fn keeps(conn: &Connection, id: i64, source: &str, origin: &str) -> Result<bool, String> {
     let (cur, cur_origin) = db::cover_state(conn, id)?;
     Ok(priority(source) < priority(&cur)
-        || (source == cur && origin == cur_origin)
+        || (source == cur && (source == "online" || origin == cur_origin))
         || (source == "local" && cur == "online" && (is_box_scan(&cur_origin) || !crate::wraps::box_console(&cur_origin).is_empty())))
 }
 

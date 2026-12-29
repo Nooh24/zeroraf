@@ -714,25 +714,66 @@ fn a_picked_front_brings_its_box() {
     let scan = "https://images.launchbox-app.com/f.jpg";
     let sw2 = set_url(scan, "s", "b", "Nintendo Switch 2");
     // A PC game in no console's box: the whole Switch 2 box comes.
-    let p = picked_front(&sw2, "pc", "pc", false);
-    assert_eq!((p.url, p.origin.as_str(), p.sides), (scan, "wrap:Nintendo Switch 2", Some(("s", "b"))));
+    let p = picked_front(&sw2, "pc", "pc");
+    assert_eq!((p.url, p.origin.as_str(), p.moves), (scan, "wrap:Nintendo Switch 2", Some(("switch2", "s", "b"))));
     assert_eq!(box_console(&p.origin), "switch2");
     assert!(crate::covers::is_box_scan(&p.origin));
-    // The user's own spine and back stay, and so do those of the same box.
-    assert_eq!(picked_front(&sw2, "pc", "pc", true).sides, None);
-    assert_eq!(picked_front(&sw2, "pc", "switch2", false).sides, None);
+    // Another front of the box it is in: the sides stay.
+    assert_eq!(picked_front(&sw2, "pc", "switch2").moves, None);
     // The game's own console needs no note of it.
-    assert_eq!(picked_front(&sw2, "switch2", "switch2", false).origin, scan);
+    assert_eq!(picked_front(&sw2, "switch2", "switch2").origin, scan);
     // A plain picture in that box is no scan: the app draws the box's strip.
-    let p = picked_front("set|https://cdn.cloudflare.steamstatic.com/a.jpg|||Nintendo Switch 2", "pc", "ps5", false);
-    assert_eq!((p.origin.as_str(), p.sides), ("art:Nintendo Switch 2", Some(("", ""))));
+    let p = picked_front("set|https://cdn.cloudflare.steamstatic.com/a.jpg|||Nintendo Switch 2", "pc", "ps5");
+    assert_eq!((p.origin.as_str(), p.moves), ("art:Nintendo Switch 2", Some(("switch2", "", ""))));
     assert!(box_console(&p.origin) == "switch2" && !crate::covers::is_box_scan(&p.origin));
     // Any other address stays as it is.
-    let p = picked_front("https://x/y.png", "pc", "ps5", false);
-    assert_eq!((p.url, p.origin.as_str(), p.sides), ("https://x/y.png", "https://x/y.png", None));
+    let p = picked_front("https://x/y.png", "pc", "ps5");
+    assert_eq!((p.url, p.origin.as_str(), p.moves), ("https://x/y.png", "https://x/y.png", None));
     // A single full scan of another console.
     assert_eq!(picked_origin("full|https://art.gametdb.com/a.jpg|Nintendo Switch", "pc"), "wrap:Nintendo Switch");
     assert_eq!(picked_origin("https://art.gametdb.com/a.jpg", "switch"), "wrap");
+}
+
+/// The sides the user gave a box are put away when the game goes into another
+/// console's, and are back when it is.
+#[test]
+fn the_users_sides_wait_for_their_box() {
+    use crate::wraps::move_sides;
+    let dir = std::env::temp_dir().join(format!("zeroraf_sides_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let put = |name: &str, text: &str| std::fs::write(dir.join(name), text).unwrap();
+    let read = |name: &str| std::fs::read_to_string(dir.join(name)).ok();
+    put("6.jpg", "my back"); put("6_spine.jpg", "my spine"); put("6.user", "");
+    put("61.jpg", "another game's");
+    assert!(!move_sides(&dir, 6, "ps4", "switch2")); // nothing of the user's there yet
+    assert_eq!((read("6.jpg"), read("6_spine.jpg"), read("6.user")), (None, None, None));
+    // Sides found for the new box are not the user's: they give way.
+    put("6_spine.jpg", "found");
+    assert!(move_sides(&dir, 6, "switch2", "ps4"));
+    assert_eq!((read("6.jpg").as_deref(), read("6_spine.jpg").as_deref(), read("6.user").as_deref()), (Some("my back"), Some("my spine"), Some("")));
+    assert_eq!(read("61.jpg").as_deref(), Some("another game's"));
+    // A side the user removed is still removed.
+    std::fs::remove_file(dir.join("6.jpg")).unwrap();
+    assert!(!move_sides(&dir, 6, "ps4", "ps5"));
+    put("6.jpg", "found");
+    assert!(move_sides(&dir, 6, "ps5", "ps4"));
+    assert_eq!((read("6.jpg"), read("6_spine.jpg").as_deref()), (None, Some("my spine")));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Two finds at the same time: the second does not take the first one's place.
+#[test]
+fn a_cover_found_online_stays() {
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    conn.execute_batch("CREATE TABLE games(id INTEGER, cover_source TEXT, cover_origin TEXT);
+        INSERT INTO games VALUES (1,'online','wrap:Nintendo Switch 2'), (2,'none',''), (3,'online','art:Nintendo Switch 2'), (4,'online','https://x/steam.jpg');").unwrap();
+    let comes = |id: i64, source: &str| crate::covers::apply(&conn, id, b"no picture", source, "https://x/store.jpg", false);
+    assert_eq!(comes(1, "online"), Ok(false));
+    assert!(comes(2, "online").is_err()); // (taken, and only then found to be no picture)
+    // The store's own picture on the next scan: not over a box, nor over a picture put into one.
+    assert_eq!((comes(1, "local"), comes(3, "local")), (Ok(false), Ok(false)));
+    assert!(comes(4, "local").is_err());
 }
 
 /// A game moved in and out of a Switch 2 box (real lookups).

@@ -46,7 +46,7 @@ import { MainMenu, FilterKind, filterLabel, SORT_LABELS } from "./components/Mai
 import { SearchBar } from "./components/SearchBar";
 import { Details } from "./components/Details";
 import { CaseViewer } from "./components/CaseViewer";
-import { GameSettings } from "./components/GameSettings";
+import { GameSettings, type Written } from "./components/GameSettings";
 import { CoverPicker } from "./components/CoverPicker";
 import { isDisc } from "./components/CaseMedia";
 import { BookletPicker } from "./components/BookletPicker";
@@ -128,6 +128,9 @@ export default function App() {
   const [bootGroup, setBootGroup] = useState<string | null>(null);
   const [artKind, setArtKind] = useState<ArtKind>("cover");
   const [pickerReturn, setPickerReturn] = useState<Overlay>("game");
+  // What is written in a game's settings waits while its pictures are chosen.
+  const written = useRef<Written | null>(null);
+  useEffect(() => { if (overlay !== "game" && overlay !== "cover" && overlay !== "song") written.current = null; }, [overlay]);
   const [update, setUpdate] = useState<{ version: string; notes: string } | null>(null);
   const [updating, setUpdating] = useState<number | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -736,12 +739,12 @@ export default function App() {
           onSaved={patchGame} onDeleted={(id) => setGames((all) => all.filter((g) => g.id !== id))}
           caseStyle={settings.caseStyle} showBand={settings.showBand}
           onMusic={() => setOverlay("song")}
-          onChangeArt={(k) => { setArtKind(k); setPickerReturn("game"); setOverlay("cover"); }} onLibraryChanged={reload} toast={toast} />
+          onChangeArt={(k) => { setArtKind(k); setPickerReturn("game"); setOverlay("cover"); }} onLibraryChanged={reload} written={written} toast={toast} />
       )}
       {overlay === "song" && game && <SongPicker game={game} onClose={() => setOverlay("game")} toast={toast} />}
       {overlay === "cover" && game && artKind === "booklet" && <BookletPicker game={game} onClose={() => setOverlay(pickerReturn)} toast={toast} />}
       {overlay === "cover" && game && artKind !== "booklet" && (
-        <CoverPicker game={game} kind={artKind} caseStyle={settings.caseStyle} showBand={settings.showBand} onClose={() => setOverlay(pickerReturn)} onChanged={patchGame} toast={toast} />
+        <CoverPicker game={game} wanted={written.current?.g} kind={artKind} caseStyle={settings.caseStyle} showBand={settings.showBand} onClose={() => setOverlay(pickerReturn)} onChanged={patchGame} toast={toast} />
       )}
       {overlay === "customize" && (
         <CustomizePanel settings={settings} onChange={setSettings} onClose={() => setOverlay(null)} toast={toast} focus={view === "home" ? "home" : "shelf"} folder={view === "home" ? customFolder : openFolder}

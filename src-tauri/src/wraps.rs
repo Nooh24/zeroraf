@@ -18,7 +18,7 @@ use crate::{covers, db, paths};
 use rusqlite::Connection;
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -351,15 +351,14 @@ pub fn picked_origin(url: &str, platform: &str) -> String {
 pub struct Front<'a> {
     pub url: &'a str,
     pub origin: String,
-    /// Spine and back, when they change too: it is another box than the one
-    /// the game is in, and those it has are not the user's.
-    pub sides: Option<(&'a str, &'a str)>,
+    /// It is of another console's box than the one the game is in: that
+    /// console, with the spine and back that go along.
+    pub moves: Option<(&'static str, &'a str, &'a str)>,
 }
 
-/// `shown`: the console whose box the game is in; `own`: the user has set the
-/// sides of its box.
-pub fn picked_front<'a>(url: &'a str, platform: &str, shown: &str, own: bool) -> Front<'a> {
-    let Some(set) = url.strip_prefix(SET) else { return Front { url, origin: url.into(), sides: None } };
+/// `shown`: the console whose box the game is in.
+pub fn picked_front<'a>(url: &'a str, platform: &str, shown: &str) -> Front<'a> {
+    let Some(set) = url.strip_prefix(SET) else { return Front { url, origin: url.into(), moves: None } };
     let mut p = set.split('|');
     let mut next = || p.next().unwrap_or_default();
     let (url_, spine, back) = (next(), next(), next());
@@ -370,38 +369,64 @@ pub fn picked_front<'a>(url: &'a str, platform: &str, shown: &str, own: bool) ->
         Some(n) => format!("{DRESSED}{n}"),
         None => url_.into(),
     };
-    Front { url: url_, origin, sides: (!own && console.is_some_and(|c| c != shown)).then_some((spine, back)) }
+    Front { url: url_, origin, moves: console.filter(|c| *c != shown).map(|c| (c, spine, back)) }
 }
 
 /// Store a front the user picked. One from another console's box brings that
 /// box along: its colour, its spine and its back.
 pub fn pick_front(db_m: &Mutex<Connection>, id: i64, url: &str) -> Result<Game, String> {
     let was = db::get_game(&db_m.lock().unwrap(), id)?;
-    let p = picked_front(url, &was.platform, shown_platform(&was), paths::is_own_box(id));
+    let shown = shown_platform(&was);
+    let p = picked_front(url, &was.platform, shown);
     // The pictures first: without them nothing changes.
     let front = covers::download(p.url)?;
-    let sides = p.sides.map(|(s, b)| [s, b].map(|u| if u.is_empty() { None } else { covers::download(u).ok() }));
+    let sides = p.moves.map(|(c, s, b)| (c, [s, b].map(|u| if u.is_empty() { None } else { covers::download(u).ok() })));
     let conn = db_m.lock().unwrap();
     covers::apply(&conn, id, &front, "user", &p.origin, true)?;
-    if let Some([spine, back]) = &sides {
-        put_sides(&conn, id, spine.as_deref(), back.as_deref())?;
+    if let Some((console, [spine, back])) = &sides {
+        if !move_sides(&paths::back_dir(), id, shown, console) {
+            put_sides(&conn, id, spine.as_deref(), back.as_deref());
+        }
     }
     settle(&conn, &was)
 }
 
 /// The spine and back of the box the game is in now, in place of those of the
 /// box before it.
-fn put_sides(conn: &Connection, id: i64, spine: Option<&[u8]>, back: Option<&[u8]>) -> Result<(), String> {
+fn put_sides(conn: &Connection, id: i64, spine: Option<&[u8]>, back: Option<&[u8]>) {
     for f in ["_spine.jpg", ".jpg"] {
         let _ = std::fs::remove_file(paths::back_dir().join(format!("{id}{f}")));
     }
-    if let Some(s) = spine {
-        art::apply_spine(id, &image::load_from_memory(s).map_err(|e| e.to_string())?)?;
+    // One that cannot be read is left out: the app draws that side.
+    if let Some(img) = spine.and_then(|s| image::load_from_memory(s).ok()) {
+        let _ = art::apply_spine(id, &img);
     }
     if let Some(b) = back {
-        art::apply_back(conn, id, b)?;
+        let _ = art::apply_back(conn, id, b);
     }
-    Ok(())
+}
+
+/// The game goes from one console's box to another's. The sides the user gave
+/// the old one (its back, its spine, and the sign that they are the user's)
+/// are put away under that console's name, and are there again when the game
+/// is back. True: the new box has such sides.
+pub fn move_sides(dir: &Path, id: i64, from: &str, to: &str) -> bool {
+    let files = |at: String| [".jpg", "_spine.jpg", ".user"].map(|end| dir.join(format!("{id}{at}{end}")));
+    let put = |from: &[PathBuf; 3], to: &[PathBuf; 3]| {
+        for (a, b) in from.iter().zip(to) {
+            let _ = std::fs::remove_file(b);
+            let _ = std::fs::rename(a, b);
+        }
+    };
+    let (here, old, new) = (files(String::new()), files(format!("@{from}")), files(format!("@{to}")));
+    if here[2].is_file() {
+        put(&here, &old);
+    }
+    let kept = new[2].is_file();
+    if kept {
+        put(&new, &here);
+    }
+    kept
 }
 
 /// After a cover was picked: one from another console's box puts the game in
@@ -419,8 +444,18 @@ fn settle(conn: &Connection, was: &Game) -> Result<Game, String> {
 pub fn pick_wrap(conn: &Connection, id: i64, w: &Wrap, url: Option<&str>) -> Result<Game, String> {
     let was = db::get_game(conn, id)?;
     let origin = url.map_or("wrap".into(), |u| picked_origin(u, &was.platform));
+    let shown = shown_platform(&was);
+    let to = url.and_then(picked_name).and_then(launchbox::platform_code).filter(|c| *c != shown);
+    if let Some(to) = to {
+        move_sides(&paths::back_dir(), id, shown, to);
+    }
     let own = paths::is_own_box(id);
-    store(conn, id, w, "user", &origin, true)?;
+    if let Err(e) = store(conn, id, w, "user", &origin, true) {
+        if let Some(to) = to {
+            move_sides(&paths::back_dir(), id, to, shown);
+        }
+        return Err(e);
+    }
     let now = settle(conn, &was)?;
     // A back found for the box before it does not belong to this one.
     if !own && matches!(w, Wrap::Set { back: None, .. }) && shown_platform(&was) != shown_platform(&now) {
